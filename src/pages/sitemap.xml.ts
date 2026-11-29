@@ -35,6 +35,7 @@ const CORE_ROUTES = [
   '/terms',
   '/about',
   '/contact',
+  '/pricing',
   '/guides',
   '/guides/residential-vs-hosting',
   // ASN 标杆页：验证收录效果后再决定铺开范围，暂只收录内容最厚的三个

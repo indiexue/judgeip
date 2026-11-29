@@ -4,6 +4,7 @@ import { getLang, localePath } from '../lib/i18n';
 import { formatDelta } from '../lib/score-rules';
 import { limitedNotice } from '../lib/lookup-en';
 import SiteStatsBar from './SiteStatsBar.astro';
+import { getLiveServiceStatuses } from '../lib/status-agg';
 
 const lang = getLang(Astro.locals);
 const t = (zh: string, en: string) => (lang === 'en' ? en : zh);
@@ -17,6 +18,8 @@ interface Props {
 }
 
 const { info, isSelf, queryValue = '', errorMsg: queryError = '' } = Astro.props;
+// 服务状态快照有 5 分钟服务端缓存，叠加进首页成本极低
+const serviceStatus = isSelf ? await getLiveServiceStatuses(lang) : null;
 const errorMsg = queryError || limitedNotice(info, lang);
 const encodedIp = encodeURIComponent(info.ip);
 
@@ -554,6 +557,60 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
       })}
     </div>
   </section>
+
+  <!-- Two-column live strip: exit latency matrix + service status snapshot -->
+  {isSelf && (
+    <section class="panel" id="exit-latency" data-self-only>
+      <div class="panel__head">
+        <h2 class="panel__title">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 13l3.5-7 3 4 2.5-5L14 13" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          {t('出口延迟速览', 'Exit latency')}
+        </h2>
+        <span class="panel__sub">
+          <a href={lp('/connectivity')}>{t('完整检测 ›', 'Full test ›')}</a>
+        </span>
+      </div>
+      <div class="exitlat" data-exitlat>
+        <p class="exitlat__hint" data-exitlat-hint>{t('正在探测你的出口到常用服务的延迟…', 'Probing latency from your exit to common services…')}</p>
+        <ul class="exitlat__grid" data-exitlat-grid></ul>
+      </div>
+    </section>
+  )}
+
+  {serviceStatus && (
+    <section class="panel" id="service-status-mini">
+      <div class="panel__head">
+        <h2 class="panel__title">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.8l5.2 2.3v3.8c0 3.2-2.2 5.7-5.2 6.4-3-.7-5.2-3.2-5.2-6.4V4.1L8 1.8z" stroke-linejoin="round"></path></svg>
+          {t('服务状态', 'Service status')}
+        </h2>
+        <span class="panel__sub">
+          <a href={lp('/status')}>{t('全部服务 ›', 'All services ›')}</a>
+        </span>
+      </div>
+      <div class="svcmini">
+        <div class="svcmini__numbers">
+          <span class={`svcmini__big ${serviceStatus.badCount > 0 ? 'is-warn' : 'is-good'}`}>
+            {serviceStatus.okCount}/{serviceStatus.total}
+          </span>
+          <span class="svcmini__cap">{t('运行正常', 'operational')}</span>
+        </div>
+        {serviceStatus.badCount > 0 ? (
+          <ul class="svcmini__issues">
+            {serviceStatus.badItems.slice(0, 4).map((item) => (
+              <li>
+                <span class={`svcmini__dot is-${item.tone}`} aria-hidden="true"></span>
+                <strong>{item.name}</strong>
+                <span class="svcmini__tag">{item.tagText}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="svcmini__allclear">{t('各服务官方状态页均未报告故障', 'No service reports an outage on its official status page')}</p>
+        )}
+      </div>
+    </section>
+  )}
 
   <!-- Full-Width Box: 评分明细与原始证据 (JudgeIP Core Differentiator) -->
   <section class="panel group--span2" id="score-factors" data-public-panel hidden={info.isBogon}>

@@ -3791,3 +3791,100 @@ main:focus {
   border-bottom: 1px dotted var(--text-mute);
 }
 .asn-whois:hover { color: var(--accent, #047857); border-bottom-color: var(--accent, #047857); }
+
+/* ---------------------------------------------------------------- Home live strip: exit latency + service status mini */
+.exitlat__hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--text-mute);
+}
+
+.exitlat__grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.exitlat__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+  font-size: 12px;
+}
+
+.exitlat__item img { flex: 0 0 auto; border-radius: 3px; }
+.exitlat__name { flex: 1 1 auto; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exitlat__ms { font-weight: 700; font-size: 12px; }
+.exitlat__ms.is-good { color: var(--badge-green-fg); }
+.exitlat__ms.is-ok   { color: #d97706; }
+.exitlat__ms.is-slow { color: var(--badge-red-fg); }
+.exitlat__ms.is-fail { color: var(--text-mute); }
+
+.svcmini {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.svcmini__numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.svcmini__big {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.svcmini__big.is-good { color: var(--badge-green-fg); }
+.svcmini__big.is-warn { color: #d97706; }
+
+.svcmini__cap {
+  font-size: 12px;
+  color: var(--text-mute);
+}
+
+.svcmini__issues {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.svcmini__issues li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.svcmini__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.svcmini__dot.is-warn { background: #d97706; }
+.svcmini__dot.is-bad  { background: var(--badge-red-fg); }
+
+.svcmini__tag {
+  color: var(--text-mute);
+}
+
+.svcmini__allclear {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-mute);
+  line-height: 1.6;
+}

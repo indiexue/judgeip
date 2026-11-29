@@ -1,0 +1,163 @@
+---
+import IpcxLayout from "../layouts/IpcxLayout.astro";
+import { getLang, localePath, type Lang } from "../lib/i18n";
+import { AI_PLANS, PRICING_UPDATED_AT, cheapestRegion } from "../lib/ai-pricing";
+
+const lang: Lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+const href = (path: string) => localePath(path, lang);
+
+const title = t(
+  'ChatGPT、Claude、Gemini 订阅哪个区最便宜 · AI 价格对比 · JudgeIP',
+  'Cheapest regions for ChatGPT, Claude & Gemini subscriptions · AI pricing comparison · JudgeIP',
+);
+const description = t(
+  'ChatGPT Plus、Claude Pro、Google AI Pro、SuperGrok、Perplexity Pro 在各区官方定价与参考人民币换算，找出订阅最便宜的地区，以及如何合规地按该区价格订阅。',
+  'Official and reported regional pricing for ChatGPT Plus, Claude Pro, Google AI Pro, SuperGrok and Perplexity Pro with approximate CNY conversion — which region is cheapest and how regional pricing actually works.',
+);
+
+const sortedPlans = AI_PLANS.map((plan) => ({
+  ...plan,
+  sorted: [...plan.prices].sort((a, b) => a.cnyApprox - b.cnyApprox),
+  cheapest: cheapestRegion(plan),
+}));
+---
+
+<IpcxLayout
+  title={title}
+  description={description}
+  canonicalPath="/pricing"
+  bodyClass="page-pricing"
+  currentLabel={t('AI 价格对比', 'AI pricing')}
+  activeNav="/pricing"
+  extraCss={[]}
+  extraJs={[]}
+>
+  <section class="hero">
+    <h1 class="hero__title">{t('AI 订阅哪个区最便宜', 'Which region is cheapest for AI subscriptions')}</h1>
+    <p class="hero__lede">
+      {t(
+        '同一套服务，在不同地区的定价可能差出一半。这里把主流 AI 订阅的各区价格放在一起比。',
+        'The same service can cost half as much depending on the region. Here is a side-by-side look at regional pricing for major AI subscriptions.',
+      )}
+    </p>
+  </section>
+
+  <article class="prose prose--page">
+
+    <div class="pricing-honesty">
+      <strong>{t('先说明三件事', 'Three things first')}</strong>
+      <ul>
+        <li>{t('美国官价是各厂商公开定价页上的数字；其他地区价格是公开报道与用户实测的参考值，不是实时报价。', 'US prices come from official pricing pages; other regions are reference values from public reports and user measurements, not live quotes.')}</li>
+        <li>{t(`价格随汇率与厂商策略频繁变动。本表最后人工核对日期：${PRICING_UPDATED_AT}。下单前请以官网实际结算价格为准。`, `Prices shift with exchange rates and vendor strategy. Last manual review: ${PRICING_UPDATED_AT}. Always confirm at checkout.`)}</li>
+        <li>{t('用哪个区的价格订阅，通常需要该区发行的支付方式。这不是漏洞，是厂商主动的差异化定价策略。', 'Subscribing at a regional price usually requires a payment method issued in that region. This is not a loophole — it is deliberate regional pricing by the vendors.')}</li>
+      </ul>
+    </div>
+
+    {sortedPlans.map((plan) => (
+      <section class="pricing-plan" id={plan.id}>
+        <h2 class="pricing-plan__name">
+          {t(plan.serviceZh, plan.service)}
+          <span class="pricing-plan__tier">{t(plan.planZh, plan.plan)}</span>
+        </h2>
+        {plan.cheapest && (
+          <p class="pricing-plan__verdict">
+            {t('参考最低价地区：', 'Cheapest reference region: ')}
+            <strong>{plan.cheapest.flag} {t(plan.cheapest.regionZh, plan.cheapest.region)}</strong>
+            {t(`（约 ¥${plan.cheapest.cnyApprox}/月）`, ` (~¥${plan.cheapest.cnyApprox}/mo)`)}
+          </p>
+        )}
+        <div class="pricing-table-wrap">
+          <table class="pricing-table">
+            <thead>
+              <tr>
+                <th>{t('地区', 'Region')}</th>
+                <th>{t('当地价格', 'Local price')}</th>
+                <th>{t('≈人民币/月', '≈CNY/mo')}</th>
+                <th>{t('来源', 'Source')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.sorted.map((p) => (
+                <tr class={p.confidence === 'official' ? 'is-official' : ''}>
+                  <td>{p.flag} {t(p.regionZh, p.region)}</td>
+                  <td class="mono">{p.priceText}</td>
+                  <td class="mono">¥{p.cnyApprox}</td>
+                  <td>{p.confidence === 'official' ? t('官网公开定价', 'Official') : t('公开报道参考', 'Reported')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ))}
+
+    <section class="pricing-notes">
+      <h2>{t('实际操作中你会遇到的问题', 'What you will run into in practice')}</h2>
+      <h3>{t('1. 支付方式是第一道门槛', '1. Payment method is the first gate')}</h3>
+      <p>
+        {t(
+          '几乎所有厂商都按支付卡的发卡地区定价，而不是你的 IP 或账号注册地。想用土耳其的价格，需要一张土耳其发行的信用卡或 debit 卡——这是多数人会卡住的地方，也是为什么「低价区订阅」在实操中远没有听起来那么普遍。',
+          'Almost every vendor prices by the issuing country of your payment card, not your IP or account region. Turkish pricing requires a Turkish-issued credit or debit card — which is where most people stop, and why regional-price subscribing is far less common in practice than it sounds.',
+        )}
+      </p>
+      <h3>{t('2. IP 同样会被检查，但它只是门票', '2. IP is checked too, but it is only the ticket')}</h3>
+      <p>
+        {t(
+          '就算解决了支付，结算页仍会校验你的出口 IP 地区。这一步反而容易：一个干净、稳定的该区住宅 IP 就够，不需要多高速度——结算是一次性动作，风控看的是类型和一致性。可以用本站的',
+          'Even with payment solved, the checkout page validates your exit IP region. That part is easier: a clean, stable residential IP in the right region is enough — speed barely matters for a one-off transaction. What risk engines check is type and consistency. You can test your exit with the ',
+        )}
+        <a href={href('/')}>{t('主页检测', 'homepage check')}</a>
+        {t(' 确认你的出口会被识别为哪个国家、什么网络类型。', ' to see which country and network type your exit resolves to.')}
+      </p>
+      <h3>{t('3. 跨区定价随时可能消失', '3. Regional pricing can vanish any time')}</h3>
+      <p>
+        {t(
+          '厂商会持续封堵低价区套利：调高价格、限制支付方式、甚至对跨区订阅的账号降权。把跨区差价当作「能省则省的红利」而不是「稳定拥有的权利」，才不会在它消失时措手不及。',
+          'Vendors continually close regional arbitrage: raising prices, restricting payment methods, even deranking cross-region accounts. Treat regional discounts as a bonus you enjoy while it lasts, not a right you own — then you will not be caught off guard when it ends.',
+        )}
+      </p>
+    </section>
+  </article>
+
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description,
+    author: { '@type': 'Organization', name: 'JudgeIP', url: 'https://judgeip.com' },
+    datePublished: PRICING_UPDATED_AT,
+    dateModified: PRICING_UPDATED_AT,
+    inLanguage: en ? 'en' : 'zh-CN',
+  })} />
+</IpcxLayout>
+
+<style>
+.pricing-honesty {
+  border: 1px solid var(--border);
+  border-left: 3px solid #d97706;
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin: 4px 0 26px;
+  font-size: 13px;
+  line-height: 1.7;
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+}
+.pricing-honesty ul { margin: 6px 0 0; padding-left: 18px; }
+.pricing-honesty li { margin: 3px 0; }
+
+.pricing-plan { margin-bottom: 30px; }
+.pricing-plan__name { font-size: 19px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.pricing-plan__tier { font-size: 12px; font-weight: 500; color: var(--text-mute); }
+.pricing-plan__verdict { font-size: 13px; color: var(--text-sub); margin: 4px 0 10px; }
+.pricing-plan__verdict strong { color: var(--text); }
+
+.pricing-table-wrap { overflow-x: auto; }
+.pricing-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pricing-table th, .pricing-table td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--border); }
+.pricing-table th { font-size: 11px; color: var(--text-mute); font-weight: 500; }
+.pricing-table tr.is-official td { background: color-mix(in srgb, var(--badge-green-bg, #e6f7ef) 45%, transparent); }
+
+.pricing-notes h3 { margin-top: 18px; }
+</style>
