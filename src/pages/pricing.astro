@@ -1,7 +1,18 @@
 ---
 import IpcxLayout from "../layouts/IpcxLayout.astro";
 import { getLang, localePath, type Lang } from "../lib/i18n";
-import { AI_PLANS, PRICING_UPDATED_AT, cheapestRegion } from "../lib/ai-pricing";
+import {
+  AI_PLANS,
+  FX_RATES_PER_USD,
+  FX_SOURCE_LABEL,
+  PRICING_UPDATED_AT,
+  cheapestRegion,
+  formatCny,
+  formatDeltaPct,
+  highestRegion,
+  usBaseline,
+  type AiPlanPrice,
+} from "../lib/ai-pricing";
 
 const lang: Lang = getLang(Astro.locals);
 const en = lang === 'en';
@@ -13,15 +24,26 @@ const title = t(
   'Cheapest regions for ChatGPT, Claude & Gemini subscriptions · AI pricing comparison · JudgeIP',
 );
 const description = t(
-  'ChatGPT Plus、Claude Pro、Google AI Pro、SuperGrok、Perplexity Pro 在各区官方定价与参考人民币换算，找出订阅最便宜的地区，以及如何合规地按该区价格订阅。',
-  'Official and reported regional pricing for ChatGPT Plus, Claude Pro, Google AI Pro, SuperGrok and Perplexity Pro with approximate CNY conversion — which region is cheapest and how regional pricing actually works.',
+  '对比 ChatGPT Plus、Claude Pro、Google AI Pro、SuperGrok、Perplexity Pro 在 12 个 Apple App Store 地区的实测标价与人民币折算，找出最低价区与美区差价。',
+  'Side-by-side comparison of verified Apple App Store subscription prices across 12 regions for ChatGPT Plus, Claude Pro, Google AI Pro, SuperGrok and Perplexity Pro, converted to CNY.',
 );
 
-const sortedPlans = AI_PLANS.map((plan) => ({
-  ...plan,
-  sorted: [...plan.prices].sort((a, b) => a.cnyApprox - b.cnyApprox),
-  cheapest: cheapestRegion(plan),
-}));
+const plans = AI_PLANS.map((plan) => {
+  const best = cheapestRegion(plan)!;
+  const us = usBaseline(plan)!;
+  const high = highestRegion(plan)!;
+  const saveVsUs = Math.max(0, Math.round((us.cnyApprox - best.cnyApprox) * 100) / 100);
+  const saveVsHighPct = Math.round(((high.cnyApprox - best.cnyApprox) / high.cnyApprox) * 100);
+  return { ...plan, best, us, high, saveVsUs, saveVsHighPct };
+});
+
+function deltaClass(p: AiPlanPrice): string {
+  if (p.isBaseline) return 'pricing-delta--base';
+  if (p.vsUsPct < -1) return 'pricing-delta--cheap';
+  if (p.vsUsPct > 15) return 'pricing-delta--steep';
+  if (p.vsUsPct > 1) return 'pricing-delta--high';
+  return 'pricing-delta--base';
+}
 ---
 
 <IpcxLayout
@@ -31,95 +53,234 @@ const sortedPlans = AI_PLANS.map((plan) => ({
   bodyClass="page-pricing"
   currentLabel={t('AI 价格对比', 'AI pricing')}
   activeNav="/pricing"
-  extraCss={[]}
+  extraCss={["/assets/css/pricing.css"]}
   extraJs={[]}
 >
   <section class="hero">
     <h1 class="hero__title">{t('AI 订阅哪个区最便宜', 'Which region is cheapest for AI subscriptions')}</h1>
     <p class="hero__lede">
       {t(
-        '同一套服务，在不同地区的定价可能差出一半。这里把主流 AI 订阅的各区价格放在一起比。',
-        'The same service can cost half as much depending on the region. Here is a side-by-side look at regional pricing for major AI subscriptions.',
+        '对比 5 款主流 AI 月付订阅在 12 个 Apple App Store 地区的实测标价，按统一汇率折算为人民币，一眼看出相对美区的真实差价。',
+        'Verified Apple App Store monthly subscription prices across 12 regions for 5 major AI services, converted at a single exchange-rate snapshot so you can compare against US pricing.',
       )}
     </p>
   </section>
 
-  <article class="prose prose--page">
+  <section class="pricing-summary" aria-label={t('最低价速览', 'Cheapest region overview')}>
+    {plans.map((plan) => (
+      <a class="pricing-card" href={`#${plan.id}`}>
+        <div class="pricing-card__head">
+          <span class="pricing-mark" aria-hidden="true">
+            {plan.mark}
+            <img
+              class="favicon"
+              src={`https://favicon.is/${plan.faviconDomain}`}
+              alt=""
+              width="16"
+              height="16"
+              loading="lazy"
+              decoding="async"
+              referrerpolicy="no-referrer"
+              data-favicon
+            />
+          </span>
+          <div class="pricing-card__title">
+            <span class="pricing-card__service">{t(plan.serviceZh, plan.service)}</span>
+            <span class="pricing-card__tier">{t(plan.planZh, plan.plan).split(' · ')[0]}</span>
+          </div>
+        </div>
+        <div class="pricing-card__price">
+          <span class="pricing-card__cny mono">{formatCny(plan.best.cnyApprox)}</span>
+          <span class="pricing-card__save mono">{formatDeltaPct(plan.best.vsUsPct)}</span>
+        </div>
+        <div class="pricing-card__meta">
+          <span class="pricing-card__region">{plan.best.flag} {t(plan.best.regionZh, plan.best.region)}</span>
+          <span class="pricing-card__us mono">{t('美区', 'US')} {formatCny(plan.us.cnyApprox)}</span>
+        </div>
+      </a>
+    ))}
+  </section>
 
-    <div class="pricing-honesty">
-      <strong>{t('先说明三件事', 'Three things first')}</strong>
-      <ul>
-        <li>{t('美国官价是各厂商公开定价页上的数字；其他地区价格是公开报道与用户实测的参考值，不是实时报价。', 'US prices come from official pricing pages; other regions are reference values from public reports and user measurements, not live quotes.')}</li>
-        <li>{t(`价格随汇率与厂商策略频繁变动。本表最后人工核对日期：${PRICING_UPDATED_AT}。下单前请以官网实际结算价格为准。`, `Prices shift with exchange rates and vendor strategy. Last manual review: ${PRICING_UPDATED_AT}. Always confirm at checkout.`)}</li>
-        <li>{t('用哪个区的价格订阅，通常需要该区发行的支付方式。这不是漏洞，是厂商主动的差异化定价策略。', 'Subscribing at a regional price usually requires a payment method issued in that region. This is not a loophole — it is deliberate regional pricing by the vendors.')}</li>
-      </ul>
-    </div>
-
-    {sortedPlans.map((plan) => (
-      <section class="pricing-plan" id={plan.id}>
-        <h2 class="pricing-plan__name">
-          {t(plan.serviceZh, plan.service)}
-          <span class="pricing-plan__tier">{t(plan.planZh, plan.plan)}</span>
-        </h2>
-        {plan.cheapest && (
-          <p class="pricing-plan__verdict">
-            {t('参考最低价地区：', 'Cheapest reference region: ')}
-            <strong>{plan.cheapest.flag} {t(plan.cheapest.regionZh, plan.cheapest.region)}</strong>
-            {t(`（约 ¥${plan.cheapest.cnyApprox}/月）`, ` (~¥${plan.cheapest.cnyApprox}/mo)`)}
-          </p>
+  <div class="pricing-meta">
+    <div class="pricing-meta__body">
+      <p class="pricing-meta__lead">{t('数据口径与核验说明', 'Methodology & verification')}</p>
+      <div class="pricing-meta__chips">
+        <span class="pricing-chip mono">{t(`核验日期 ${PRICING_UPDATED_AT}`, `Verified ${PRICING_UPDATED_AT}`)}</span>
+        <span class="pricing-chip">{t('来源：Apple App Store 公开内购标价', 'Source: Apple App Store public IAP listings')}</span>
+        <span class="pricing-chip mono">1 USD = {FX_RATES_PER_USD.CNY.toFixed(4)} CNY</span>
+      </div>
+      <p class="pricing-meta__note">
+        {t(
+          `所有人民币折算均按 ${PRICING_UPDATED_AT} ${FX_SOURCE_LABEL} 汇率自动计算；部分地区 App Store 内购价与官网 Web 结算价可能因税费或渠道抽成略有不同，下单前请以结算页实际扣款为准。`,
+          `All CNY values are computed automatically from ${PRICING_UPDATED_AT} ${FX_SOURCE_LABEL} rates. App Store IAP prices can differ slightly from direct web checkout due to local taxes or store tiers; always confirm at checkout.`,
         )}
+      </p>
+    </div>
+  </div>
+
+  <div class="pricing-stack">
+    {plans.map((plan) => (
+      <section class="pricing-plan" id={plan.id}>
+        <header class="pricing-plan__head">
+          <div class="pricing-plan__id">
+            <span class="pricing-mark pricing-mark--lg" aria-hidden="true">
+              {plan.mark}
+              <img
+                class="favicon"
+                src={`https://favicon.is/${plan.faviconDomain}`}
+                alt=""
+                width="18"
+                height="18"
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+                data-favicon
+              />
+            </span>
+            <div class="pricing-plan__titles">
+              <h2 class="pricing-plan__name">
+                <span>{t(plan.serviceZh, plan.service)}</span>
+                <span class="pricing-plan__tier">{t(plan.planZh, plan.plan)}</span>
+              </h2>
+              <p class="pricing-plan__sub">
+                {plan.vendor} · {t(`美区官网 ${plan.webUsPrice}`, `US web ${plan.webUsPrice}`)} ·{' '}
+                <a
+                  href={`https://apps.apple.com/us/app/id${plan.appStoreId}`}
+                  target="_blank"
+                  rel="noopener external"
+                >
+                  App Store ↗
+                </a>
+              </p>
+            </div>
+          </div>
+
+          <div class="pricing-plan__stats">
+            <div class="pricing-stat pricing-stat--best">
+              <span class="pricing-stat__label">{t('最低价地区', 'Lowest')}</span>
+              <span class="pricing-stat__val mono">
+                {plan.best.flag} {formatCny(plan.best.cnyApprox)}
+              </span>
+            </div>
+            <div class="pricing-stat">
+              <span class="pricing-stat__label">{t('比美区省', 'vs. US')}</span>
+              <span class="pricing-stat__val mono">
+                -{formatCny(plan.saveVsUs)} ({formatDeltaPct(plan.best.vsUsPct)})
+              </span>
+            </div>
+            <div class="pricing-stat">
+              <span class="pricing-stat__label">{t('最高价区', 'Highest')}</span>
+              <span class="pricing-stat__val mono">
+                {plan.high.flag} {formatCny(plan.high.cnyApprox)}
+              </span>
+            </div>
+          </div>
+        </header>
+
         <div class="pricing-table-wrap">
           <table class="pricing-table">
             <thead>
               <tr>
+                <th class="is-rank">#</th>
                 <th>{t('地区', 'Region')}</th>
-                <th>{t('当地价格', 'Local price')}</th>
-                <th>{t('≈人民币/月', '≈CNY/mo')}</th>
-                <th>{t('来源', 'Source')}</th>
+                <th class="is-num">{t('当地标价', 'Local price')}</th>
+                <th class="is-num">{t('折合人民币/月', '≈ CNY / mo')}</th>
+                <th class="is-num">{t('对比美区', 'vs. US')}</th>
+                <th class="pricing-bar-col">{t('价位区间', 'Spread')}</th>
               </tr>
             </thead>
             <tbody>
-              {plan.sorted.map((p) => (
-                <tr class={p.confidence === 'official' ? 'is-official' : ''}>
-                  <td>{p.flag} {t(p.regionZh, p.region)}</td>
-                  <td class="mono">{p.priceText}</td>
-                  <td class="mono">¥{p.cnyApprox}</td>
-                  <td>{p.confidence === 'official' ? t('官网公开定价', 'Official') : t('公开报道参考', 'Reported')}</td>
-                </tr>
-              ))}
+              {plan.prices.map((p, idx) => {
+                const isBest = idx === 0;
+                const rowClass = isBest ? 'is-best' : p.isBaseline ? 'is-us' : '';
+                return (
+                  <tr class={rowClass}>
+                    <td class="is-rank">
+                      <span class="pricing-rank">{idx + 1}</span>
+                    </td>
+                    <td>
+                      <span class="pricing-region">
+                        <span class="pricing-region__flag" aria-hidden="true">{p.flag}</span>
+                        <span>{t(p.regionZh, p.region)}</span>
+                        {isBest && (
+                          <span class="pricing-tag pricing-tag--best">{t('最低', 'Lowest')}</span>
+                        )}
+                        {p.isBaseline && (
+                          <span class="pricing-tag pricing-tag--us">{t('美区基准', 'US base')}</span>
+                        )}
+                      </span>
+                    </td>
+                    <td class="is-num mono pricing-local">
+                      {p.priceText}
+                      <span class="pricing-local__ccy">{p.currency}</span>
+                    </td>
+                    <td class="is-num mono pricing-cny">{formatCny(p.cnyApprox)}</td>
+                    <td class="is-num">
+                      <span class={`pricing-delta mono ${deltaClass(p)}`}>
+                        {p.isBaseline ? t('基准', 'Base') : formatDeltaPct(p.vsUsPct)}
+                      </span>
+                    </td>
+                    <td class="pricing-bar-col">
+                      <meter
+                        class="pricing-meter"
+                        min={0}
+                        max={plan.high.cnyApprox}
+                        low={plan.us.cnyApprox}
+                        high={plan.us.cnyApprox * 1.15}
+                        optimum={plan.best.cnyApprox}
+                        value={p.cnyApprox}
+                        aria-label={`${t(p.regionZh, p.region)} ${formatCny(p.cnyApprox)}`}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </section>
     ))}
+  </div>
 
-    <section class="pricing-notes">
-      <h2>{t('实际操作中你会遇到的问题', 'What you will run into in practice')}</h2>
-      <h3>{t('1. 支付方式是第一道门槛', '1. Payment method is the first gate')}</h3>
-      <p>
-        {t(
-          '几乎所有厂商都按支付卡的发卡地区定价，而不是你的 IP 或账号注册地。想用土耳其的价格，需要一张土耳其发行的信用卡或 debit 卡——这是多数人会卡住的地方，也是为什么「低价区订阅」在实操中远没有听起来那么普遍。',
-          'Almost every vendor prices by the issuing country of your payment card, not your IP or account region. Turkish pricing requires a Turkish-issued credit or debit card — which is where most people stop, and why regional-price subscribing is far less common in practice than it sounds.',
-        )}
-      </p>
-      <h3>{t('2. IP 同样会被检查，但它只是门票', '2. IP is checked too, but it is only the ticket')}</h3>
-      <p>
-        {t(
-          '就算解决了支付，结算页仍会校验你的出口 IP 地区。这一步反而容易：一个干净、稳定的该区住宅 IP 就够，不需要多高速度——结算是一次性动作，风控看的是类型和一致性。可以用本站的',
-          'Even with payment solved, the checkout page validates your exit IP region. That part is easier: a clean, stable residential IP in the right region is enough — speed barely matters for a one-off transaction. What risk engines check is type and consistency. You can test your exit with the ',
-        )}
-        <a href={href('/')}>{t('主页检测', 'homepage check')}</a>
-        {t(' 确认你的出口会被识别为哪个国家、什么网络类型。', ' to see which country and network type your exit resolves to.')}
-      </p>
-      <h3>{t('3. 跨区定价随时可能消失', '3. Regional pricing can vanish any time')}</h3>
-      <p>
-        {t(
-          '厂商会持续封堵低价区套利：调高价格、限制支付方式、甚至对跨区订阅的账号降权。把跨区差价当作「能省则省的红利」而不是「稳定拥有的权利」，才不会在它消失时措手不及。',
-          'Vendors continually close regional arbitrage: raising prices, restricting payment methods, even deranking cross-region accounts. Treat regional discounts as a bonus you enjoy while it lasts, not a right you own — then you will not be caught off guard when it ends.',
-        )}
-      </p>
-    </section>
-  </article>
+  <section class="pricing-guide">
+    <h2 class="pricing-guide__title">{t('实操前需要了解的三件事', 'Three things to know before subscribing')}</h2>
+    <div class="pricing-guide__grid">
+      <article class="pricing-tip">
+        <span class="pricing-tip__num">01</span>
+        <h3 class="pricing-tip__heading">{t('支付方式决定能用哪个区', 'Payment method decides the region')}</h3>
+        <p class="pricing-tip__text">
+          {t(
+            'Web 端通常按发卡行归属地定价；iOS App Store 则按 Apple 账号所在区扣款（可用对应区礼品卡或本地支付方式），因此很多人选择通过目标区 App Store 订阅。',
+            'Direct web billing usually follows your card issuing country. iOS App Store bills by the Apple Account storefront (funded via regional gift cards or local billing), which is why regional IAP pricing is easier to access.',
+          )}
+        </p>
+      </article>
+      <article class="pricing-tip">
+        <span class="pricing-tip__num">02</span>
+        <h3 class="pricing-tip__heading">{t('结算与日常使用都会看出口 IP', 'Checkout & daily use still check your exit IP')}</h3>
+        <p class="pricing-tip__text">
+          {t(
+            '结算风控和账号日常使用都会校验 IP 归属地与网络类型。先用本站的 ',
+            'Risk engines check both IP country and network type at checkout and during normal use. Run the ',
+          )}
+          <a href={href('/')}>{t('主页检测', 'homepage check')}</a>
+          {t(' 确认当前出口是否为干净的住宅 IP，再查 ', ' to verify your exit, and check ')}
+          <a href={href('/ai')}>{t('AI 可用性', 'AI availability')}</a>
+          {t('。', '.')}
+        </p>
+      </article>
+      <article class="pricing-tip">
+        <span class="pricing-tip__num">03</span>
+        <h3 class="pricing-tip__heading">{t('低价区并非永久固定', 'Regional discounts shift over time')}</h3>
+        <p class="pricing-tip__text">
+          {t(
+            '土耳其里拉、印尼盾等币种大幅波动时，苹果和厂商会定期上调档位（例如土耳其区 ChatGPT/Claude 已从早期的 ₺800 档位涨到 ₺999.99）。跨区价差应视为阶段性红利。',
+            'When currencies like TRY or IDR move sharply, Apple and vendors re-tier prices (for example, ChatGPT and Claude in Türkiye have already moved up to ₺999.99). Treat regional savings as temporary.',
+          )}
+        </p>
+      </article>
+    </div>
+  </section>
 
   <script type="application/ld+json" set:html={JSON.stringify({
     '@context': 'https://schema.org',
@@ -132,32 +293,3 @@ const sortedPlans = AI_PLANS.map((plan) => ({
     inLanguage: en ? 'en' : 'zh-CN',
   })} />
 </IpcxLayout>
-
-<style>
-.pricing-honesty {
-  border: 1px solid var(--border);
-  border-left: 3px solid #d97706;
-  border-radius: 6px;
-  padding: 12px 16px;
-  margin: 4px 0 26px;
-  font-size: 13px;
-  line-height: 1.7;
-  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
-}
-.pricing-honesty ul { margin: 6px 0 0; padding-left: 18px; }
-.pricing-honesty li { margin: 3px 0; }
-
-.pricing-plan { margin-bottom: 30px; }
-.pricing-plan__name { font-size: 19px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.pricing-plan__tier { font-size: 12px; font-weight: 500; color: var(--text-mute); }
-.pricing-plan__verdict { font-size: 13px; color: var(--text-sub); margin: 4px 0 10px; }
-.pricing-plan__verdict strong { color: var(--text); }
-
-.pricing-table-wrap { overflow-x: auto; }
-.pricing-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.pricing-table th, .pricing-table td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--border); }
-.pricing-table th { font-size: 11px; color: var(--text-mute); font-weight: 500; }
-.pricing-table tr.is-official td { background: color-mix(in srgb, var(--badge-green-bg, #e6f7ef) 45%, transparent); }
-
-.pricing-notes h3 { margin-top: 18px; }
-</style>

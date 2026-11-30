@@ -1,0 +1,681 @@
+/* JudgeIP — AI 订阅各区价格对比（/pricing 与 /en/pricing）。
+   独立样式表经由 IpcxLayout extraCss 接入，确保直达加载与 SPA 站内跳转样式一致，
+   且不依赖内联 style=""（兼容严格 CSP）。 */
+
+/* ---------------------------------------------------------------- 顶部总览网格 */
+
+.pricing-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 18px;
+}
+
+.pricing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-2);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pricing-card:hover {
+  border-color: color-mix(in srgb, var(--accent-text) 45%, var(--border));
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-3);
+}
+
+.pricing-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.pricing-card__title {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pricing-card__service {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pricing-card__tier {
+  font-size: 11px;
+  color: var(--text-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pricing-card__price {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pricing-card__cny {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--badge-green-fg);
+  line-height: 1.15;
+}
+
+.pricing-card__save {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--badge-green-bg);
+  color: var(--badge-green-fg);
+  white-space: nowrap;
+}
+
+.pricing-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.pricing-card__region {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.pricing-card__us {
+  font-size: 11px;
+  color: var(--text-mute);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- 品牌图标底座（同 /status） */
+
+.pricing-mark {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  font-family: var(--font-code);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--badge-gray-fg);
+  background: var(--badge-gray-bg);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--badge-gray-fg) 10%, transparent);
+}
+
+.pricing-mark--lg {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 7px;
+}
+
+.pricing-mark .favicon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  inline-size: 16px;
+  block-size: 16px;
+  color-scheme: only light;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.pricing-mark--lg .favicon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.pricing-mark.is-iconed {
+  color: transparent;
+  background: var(--favicon-chip-bg);
+  box-shadow: inset 0 0 0 1px var(--favicon-chip-border);
+}
+
+.pricing-mark.is-iconed .favicon {
+  opacity: 1;
+}
+
+:root:not(.has-js) .pricing-mark {
+  color: transparent;
+  background: var(--favicon-chip-bg);
+  box-shadow: inset 0 0 0 1px var(--favicon-chip-border);
+}
+
+:root:not(.has-js) .pricing-mark .favicon {
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------- 数据口径提示条 */
+
+.pricing-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 26px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent-solid);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-1);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-dim);
+}
+
+.pricing-meta__body {
+  min-inline-size: 0;
+  flex: 1 1 auto;
+}
+
+.pricing-meta__lead {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.pricing-meta__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.pricing-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.pricing-meta__note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+/* ---------------------------------------------------------------- 单个服务对比卡片 */
+
+.pricing-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.pricing-plan {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  scroll-margin-top: 72px;
+}
+
+.pricing-plan__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: var(--box-head);
+  border-bottom: 1px solid var(--border);
+}
+
+.pricing-plan__id {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-inline-size: 0;
+}
+
+.pricing-plan__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.pricing-plan__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.pricing-plan__tier {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.pricing-plan__sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-mute);
+}
+
+.pricing-plan__sub a {
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 2px;
+}
+
+.pricing-plan__sub a:hover {
+  color: var(--accent-text);
+}
+
+.pricing-plan__stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pricing-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.pricing-stat__label {
+  font-size: 11px;
+  color: var(--text-mute);
+}
+
+.pricing-stat__val {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pricing-stat--best .pricing-stat__val {
+  color: var(--badge-green-fg);
+}
+
+/* ---------------------------------------------------------------- 价格对比表 */
+
+.pricing-table-wrap {
+  overflow-x: auto;
+}
+
+.pricing-table {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pricing-table th,
+.pricing-table td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: transparent;
+  text-align: left;
+  vertical-align: middle;
+  max-inline-size: none;
+}
+
+.pricing-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.pricing-table thead th {
+  padding-block: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-mute);
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.pricing-table th.is-rank,
+.pricing-table td.is-rank {
+  width: 52px;
+  text-align: center;
+  padding-inline: 10px;
+}
+
+.pricing-table th.is-num,
+.pricing-table td.is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pricing-table tbody td {
+  transition: background-color 0.12s ease;
+}
+
+.pricing-table tbody tr:hover > td {
+  background: color-mix(in srgb, var(--surface-2) 65%, transparent);
+}
+
+.pricing-table tbody tr.is-best > td {
+  background: color-mix(in srgb, var(--badge-green-bg) 52%, var(--surface));
+}
+
+.pricing-table tbody tr.is-best:hover > td {
+  background: color-mix(in srgb, var(--badge-green-bg) 78%, var(--surface));
+}
+
+.pricing-table tbody tr.is-us > td {
+  background: color-mix(in srgb, var(--tag-region-bg) 38%, var(--surface));
+}
+
+.pricing-table tbody tr.is-us:hover > td {
+  background: color-mix(in srgb, var(--tag-region-bg) 60%, var(--surface));
+}
+
+.pricing-rank {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 22px;
+  block-size: 22px;
+  padding-inline: 5px;
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-mute);
+  background: var(--surface-2);
+  border-radius: 5px;
+}
+
+.pricing-table tr.is-best .pricing-rank {
+  color: var(--badge-green-fg);
+  background: var(--badge-green-bg);
+}
+
+.pricing-region {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.pricing-region__flag {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.pricing-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.pricing-tag--best {
+  background: var(--badge-green-bg);
+  color: var(--badge-green-fg);
+}
+
+.pricing-tag--us {
+  background: var(--tag-region-bg);
+  color: var(--tag-region-fg);
+}
+
+.pricing-local {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.pricing-local__ccy {
+  margin-inline-start: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-mute);
+}
+
+.pricing-cny {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pricing-table tr.is-best .pricing-cny {
+  color: var(--badge-green-fg);
+}
+
+.pricing-delta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-inline-size: 52px;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.pricing-delta--cheap {
+  background: var(--badge-green-bg);
+  color: var(--badge-green-fg);
+}
+
+.pricing-delta--base {
+  background: var(--badge-gray-bg);
+  color: var(--badge-gray-fg);
+}
+
+.pricing-delta--high {
+  background: var(--badge-amber-bg);
+  color: var(--badge-amber-fg);
+}
+
+.pricing-delta--steep {
+  background: var(--badge-red-bg);
+  color: var(--badge-red-fg);
+}
+
+/* 价格条（使用 meter 原生元素避免内联 style=""） */
+.pricing-bar-col {
+  width: 110px;
+}
+
+.pricing-meter {
+  display: block;
+  width: 96px;
+  height: 7px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.pricing-meter::-webkit-meter-bar {
+  background: var(--surface-2);
+  border: 0;
+  border-radius: 999px;
+}
+
+.pricing-meter::-webkit-meter-optimum-value {
+  background: var(--accent-solid);
+  border-radius: 999px;
+}
+
+.pricing-meter::-webkit-meter-suboptimum-value {
+  background: var(--score-warn-fill);
+  border-radius: 999px;
+}
+
+.pricing-meter::-webkit-meter-even-less-good-value {
+  background: var(--score-bad-fill);
+  border-radius: 999px;
+}
+
+.pricing-meter::-moz-meter-bar {
+  background: var(--accent-solid);
+  border-radius: 999px;
+}
+
+/* ---------------------------------------------------------------- 实操说明卡片网格 */
+
+.pricing-guide {
+  margin-top: 32px;
+}
+
+.pricing-guide__title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pricing-guide__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pricing-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-1);
+}
+
+.pricing-tip__num {
+  font-family: var(--font-code);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-text);
+  letter-spacing: 0.04em;
+}
+
+.pricing-tip__heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.pricing-tip__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-dim);
+}
+
+.pricing-tip__text a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- 响应式 */
+
+@media (max-width: 900px) {
+  .pricing-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pricing-guide__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .pricing-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pricing-card {
+    padding: 11px 12px;
+  }
+
+  .pricing-card__cny {
+    font-size: 17px;
+  }
+
+  .pricing-plan__head {
+    padding: 12px 14px;
+  }
+
+  .pricing-plan__stats {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .pricing-stat {
+    align-items: flex-start;
+  }
+
+  .pricing-table th,
+  .pricing-table td {
+    padding: 9px 10px;
+    font-size: 12.5px;
+  }
+
+  .pricing-bar-col,
+  .pricing-local__ccy {
+    display: none;
+  }
+}
