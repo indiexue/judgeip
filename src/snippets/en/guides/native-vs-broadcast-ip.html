@@ -1,0 +1,37 @@
+<section class="hero">
+  <h1 class="hero__title">Native vs Broadcast IPs: RIR Registration, BGP &amp; Real-World Pitfalls</h1>
+  <p class="hero__lede">VPS and proxy listings constantly advertise "native IP" and "dual-ISP". Here is what those terms actually correspond to in RIR records and BGP routing — and how to verify them yourself.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>1. What Native and Broadcast Actually Mean</h2>
+  <p>
+    Every IPv4 prefix is registered at one of the five Regional Internet Registries (ARIN, RIPE NCC, APNIC, LACNIC, AFRINIC) with an official country and organization record.
+  </p>
+  <ul>
+    <li><strong>Native IP</strong>: The country registered in RIR WHOIS/RDAP matches the country where the prefix is announced over BGP and physically routed.</li>
+    <li><strong>Broadcast (Re-announced) IP</strong>: A prefix originally registered in Country A (for example HK, GB or DE) is leased or transferred and announced via BGP from a datacenter in Country B (such as Singapore, Japan or the US).</li>
+  </ul>
+  <p>
+    Re-announcing prefixes via BGP is completely standard networking, but it creates a persistent side effect: <strong>different GeoIP databases and platform risk engines disagree on which country the IP belongs to</strong>.
+  </p>
+
+  <h2>2. How to Verify in 30 Seconds</h2>
+  <ol>
+    <li><strong>Compare RIR country vs GeoIP consensus</strong>: Look up the address on <a href="/en">JudgeIP</a>. If RIR registration shows <span class="mono">HK</span> or <span class="mono">NL</span> while live routing is in <span class="mono">SG</span> or <span class="mono">US</span>, it is a broadcast range.</li>
+    <li><strong>Inspect authoritative RDAP</strong>: Use <a href="/en/whois">WHOIS / RDAP Lookup</a> to verify the parent netblock registration country and holder.</li>
+    <li><strong>Check the ASN type</strong>: Look up the ASN in the <a href="/en/asn">ASN Directory</a>. Remember that a <strong>native datacenter IP is still a datacenter IP</strong>, not residential broadband.</li>
+  </ol>
+
+  <h2>3. When Native IPs Actually Matter</h2>
+  <ul>
+    <li><strong>High impact</strong>: Streaming catalogs (Netflix, Disney+, Hulu), TikTok regional feeds, strict AI region filters (a Singapore VPS announcing an HK-registered block often breaks Gemini and ChatGPT), and regional payment gateways.</li>
+    <li><strong>Low impact</strong>: Package downloads, Docker/Git pulls, backend service-to-service traffic, and API access where the upstream already agrees on a supported country.</li>
+  </ul>
+
+  <h2>4. Avoiding Common Marketing Claims</h2>
+  <ul>
+    <li><strong>Single-vendor Geofeed edits</strong>: Providers can update MaxMind or IPinfo via RFC 8805 Geofeeds, while Google, Netflix and Stripe maintain separate internal databases that lag behind by months.</li>
+    <li><strong>Dual-ISP vs true residential</strong>: Dual-ISP means both the netblock registrant and announcing ASN classify as ISP rather than hosting. It generally scores better than cloud VPS ranges, but still requires checking blocklists and abuse history.</li>
+  </ul>
+</article>

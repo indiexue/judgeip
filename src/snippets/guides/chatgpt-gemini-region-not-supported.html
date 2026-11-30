@@ -1,0 +1,46 @@
+<section class="hero">
+  <h1 class="hero__title">ChatGPT / Gemini 提示地区不支持？出口、子域名与账号地区系统排查</h1>
+  <p class="hero__lede">明明已经连上了海外节点，打开 ChatGPT、Codex、Gemini 或 AI Studio 却依然提示「地区不支持」或 API 返回 400 FAILED_PRECONDITION？按这 5 步逐层定位真正原因。</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>一、第一步：先确认是否误踩香港 / 澳门节点</h2>
+  <p>
+    这是中文用户最高频的坑。中国香港（HK）与中国澳门（MO）虽然可以无障碍打开 Google 搜索、YouTube 与 GitHub，但<strong>同时位于 OpenAI（ChatGPT / Codex / Sora）、Anthropic（Claude）与 Google（Gemini / AI Studio）三家的官方不支持名单内</strong>。
+  </p>
+  <p>
+    打开 <a href="/ai">AI 解锁检测</a> 或 <a href="/gemini">Gemini · AI Studio 检测</a>，先看页面读出的出口国家代码。只要显示 HK / MO / CN / RU，切到美国（US）、日本（JP）、新加坡（SG）或台湾（TW）即可立刻排除第一类原因。
+  </p>
+
+  <h2>二、第二步：排查「主域名走了美日，子域名留在香港或直连」</h2>
+  <p>
+    AI 平台并不是单一域名：
+  </p>
+  <ul>
+    <li><strong>OpenAI 体系</strong>：<span class="mono">chatgpt.com</span>、<span class="mono">auth.openai.com</span>、<span class="mono">cdn.oaistatic.com</span>、<span class="mono">api.openai.com</span>、<span class="mono">ios.chat.openai.com</span>。只要 <span class="mono">auth.openai.com</span> 或 <span class="mono">api.openai.com</span> 命中了另一条香港/默认代理规则，就会出现首页能进、登录或 Codex 报错。用 <a href="/gpt">GPT · Codex 检测</a> 可一次核对全部 7 个入口。</li>
+    <li><strong>Google Gemini 体系</strong>：<span class="mono">gemini.google.com</span>、<span class="mono">aistudio.google.com</span>、<span class="mono">generativelanguage.googleapis.com</span>、<span class="mono">notebooklm.google.com</span>、<span class="mono">labs.google</span>、<span class="mono">accounts.google.com</span>。很多规则集把 <span class="mono">googleapis.com</span> 归入普通 Google 组（指向香港），导致网页能加载但 Gemini API 返回 <span class="mono">400 FAILED_PRECONDITION: User location is not supported</span>。</li>
+  </ul>
+
+  <h2>三、第三步：检查 IPv6 出口与广播 IP 的 GeoIP 偏移</h2>
+  <p>
+    如果代理已经切到美国或日本节点，仍然报错，重点查两件事：
+  </p>
+  <ol>
+    <li><strong>IPv6 优先回退</strong>：Google 与 Cloudflare 都默认优先使用 IPv6。许多 VPS 或中转节点的 IPv6 网段在 Google GeoIP 库中被标成了香港或未知地区。关闭代理客户端的 IPv6 支持，强制走 IPv4 往往立刻恢复。</li>
+    <li><strong>广播 IP 归属地尚未同步</strong>：某些美国/新加坡 VPS 使用的是从香港或欧洲租借后广播过去的 IPv4 段。虽然延迟在新加坡，但 OpenAI 或 Google 内部 GeoIP 仍将其归为香港。用 <a href="/">JudgeIP 首页</a> 查看「RIR 注册地 vs 实际落地点」与多源定位一致性即可一眼辨别。</li>
+  </ol>
+
+  <h2>四、第四步：区分「IP 地区限制」与「Google 账号地区绑定」</h2>
+  <p>
+    Google Gemini 与 Google Labs 不仅看实时 IP，还会读取 Google 账号本身绑定的国家/地区（通常由早期注册 IP、Google Play 付款资料或历史使用位置决定）。
+  </p>
+  <p>
+    判断方法很简单：<strong>开一个浏览器无痕窗口，不登录账号直接访问 <span class="mono">gemini.google.com</span></strong>。
+    如果无痕未登录状态下能正常进入落地页，一登录你的 Google 账号就提示「地区不支持」，说明网络出口已经没问题，而是账号关联地区被锁在了香港或中国大陆。此时需要前往 Google 官方「地区关联更新」表单提交修改申请，或在干净的支持地区 IP 下注册/切换对应地区账号。
+  </p>
+
+  <h2>五、第五步：清理旧 Cookie 与缓存的地区状态</h2>
+  <p>
+    当你曾经在受限节点下打开过 ChatGPT 或 Gemini，浏览器会缓存重定向结果、Cloudflare Clearance Cookie 或 Google 的地区 Cookie。切完节点后，务必清理对应站点 Cookie（或先在无痕窗口验证），再重试登录与调用。
+  </p>
+</article>

@@ -13,7 +13,7 @@ const href = (path: string) => localePath(path, lang);
 const raw = Astro.params.asn || '';
 const asnNum = Number(raw.replace(/^as/i, ''));
 if (!Number.isInteger(asnNum) || asnNum < 1 || asnNum > 4294967295 || String(asnNum) !== raw.replace(/^as/i, '')) {
-  return Astro.redirect(href('/tools'));
+  return Astro.redirect(href('/asn'));
 }
 
 const data = await getAsnPageData(asnNum);
@@ -175,18 +175,25 @@ const fmtNum = (n: number) => n.toLocaleString('en-US');
     </section>
 
     <!-- ============ 导航区 ============ -->
-    {siblings.length > 0 && (
-      <section class="asn-nav">
-        <h2>{t('同类型网络', 'Similar networks')}</h2>
-        <ul class="asn-siblings">
-          {siblings.map((p) => (
-            <li><a href={href(`/asn/${p.asn}`)} class="asn-sibling">
-              <span class="mono">AS{p.asn}</span> {p.name}
-            </a></li>
-          ))}
-        </ul>
-      </section>
-    )}
+    <section class="asn-nav">
+      {siblings.length > 0 && (
+        <>
+          <h2>{t('同类型网络', 'Similar networks')}</h2>
+          <ul class="asn-siblings">
+            {siblings.map((p) => (
+              <li><a href={href(`/asn/${p.asn}`)} class="asn-sibling">
+                <span class="mono">AS{p.asn}</span> {p.name}
+              </a></li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p>
+        <a href={href('/asn')}>{t('← 返回全部 ASN 目录与搜索', '← Back to full ASN directory & search')}</a>
+        {' · '}
+        <a href={href('/guides/residential-vs-hosting')}>{t('住宅 IP 与机房 IP 区别指南', 'Residential vs Hosting IP Guide')}</a>
+      </p>
+    </section>
   </article>
 
   <script type="application/ld+json" set:html={JSON.stringify({

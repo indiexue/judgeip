@@ -1,5 +1,6 @@
 ---
 import IpcxLayout from "../layouts/IpcxLayout.astro";
+import { GUIDES, GUIDE_CATEGORIES, type GuideCategory } from "../lib/guides";
 import { getLang, localePath, pick } from "../lib/i18n";
 
 const lang = getLang(Astro.locals);
@@ -7,57 +8,126 @@ const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
 const href = (path: string) => localePath(path, lang);
 
-const GUIDES = [
-  {
-    path: '/guides/residential-vs-hosting',
-    titleZh: '住宅 IP 和机房 IP 到底差在哪',
-    titleEn: 'Residential vs hosting IPs: what actually differs',
-    descZh: '从技术原理到平台风控：为什么同一个动作，换个网络类型结果就完全不同。约 8 分钟。',
-    descEn: 'From routing fundamentals to platform risk engines — why the same action succeeds on one network type and fails on another. 8 min read.',
-    date: '2026-11-28',
-  },
-];
+const CAT_LABEL: Record<GuideCategory, { zh: string; en: string }> = {
+  ai: { zh: 'AI 访问与风控', en: 'AI access & risk' },
+  ip: { zh: 'IP 归属与纯净度', en: 'IP reputation' },
+  leak: { zh: '隐私泄漏与指纹', en: 'Leaks & browser' },
+  routing: { zh: '代理分流与 CLI', en: 'Split routing & CLI' },
+};
+
+const counts: Record<'all' | GuideCategory, number> = {
+  all: GUIDES.length,
+  ai: 0,
+  ip: 0,
+  leak: 0,
+  routing: 0,
+};
+for (const g of GUIDES) {
+  counts[g.category] += 1;
+}
+
+const title = pick(
+  lang,
+  '深度指南 — IP 纯净度、AI 风控、泄漏与代理分流排障 · JudgeIP',
+  'Guides — IP Reputation, AI Risk Signals, Leaks & Split Routing · JudgeIP',
+);
+const description = pick(
+  lang,
+  '可亲自验证的网络排障与风控原理指南：住宅 vs 机房 IP、原生 vs 广播 IP、Claude 封号信号、ChatGPT/Gemini 地区不支持、WebRTC/DNS 泄漏与 AI CLI 代理排障。',
+  'Verifiable engineering guides on residential vs hosting IPs, native vs broadcast ranges, Claude risk signals, ChatGPT & Gemini region lockouts, WebRTC/DNS leaks and terminal AI CLI routing.',
+);
 ---
 
 <IpcxLayout
-  title={pick(lang, '深度指南 — IP 网络类型、风控逻辑与场景选择 · JudgeIP', 'Guides — IP network types, risk logic and scene fit · JudgeIP')}
-  description={pick(lang, '关于 IP 类型、平台风控与跨境业务网络环境的深度文章。', 'In-depth articles on IP types, platform risk engines and network environments for cross-border work.')}
+  title={title}
+  description={description}
   canonicalPath="/guides"
   bodyClass="page-guides"
   currentLabel={pick(lang, '深度指南', 'Guides')}
   activeNav="/guides"
-  extraCss={[]}
-  extraJs={[]}
+  extraCss={["/assets/css/guides.css"]}
+  extraJs={["/assets/js/guides.js"]}
 >
   <section class="hero">
-    <h1 class="hero__title">{t('深度指南', 'Guides')}</h1>
-    <p class="hero__lede">{t('不讲玄学，只讲可以亲自验证的事实。', 'No folklore — only facts you can verify yourself.')}</p>
+    <h1 class="hero__title">{t('深度排障指南', 'Troubleshooting Guides')}</h1>
+    <p class="hero__lede">
+      {t(
+        '不讲玄学，只写能用工具亲自复现和验证的网络原理与排查清单——每篇都直接配套对应的在线检测页。',
+        'No folklore — only network mechanics and checklists you can verify live, each paired with the matching JudgeIP diagnostic tool.',
+      )}
+    </p>
   </section>
 
-  <article class="prose prose--page">
-    <ul class="guide-list">
-      {GUIDES.map((g) => (
-        <li class="guide-list__item">
-          <a class="guide-list__link" href={href(g.path)}>
-            <strong>{t(g.titleZh, g.titleEn)}</strong>
-            <span class="guide-list__desc">{t(g.descZh, g.descEn)}</span>
-            <span class="guide-list__date mono">{g.date}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </article>
+  <div id="guides-index">
+    <div class="guides-bar">
+      <div class="guides-tabs" role="tablist" aria-label={t('按主题筛选指南', 'Filter guides by topic')}>
+        {GUIDE_CATEGORIES.map((c, idx) => (
+          <button
+            type="button"
+            role="tab"
+            class={`guides-tab${idx === 0 ? ' is-active' : ''}`}
+            aria-selected={idx === 0 ? 'true' : 'false'}
+            data-guide-cat={c.key}
+          >
+            {t(c.zh, c.en)} <span class="mono guides-tab__n">{counts[c.key]}</span>
+          </button>
+        ))}
+      </div>
+      <span class="guides-count mono" data-guide-count>{GUIDES.length} / {GUIDES.length}</span>
+    </div>
 
-  <style>{`
-    .guide-list { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 12px; }
-    .guide-list__link {
-      display: grid; gap: 6px; padding: 16px 18px;
-      border: 1px solid var(--border); border-radius: 8px;
-      text-decoration: none; color: var(--text);
-    }
-    .guide-list__link:hover { border-color: var(--accent, #047857); }
-    .guide-list__link strong { font-size: 16px; }
-    .guide-list__desc { font-size: 13px; color: var(--text-sub); line-height: 1.6; }
-    .guide-list__date { font-size: 11px; color: var(--text-mute); }
-  `}</style>
+    <ul class="guide-grid">
+      {GUIDES.map((g) => {
+        const cat = CAT_LABEL[g.category];
+        return (
+          <li class="guide-card" data-guide-card data-cat={g.category}>
+            <a class="guide-card__link" href={href(`/guides/${g.slug}`)}>
+              <div class="guide-card__meta">
+                <span class="tag tag--muted">{t(cat.zh, cat.en)}</span>
+                <span class="mono">{t(`约 ${g.readMin} 分钟`, `${g.readMin} min read`)}</span>
+              </div>
+              <h2 class="guide-card__title">{t(g.titleZh, g.titleEn)}</h2>
+              <p class="guide-card__desc">{t(g.descZh, g.descEn)}</p>
+              <div class="guide-card__foot">
+                <span class="mono">{g.datePublished}</span>
+                <span class="guide-card__cta">{t('阅读指南 →', 'Read guide →')}</span>
+              </div>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+
+  <section class="guide-box">
+    <h2 class="guide-box__title">{t('配套核心检测入口', 'Core Diagnostic Tools')}</h2>
+    <div class="guide-tools">
+      <a class="guide-tool" href={href('/gemini')}>
+        <strong>{t('Gemini · AI Studio 检测', 'Gemini · AI Studio Check')}</strong>
+        <span>{t('直测 Gemini 网页、AI Studio、API 与 NotebookLM 连通性及地区', 'Tests Gemini web, AI Studio, API & NotebookLM reachability and region')}</span>
+      </a>
+      <a class="guide-tool" href={href('/asn')}>
+        <strong>{t('ASN 自治系统目录', 'ASN Directory & Lookup')}</strong>
+        <span>{t('按住宅宽带、云机房、商业 VPN 检索全球高频 ASN 画像', 'Browse curated residential, cloud and VPN ASNs worldwide')}</span>
+      </a>
+      <a class="guide-tool" href={href('/claude')}>
+        <strong>{t('Claude 10 项风控体检', 'Claude 10-Signal Check')}</strong>
+        <span>{t('排查出口、IP 类型、时区、语言与 WebRTC 风险信号', 'Scores exit, IP type, time zone, language and WebRTC')}</span>
+      </a>
+      <a class="guide-tool" href={href('/leak')}>
+        <strong>{t('DNS / WebRTC 泄漏检测', 'DNS / WebRTC Leak Test')}</strong>
+        <span>{t('检测 STUN 真实 IP、DNS 出口与 IPv4/IPv6 双栈泄漏', 'Detects STUN real-IP, DNS resolver and IPv6 leaks')}</span>
+      </a>
+    </div>
+  </section>
+
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    description,
+    url: en ? 'https://judgeip.com/en/guides' : 'https://judgeip.com/guides',
+    inLanguage: en ? 'en' : 'zh-CN',
+    numberOfItems: GUIDES.length,
+  })} />
 </IpcxLayout>

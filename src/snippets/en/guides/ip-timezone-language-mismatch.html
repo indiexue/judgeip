@@ -1,0 +1,37 @@
+<section class="hero">
+  <h1 class="hero__title">IP, Time Zone &amp; Language Mismatches: How Fraud Engines Spot Spoofed Browsers</h1>
+  <p class="hero__lede">Changing your IP without aligning time zone or locale often triggers extra verification at signup and checkout — while installing random anti-fingerprint extensions can make you stand out even more.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>1. The Cheapest Consistency Cross-Checks</h2>
+  <p>
+    Before running expensive ML scoring, anti-fraud systems (Stripe Radar, payment gateways, AI billing risk checks) run fast cross-checks between network and browser telemetry:
+  </p>
+  <ul>
+    <li><strong>Exit IP country vs browser time zone</strong>: A Los Angeles IP (UTC-8) paired with <span class="mono">Asia/Shanghai</span> (UTC+8) in <span class="mono">Intl.DateTimeFormat().resolvedOptions().timeZone</span>.</li>
+    <li><strong>Exit IP country vs Accept-Language</strong>: A UK or US exit sending only <span class="mono">zh-CN</span> with no local language preference.</li>
+    <li><strong>User-Agent vs Client Hints vs TLS</strong>: Spoofing macOS Safari in <span class="mono">User-Agent</span> while <span class="mono">Sec-CH-UA-Platform</span> and TLS JA4 match Windows Chrome or an automation client.</li>
+  </ul>
+  <p>
+    Inspect exactly what servers see from your browser using <a href="/en/fingerprint">Browser Fingerprint Check</a> and <a href="/en/headers">HTTP Headers &amp; TLS Inspector</a>.
+  </p>
+
+  <h2>2. When Mismatch Is Benign vs High-Risk</h2>
+  <ul>
+    <li><strong>Usually harmless</strong>: Established accounts, reading docs, and pure API calls — travelers and expats legitimately use non-local OS languages every day.</li>
+    <li><strong>High-risk combination</strong>: Brand-new account + shared datacenter IP + virtual card checkout + 12-hour time-zone offset. Stacked weak signals push you over automated enforcement thresholds.</li>
+  </ul>
+
+  <h2>3. Why Aggressive Anti-Fingerprint Extensions Backfire</h2>
+  <p>
+    Extensions that inject random Canvas/WebGL noise on every reload or fake impossible OS/GPU pairs create a fingerprint far rarer than any real device. Real browsers do not swap GPUs between page loads. Keeping genuine hardware signals while aligning network exit, time zone and language is consistently cleaner than stacking spoofing extensions.
+  </p>
+
+  <h2>4. Minimal, Reliable Setup</h2>
+  <ol>
+    <li><strong>Use a dedicated browser profile</strong> for sensitive accounts, free of random spoofing extensions.</li>
+    <li><strong>Pick nearby time zones when allowed</strong>: If your workflow supports Singapore (UTC+8), Japan (UTC+9) or Taiwan (UTC+8) and you work in UTC+8, you avoid a 12-hour time-zone gap automatically.</li>
+    <li><strong>Verify before signup or billing</strong> with <a href="/en/claude">Claude Risk Check</a> and <a href="/en/fingerprint">Browser Fingerprint Check</a>.</li>
+  </ol>
+</article>

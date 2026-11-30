@@ -1,0 +1,37 @@
+<section class="hero">
+  <h1 class="hero__title">原生 IP 与广播 IP 怎么区分？RIR 注册地、BGP 宣告与流媒体/电商避坑</h1>
+  <p class="hero__lede">市面上的 VPS 与代理节点常把「原生 IP」「双 ISP」「纯净住宅」当卖点，但这些词在网络工程里到底对应什么可核查数据？这篇讲清判断方法。</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>一、原生 IP 与广播 IP 的工程定义</h2>
+  <p>
+    IPv4 地址资源早已枯竭，全球五大区域互联网注册管理机构（RIR：北美的 ARIN、欧洲的 RIPE NCC、亚太的 APNIC、拉美的 LACNIC、非洲的 AFRINIC）记录着每一段 IP 的<strong>注册国家（Country）与持有组织（Org）</strong>。
+  </p>
+  <ul>
+    <li><strong>原生 IP（Native IP）</strong>：该 IP 段在 RIR WHOIS/RDAP 中登记的注册国家，与当前通过 BGP 宣告、实际落地提供服务的国家一致。例如 APNIC 注册在日本（JP），BGP 也在东京机房宣告。</li>
+    <li><strong>广播 IP（Broadcast / Re-announced IP）</strong>：持有者把 A 国注册的 IPv4 段（例如 RIPE 欧洲段、ARIN 美国段或 APNIC 香港段）租借或迁移后，通过 BGP 宣告到 B 国机房使用（如日本或新加坡）。</li>
+  </ul>
+  <p>
+    广播 IP 本身是完全合规的互联网路由操作，但它会带来一个直接后果：<strong>不同平台与 GeoIP 数据库对这个 IP 的国家归属判断会长期分裂</strong>。
+  </p>
+
+  <h2>二、如何 30 秒核查一个 IP 是不是广播段</h2>
+  <ol>
+    <li><strong>对比 RIR 注册国家与实时 GeoIP 落地点</strong>：在 <a href="/">JudgeIP 首页</a> 输入目标 IP，查看「RIR 注册国家」与多源定位（MaxMind、IPinfo、Cloudflare 等）的落地点是否一致。如果 RIR 显示 <span class="mono">GB</span> 或 <span class="mono">HK</span>，而实际落地在 <span class="mono">SG</span> 或 <span class="mono">US</span>，就是典型的广播 IP。</li>
+    <li><strong>查 WHOIS / RDAP 的网段来源</strong>：打开 <a href="/whois">WHOIS / RDAP 查询</a>，观察 <span class="mono">country</span>、分配机构与组织名是否与机房所在地吻合。</li>
+    <li><strong>核查 ASN 的网络类型</strong>：在 <a href="/asn">ASN 自治系统目录</a> 中查看该 IP 所属 ASN 是真实住宅宽带（Residential）、云机房（Hosting）还是商业 VPN 骨干。注意：<strong>「原生机房 IP」依然是机房 IP，不是住宅 IP</strong>。</li>
+  </ol>
+
+  <h2>三、哪些场景必须原生 IP，哪些场景没必要多花钱</h2>
+  <ul>
+    <li><strong>强依赖原生 IP 的场景</strong>：Netflix / Disney+ / Hulu / AbemaTV 等流媒体地区版权库、TikTok 区域内容分发、Google / OpenAI 的严格地区白名单（如果广播段源注册地在香港，极易误杀 Gemini 与 ChatGPT）、部分本地银行与本地化电商账号。</li>
+    <li><strong>对原生与否不敏感的场景</strong>：纯研发下载、GitHub / Docker 镜像拉取、服务器间后端通信、已确认支持地区且延迟稳定的 API 代理。</li>
+  </ul>
+
+  <h2>四、常见营销话术避坑</h2>
+  <ul>
+    <li><strong>把「某一家 GeoIP 已修正」吹成原生</strong>：很多服务商只向 IPinfo 或 MaxMind 提交了 Geofeed 纠偏，但 Google、Netflix、Stripe 各自维护独立的地理库，同步周期动辄数月甚至不采纳。</li>
+    <li><strong>混淆「双 ISP」与「原生住宅」</strong>：所谓双 ISP 是指网段注册方（Company/Netblock）和 BGP 宣告方（ASN）都呈现为 ISP 类型而非 Hosting，通常风控分高于普通云机房，但仍需结合实际滥用黑名单与并发共享程度评估。</li>
+  </ul>
+</article>

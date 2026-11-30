@@ -1,0 +1,258 @@
+---
+import IpcxLayout from '../../layouts/IpcxLayout.astro';
+import { KNOWN_ASN_PROFILES, type AsnProfile } from '../../lib/asn-intelligence';
+import { getLang, localePath, pick, type Lang } from '../../lib/i18n';
+
+const lang: Lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+const href = (path: string) => localePath(path, lang);
+
+type CategoryKey = 'all' | 'residential' | 'mobile' | 'hosting' | 'vpn' | 'cdn' | 'business' | 'education';
+
+function classifyProfile(p: AsnProfile): Exclude<CategoryKey, 'all'> {
+  if (p.riskModifier <= -60) return 'vpn';
+  if (p.type === 'residential') return 'residential';
+  if (p.type === 'mobile') return 'mobile';
+  if (p.type === 'cdn') return 'cdn';
+  if (p.type === 'business') return 'business';
+  if (p.type === 'education') return 'education';
+  return 'hosting';
+}
+
+const TYPE_BADGE: Record<Exclude<CategoryKey, 'all'>, { zh: string; en: string; cls: string }> = {
+  residential: { zh: '住宅宽带', en: 'Residential', cls: 'tag--ok' },
+  mobile: { zh: '移动蜂窝', en: 'Mobile', cls: 'tag--ok' },
+  hosting: { zh: '云与机房', en: 'Cloud / IDC', cls: 'tag--warn' },
+  vpn: { zh: '商业 VPN / 代理', en: 'VPN / Proxy', cls: 'tag--bad' },
+  cdn: { zh: 'CDN / 边缘', en: 'CDN / Edge', cls: 'tag--muted' },
+  business: { zh: '企业 / 骨干', en: 'Business', cls: 'tag--muted' },
+  education: { zh: '教育科研', en: 'Education', cls: 'tag--muted' },
+};
+
+const allProfiles = Object.values(KNOWN_ASN_PROFILES)
+  .map((p) => ({
+    ...p,
+    cat: classifyProfile(p),
+  }))
+  .sort((a, b) => a.asn - b.asn);
+
+const counts: Record<CategoryKey, number> = {
+  all: allProfiles.length,
+  residential: 0,
+  mobile: 0,
+  hosting: 0,
+  vpn: 0,
+  cdn: 0,
+  business: 0,
+  education: 0,
+};
+for (const p of allProfiles) {
+  counts[p.cat] += 1;
+}
+
+const countries = new Set(allProfiles.map((p) => p.registeredCountry).filter(Boolean));
+
+const CATEGORIES: Array<{ key: CategoryKey; zh: string; en: string }> = [
+  { key: 'all', zh: '全部', en: 'All' },
+  { key: 'residential', zh: '住宅宽带', en: 'Residential' },
+  { key: 'mobile', zh: '移动蜂窝', en: 'Mobile' },
+  { key: 'hosting', zh: '云与机房', en: 'Cloud / IDC' },
+  { key: 'vpn', zh: '商业 VPN / 代理', en: 'VPN / Proxy' },
+  { key: 'cdn', zh: 'CDN / 边缘', en: 'CDN / Edge' },
+  { key: 'business', zh: '企业 / 骨干', en: 'Business' },
+  { key: 'education', zh: '教育科研', en: 'Education' },
+];
+
+const POPULAR_ASNS = [13335, 15169, 16509, 24940, 20473, 14061, 60068, 7922, 4134, 4837, 4766, 2516];
+const popularProfiles = POPULAR_ASNS
+  .map((num) => KNOWN_ASN_PROFILES[num])
+  .filter((p): p is AsnProfile => Boolean(p));
+
+const title = pick(
+  lang,
+  'ASN 自治系统目录与查询 — 全球住宅宽带、云机房与 VPN 网络画像 · JudgeIP',
+  'ASN Directory & Lookup — Global Residential ISP, Cloud & VPN Network Profiles · JudgeIP',
+);
+const description = pick(
+  lang,
+  `检索全球 ${allProfiles.length} 个高频 ASN 自治系统画像，覆盖住宅宽带、移动蜂窝、云机房、商业 VPN 与 CDN 网络；支持按 ASN 编号直达任意全球自治系统的实时 BGP 与风控评估。`,
+  `Browse ${allProfiles.length} curated global ASN profiles across residential ISPs, mobile carriers, cloud datacenters, commercial VPNs and CDNs, or jump directly to any ASN for live BGP and risk analysis.`,
+);
+---
+
+<IpcxLayout
+  title={title}
+  description={description}
+  canonicalPath="/asn"
+  bodyClass="page-asn-dir"
+  currentLabel={t('ASN 目录', 'ASN directory')}
+  activeNav="/asn"
+  extraCss={["/assets/css/asn-dir.css"]}
+  extraJs={["/assets/js/asn-dir.js"]}
+>
+  <section class="hero">
+    <h1 class="hero__title">{t('ASN 自治系统目录', 'ASN Directory & Lookup')}</h1>
+    <p class="hero__lede">
+      {t(
+        '收录全球高频住宅宽带、移动运营商、云与机房、CDN 及商业 VPN 出口 ASN 档案；也可输入任意全球 ASN 编号实时拉取 RDAP 注册、BGP 宣告与本站实测评分。',
+        'Curated directory of global residential ISPs, mobile carriers, cloud datacenters, CDNs and commercial VPN exits — or jump directly to any ASN worldwide for live RDAP, BGP and JudgeIP score profiles.',
+      )}
+    </p>
+  </section>
+
+  <div class="asndir" id="asn-dir" data-base={href('/asn/')}>
+    <section class="asndir__bar" aria-label={t('ASN 查询与筛选', 'ASN lookup and filter')}>
+      <form class="asndir__jump" data-asn-jump>
+        <label class="sr-only" for="asn-jump-input">{t('输入任意 ASN 编号跳转详情', 'Jump to any ASN number')}</label>
+        <input
+          id="asn-jump-input"
+          class="asndir__input mono"
+          type="text"
+          inputmode="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder={t('输入任意 ASN 编号直达，如 AS15169 或 13335', 'Jump to any ASN, e.g. AS15169 or 13335')}
+          data-asn-jump-input
+        />
+        <button class="probe__run" type="submit">{t('查 ASN 详情', 'Inspect ASN')}</button>
+      </form>
+      <p class="asndir__err" data-asn-jump-err hidden></p>
+
+      <div class="asndir__stats" aria-label={t('目录统计', 'Directory summary')}>
+        <div class="asndir__stat">
+          <span class="asndir__stat-num mono">{counts.all}</span>
+          <span class="asndir__stat-label">{t('精选 ASN 档案', 'Curated ASNs')}</span>
+        </div>
+        <div class="asndir__stat">
+          <span class="asndir__stat-num mono">{counts.residential + counts.mobile}</span>
+          <span class="asndir__stat-label">{t('家宽 / 移动运营商', 'Residential & Mobile')}</span>
+        </div>
+        <div class="asndir__stat">
+          <span class="asndir__stat-num mono">{counts.hosting + counts.vpn}</span>
+          <span class="asndir__stat-label">{t('机房 / 商业 VPN', 'Cloud / VPN')}</span>
+        </div>
+        <div class="asndir__stat">
+          <span class="asndir__stat-num mono">{countries.size}</span>
+          <span class="asndir__stat-label">{t('覆盖国家 / 地区', 'Countries / Regions')}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">{t('高频对照 ASN', 'Popular Reference ASNs')}</h2>
+      <div class="asndir__chips">
+        {popularProfiles.map((p) => {
+          const badge = TYPE_BADGE[classifyProfile(p)];
+          return (
+            <a class="asndir__chip" href={href(`/asn/${p.asn}`)}>
+              <span class="mono asndir__chip-num">AS{p.asn}</span>
+              <span class="asndir__chip-name">{p.name}</span>
+              <span class={`tag ${badge.cls}`}>{t(badge.zh, badge.en)}</span>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+
+    <section class="group">
+      <div class="asndir__head">
+        <h2 class="group__title">{t('精选 ASN 档案库', 'Curated ASN Database')}</h2>
+        <div class="asndir__filter-row">
+          <label class="sr-only" for="asn-search-input">{t('按 ASN、名称、国家代码或备注筛选', 'Filter by ASN, name, country or note')}</label>
+          <input
+            id="asn-search-input"
+            class="asndir__search"
+            type="search"
+            autocomplete="off"
+            placeholder={t('筛选编号、运营商名、国家代码（如 US / JP / CN）或关键词…', 'Filter by ASN, operator, country (US, JP, DE…) or note…')}
+            data-asn-search
+          />
+          <span class="asndir__count mono" data-asn-count>{counts.all} / {counts.all}</span>
+        </div>
+      </div>
+
+      <div class="asndir__tabs" role="tablist" aria-label={t('按网络类型筛选', 'Filter by network type')}>
+        {CATEGORIES.map((c, idx) => (
+          <button
+            type="button"
+            role="tab"
+            class={`asndir__tab${idx === 0 ? ' is-active' : ''}`}
+            aria-selected={idx === 0 ? 'true' : 'false'}
+            data-asn-cat={c.key}
+          >
+            {t(c.zh, c.en)} <span class="mono asndir__tab-n">{counts[c.key]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div class="rows asndir__table" role="table" aria-label={t('ASN 列表', 'ASN table')}>
+        <div class="asndir__row asndir__row--head" role="row">
+          <span role="columnheader">ASN</span>
+          <span role="columnheader">{t('运营商 / 机构', 'Operator / Organization')}</span>
+          <span role="columnheader">{t('网络类型', 'Network Type')}</span>
+          <span role="columnheader">{t('注册地', 'Country')}</span>
+          <span role="columnheader">{t('备注与特征', 'Profile Note')}</span>
+        </div>
+
+        {allProfiles.map((p) => {
+          const badge = TYPE_BADGE[p.cat];
+          const searchBlob = `as${p.asn} ${p.asn} ${p.name} ${p.registeredCountry} ${p.note || ''} ${badge.zh} ${badge.en}`.toLowerCase();
+          return (
+            <a
+              class="asndir__row"
+              role="row"
+              href={href(`/asn/${p.asn}`)}
+              data-asn-item
+              data-cat={p.cat}
+              data-q={searchBlob}
+            >
+              <span class="asndir__asn mono" role="cell">AS{p.asn}</span>
+              <span class="asndir__name" role="cell">{p.name}</span>
+              <span class="asndir__type" role="cell">
+                <span class={`tag ${badge.cls}`}>{t(badge.zh, badge.en)}</span>
+              </span>
+              <span class="asndir__cc mono" role="cell">{p.registeredCountry || '—'}</span>
+              <span class="asndir__note" role="cell">{p.note || '—'}</span>
+            </a>
+          );
+        })}
+      </div>
+
+      <p class="asndir__empty" data-asn-empty hidden>
+        {t(
+          '精选库中无匹配项。可以直接在上方输入框填写任意全球 ASN 编号（如 AS12345）查看实时 RDAP 与 BGP 详情。',
+          'No match in the curated list. Enter any global ASN number (e.g. AS12345) in the top box to fetch live RDAP and BGP details.',
+        )}
+      </p>
+    </section>
+  </div>
+
+  <article class="prose">
+    <h2>{t('为什么排查 IP 纯净度要看 ASN', 'Why ASN matters when evaluating IP reputation')}</h2>
+    <p>
+      {t(
+        '单个 IPv4 地址可以频繁更换，但风控系统与反欺诈引擎（如 Stripe Radar、Cloudflare Bot Management、各 AI 平台风控）几乎都会按自治系统号（ASN）建立基础信誉画像。住宅宽带（如 Comcast AS7922、NTT AS4713）与云机房（如 DigitalOcean AS14061、Vultr AS20473）或商业 VPN 骨干（如 Datacamp AS60068 / AS212238）在默认评分上天然不在一个起跑线。',
+        'Individual IPv4 addresses rotate frequently, so anti-fraud systems (Stripe Radar, Cloudflare Bot Management, AI platform risk engines) anchor reputation at the Autonomous System Number (ASN) level. Residential ISPs (Comcast AS7922, NTT AS4713) start on a very different baseline than cloud datacenters (DigitalOcean AS14061, Vultr AS20473) or commercial VPN transit (Datacamp AS60068 / AS212238).',
+      )}
+    </p>
+    <p>
+      {t(
+        '点击任意 ASN 可查看该自治系统的注册地、PeeringDB 分类、RIPEstat BGP 前缀宣告规模、本站实测评分分布，以及对跨境电商、支付、AI 服务与流媒体的场景适配建议。延伸阅读：',
+        'Open any ASN page to inspect RIR registration, PeeringDB network type, RIPEstat BGP prefix counts, JudgeIP live score distributions, and scenario fit for commerce, payments, AI and streaming. Related reading: ',
+      )}
+      <a href={href('/guides/residential-vs-hosting')}>{t('住宅 IP 与机房 IP 区别指南', 'Residential vs Hosting IP Guide')}</a> ·
+      <a href={href('/guides/native-vs-broadcast-ip')}>{t('原生 IP 与广播 IP 辨别指南', 'Native vs Broadcast IP Guide')}</a>
+    </p>
+  </article>
+
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    description,
+    url: en ? 'https://judgeip.com/en/asn' : 'https://judgeip.com/asn',
+    inLanguage: en ? 'en' : 'zh-CN',
+    numberOfItems: counts.all,
+  })} />
+</IpcxLayout>

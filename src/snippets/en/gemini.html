@@ -1,0 +1,336 @@
+<section class="hero">
+  <h1 class="hero__title">Gemini · AI Studio Check</h1>
+  <p class="hero__lede">Tests reachability and latency for Gemini Web, Google AI Studio, Gemini API / CLI, NotebookLM, Google Labs and Google Accounts, paired with international exit region, IPv6 and browser time-zone checks for region lockouts.</p>
+</section>
+
+<div class="probe ai"
+     id="gemini"
+     data-iata="/assets/data/iata.json"
+     data-visible-ip="__VISITOR_IP__"
+     data-denied="[&quot;CN&quot;,&quot;HK&quot;,&quot;MO&quot;,&quot;RU&quot;,&quot;BY&quot;,&quot;IR&quot;,&quot;KP&quot;,&quot;SY&quot;,&quot;CU&quot;]"
+     data-tz="{&quot;US&quot;:[-600,-240],&quot;CA&quot;:[-480,-150],&quot;MX&quot;:[-480,-300],&quot;BR&quot;:[-300,-120],&quot;AR&quot;:[-180,-180],&quot;CL&quot;:[-360,-180],&quot;CO&quot;:[-300,-300],&quot;PE&quot;:[-300,-300],&quot;VE&quot;:[-240,-240],&quot;EC&quot;:[-360,-300],&quot;UY&quot;:[-180,-180],&quot;PA&quot;:[-300,-300],&quot;CR&quot;:[-360,-360],&quot;GB&quot;:[0,60],&quot;IE&quot;:[0,60],&quot;PT&quot;:[-60,60],&quot;IS&quot;:[0,0],&quot;ES&quot;:[0,120],&quot;FR&quot;:[60,120],&quot;DE&quot;:[60,120],&quot;NL&quot;:[60,120],&quot;BE&quot;:[60,120],&quot;LU&quot;:[60,120],&quot;CH&quot;:[60,120],&quot;AT&quot;:[60,120],&quot;IT&quot;:[60,120],&quot;SE&quot;:[60,120],&quot;NO&quot;:[60,120],&quot;DK&quot;:[60,120],&quot;PL&quot;:[60,120],&quot;CZ&quot;:[60,120],&quot;SK&quot;:[60,120],&quot;HU&quot;:[60,120],&quot;SI&quot;:[60,120],&quot;HR&quot;:[60,120],&quot;RS&quot;:[60,120],&quot;MT&quot;:[60,120],&quot;FI&quot;:[120,180],&quot;EE&quot;:[120,180],&quot;LV&quot;:[120,180],&quot;LT&quot;:[120,180],&quot;RO&quot;:[120,180],&quot;BG&quot;:[120,180],&quot;GR&quot;:[120,180],&quot;CY&quot;:[120,180],&quot;UA&quot;:[120,180],&quot;MD&quot;:[120,180],&quot;TR&quot;:[180,180],&quot;BY&quot;:[180,180],&quot;RU&quot;:[120,720],&quot;IL&quot;:[120,180],&quot;AE&quot;:[240,240],&quot;SA&quot;:[180,180],&quot;QA&quot;:[180,180],&quot;BH&quot;:[180,180],&quot;KW&quot;:[180,180],&quot;OM&quot;:[240,240],&quot;IR&quot;:[210,210],&quot;EG&quot;:[120,180],&quot;ZA&quot;:[120,120],&quot;NG&quot;:[60,60],&quot;KE&quot;:[180,180],&quot;MA&quot;:[0,60],&quot;IN&quot;:[330,330],&quot;PK&quot;:[300,300],&quot;BD&quot;:[360,360],&quot;LK&quot;:[330,330],&quot;NP&quot;:[345,345],&quot;KZ&quot;:[300,300],&quot;UZ&quot;:[300,300],&quot;GE&quot;:[240,240],&quot;AM&quot;:[240,240],&quot;AZ&quot;:[240,240],&quot;TH&quot;:[420,420],&quot;VN&quot;:[420,420],&quot;KH&quot;:[420,420],&quot;LA&quot;:[420,420],&quot;MM&quot;:[390,390],&quot;ID&quot;:[420,540],&quot;MY&quot;:[480,480],&quot;SG&quot;:[480,480],&quot;PH&quot;:[480,480],&quot;BN&quot;:[480,480],&quot;CN&quot;:[480,480],&quot;HK&quot;:[480,480],&quot;MO&quot;:[480,480],&quot;TW&quot;:[480,480],&quot;MN&quot;:[420,480],&quot;JP&quot;:[540,540],&quot;KR&quot;:[540,540],&quot;AU&quot;:[480,660],&quot;NZ&quot;:[720,780]}"
+     data-lanes="4"
+     data-trace-timeout="7000"
+     data-timing-timeout="6000"
+     data-rounds="3"
+     data-fast="250"
+     data-slow="550">
+
+  <div class="probe__bar">
+    <button class="probe__run" type="button" data-gem-run>Run again</button>
+    <span class="probe__hint" data-gem-progress>Starts automatically on load: your browser probes 6 Google / Gemini endpoints plus an international exit trace and a China reference, taking the median of 3 rounds.</span>
+  </div>
+
+  <div class="verdict" data-gem-verdict hidden>
+    <span class="verdict__dot" aria-hidden="true"></span>
+    <div class="verdict__body">
+      <p class="verdict__title" data-gem-verdict-title></p>
+      <div class="ainotes" data-gem-verdict-notes></div>
+    </div>
+  </div>
+
+  <div class="fixnote" data-gem-v6 hidden>
+    <p class="fixnote__title">International exit is IPv6 — Google services often mis-geolocate proxy IPv6 ranges</p>
+    <p class="fixnote__note" data-gem-v6-note></p>
+  </div>
+
+  <div class="groups">
+    <section class="group">
+      <h2 class="group__title">Gemini Web &amp; Developer Endpoints</h2>
+      <div class="rows aitable" role="table" aria-label="Reachability and latency for Gemini and Google AI endpoints">
+        <div class="airow airow--head" role="row">
+          <span role="columnheader">Service</span>
+          <span role="columnheader">Edge / Exit</span>
+          <span role="columnheader">POP</span>
+          <span role="columnheader">Latency</span>
+          <span role="columnheader">Region</span>
+          <span class="airow__state" role="columnheader">Status</span>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="gemini-web"
+             data-name="Gemini Web"
+             data-role="google"
+             data-timing="https://gemini.google.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Gemini Web</span>
+              <span class="tag tag--name">Web</span>
+            </span>
+            <span class="airow__how">Probes gemini.google.com · consumer chat &amp; Google One AI Pro</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">Queued</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">Queued</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="aistudio"
+             data-name="Google AI Studio"
+             data-role="google"
+             data-timing="https://aistudio.google.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Google AI Studio</span>
+              <span class="tag tag--name">Studio</span>
+            </span>
+            <span class="airow__how">Probes aistudio.google.com · API keys &amp; model workbench</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">Queued</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">Queued</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="gemini-api"
+             data-name="Gemini API / CLI"
+             data-role="google"
+             data-timing="https://generativelanguage.googleapis.com/">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Gemini API / CLI</span>
+              <span class="tag tag--name">API</span>
+            </span>
+            <span class="airow__how">Probes generativelanguage.googleapis.com · Gemini CLI, SDKs &amp; third-party clients</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">Queued</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">Queued</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="notebooklm"
+             data-name="NotebookLM"
+             data-role="google"
+             data-timing="https://notebooklm.google.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">NotebookLM</span>
+              <span class="tag tag--name">Notes</span>
+            </span>
+            <span class="airow__how">Probes notebooklm.google.com · source Q&amp;A &amp; Audio Overview</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">Queued</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">Queued</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="google-labs"
+             data-name="Google Labs"
+             data-role="google"
+             data-timing="https://labs.google/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Google Labs</span>
+              <span class="tag tag--name">Labs</span>
+            </span>
+            <span class="airow__how">Probes labs.google · Whisk, Flow &amp; Jules (often US-only)</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">Queued</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">Queued</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="google-auth"
+             data-name="Google Accounts"
+             data-role="google"
+             data-timing="https://accounts.google.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Google Accounts</span>
+              <span class="tag tag--name">Auth</span>
+            </span>
+            <span class="airow__how">Probes accounts.google.com · OAuth &amp; sign-in redirects</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">Queued</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">Queued</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">Exit &amp; Network References</h2>
+      <div class="rows aitable" role="table" aria-label="International exit and China baseline references">
+        <div class="airow airow--head sr-only" role="row">
+          <span role="columnheader">Service</span>
+          <span role="columnheader">Edge / Exit</span>
+          <span role="columnheader">POP</span>
+          <span role="columnheader">Latency</span>
+          <span role="columnheader">Region</span>
+          <span class="airow__state" role="columnheader">Status</span>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="intl-exit"
+             data-name="International exit (Cloudflare)"
+             data-role="exit-probe"
+             data-trace="one.one.one.one"
+             data-timing="https://one.one.one.one/cdn-cgi/trace">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">International Exit Trace</span>
+              <span class="tag tag--name">Exit</span>
+            </span>
+            <span class="airow__how">Reads one.one.one.one/cdn-cgi/trace · Google edges do not expose trace headers, so this checks your default overseas exit country and IP family</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">Queued</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">Queued</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="deepseek"
+             data-name="DeepSeek"
+             data-role="reference"
+             data-timing="https://www.deepseek.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">DeepSeek</span>
+              <span class="tag tag--cn">China</span>
+            </span>
+            <span class="airow__how">Measures www.deepseek.com latency only · separates local outage from proxy failure</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">Queued</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">Queued</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">Exit &amp; Environment Comparison</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">International Exit</div>
+          <div class="row__value aisum" data-gem-sum-exit><span class="dim">Not checked yet</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Gemini Region Status</div>
+          <div class="row__value aisum" data-gem-sum-region><span class="dim">Not checked yet</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">IP seen by JudgeIP</div>
+          <div class="row__value aisum">
+            <span class="mono">__VISITOR_IP__</span>
+            <span class="aisum__tags" data-gem-sum-self></span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row__label">Browser Time Zone</div>
+          <div class="row__value aisum" data-gem-sum-tz><span class="dim">Not checked yet</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Browser Languages</div>
+          <div class="row__value aisum" data-gem-sum-lang><span class="dim">Not checked yet</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Related Checks</div>
+          <div class="row__value ailinks">
+            <a href="/en/ai">AI Access Check</a><span class="dim">: Compare ChatGPT, Claude, Gemini, Grok and Cursor side by side</span><br>
+            <a href="/en/gpt">GPT · Codex Check</a><span class="dim">: OpenAI web, auth and API exit comparison</span><br>
+            <a href="/en/claude">Claude Risk Check</a><span class="dim">: 10 browser and network risk signals</span><br>
+            <a href="/en/guides/chatgpt-gemini-region-not-supported">Troubleshooting Guide</a><span class="dim">: Fixing "region not supported" on ChatGPT &amp; Gemini</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">Google Gemini Unsupported Regions</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">Google Gemini / AI Studio</div>
+          <div class="row__value ailist">
+            <span class="ailist__lead">Not available in:</span>
+            <span class="tags">
+              <span class="tag tag--muted">Mainland China</span>
+              <span class="tag tag--muted">Hong Kong</span>
+              <span class="tag tag--muted">Macau</span>
+              <span class="tag tag--muted">Russia</span>
+              <span class="tag tag--muted">Belarus</span>
+              <span class="tag tag--muted">Iran</span>
+              <span class="tag tag--muted">North Korea</span>
+              <span class="tag tag--muted">Syria</span>
+              <span class="tag tag--muted">Cuba</span>
+            </span>
+            <span class="ailist__src">
+              <a href="https://ai.google.dev/gemini-api/docs/available-regions" target="_blank" rel="noopener external">Official Google AI region list</a> ·
+              EEA, UK and Switzerland have extra restrictions on Gemini API free-tier quotas; Google Labs tools (Flow, Whisk) are mostly US-only.
+            </span>
+          </div>
+        </div>
+      </div>
+      <p class="ailist__foot">Note: Hong Kong and Macau exits open Google Search and YouTube normally, but remain blocked by Gemini and Google AI Studio.</p>
+    </section>
+  </div>
+
+  <section class="group history" data-history="judgeip:history:gemini" hidden>
+    <h2 class="group__title">Check history <button class="history__clear" type="button" data-history-clear hidden>Clear</button></h2>
+    <div class="rows" data-history-list></div>
+    <p class="history__foot">Stored only in this browser (localStorage), up to 20 entries, never sent to JudgeIP.</p>
+  </section>
+
+  <noscript>
+    <p class="notice" role="alert">
+      <span>Gemini checks must run directly from your browser. JavaScript is disabled, so live probes cannot run.</span>
+    </p>
+  </noscript>
+</div>
+
+<article class="prose">
+  <h2>Why Hong Kong opens Google Search but still fails on Gemini and AI Studio</h2>
+  <p>
+    Google enforces separate regional policies for Search/YouTube and generative AI products. Hong Kong and Macau exits load
+    <span class="mono">google.com</span> without issue, yet <span class="mono">gemini.google.com</span> and
+    <span class="mono">aistudio.google.com</span> reject them, and <span class="mono">generativelanguage.googleapis.com</span>
+    returns <span class="mono">400 FAILED_PRECONDITION: User location is not supported for the API use</span>.
+    If your proxy routes all Google domains to a Hong Kong node, Search works while Gemini fails.
+  </p>
+
+  <h2>How this page checks Gemini without a Google trace endpoint</h2>
+  <p>
+    Unlike ChatGPT and Claude, Google serves Gemini from its own global edge and does not expose a Cloudflare
+    <span class="mono">/cdn-cgi/trace</span> endpoint. This check combines direct 3-round browser probes against six core
+    Google AI hostnames (pinpointing missing subdomain rules such as <span class="mono">googleapis.com</span>) with an
+    international reference trace (<span class="mono">one.one.one.one/cdn-cgi/trace</span>) to verify exit country, IPv4/IPv6
+    family and time-zone alignment.
+  </p>
+
+  <h2>Common Fixes</h2>
+  <ul>
+    <li><strong>Still blocked after switching to US / Japan</strong>: Confirm <span class="mono">googleapis.com</span>,
+      <span class="mono">gstatic.com</span> and <span class="mono">accounts.google.com</span> use the same proxy group as
+      <span class="mono">gemini.google.com</span>, and verify your Google Account country association.</li>
+    <li><strong>Web works, Gemini CLI / SDK throws 400 region error</strong>: Terminal processes ignore browser proxy settings
+      unless <span class="mono">HTTPS_PROXY</span> or TUN mode is active. See <a href="/en/guides/proxy-split-routing-ai-cli">Split Routing &amp; Terminal AI CLI Proxy Guide</a>.</li>
+    <li><strong>Exit shows IPv6</strong>: Google prefers IPv6, and datacenter IPv6 ranges are frequently mis-geolocated or challenged by reCAPTCHA. Prefer IPv4 for Google AI domains.</li>
+    <li><strong>NotebookLM or Google Labs fail</strong>: Route <span class="mono">notebooklm.google.com</span> and <span class="mono">labs.google</span> through a US exit.</li>
+  </ul>
+</article>

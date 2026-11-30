@@ -1,0 +1,43 @@
+<section class="hero">
+  <h1 class="hero__title">WebRTC &amp; DNS Leak Troubleshooting: Why Your Real IP Still Leaks</h1>
+  <p class="hero__lede">Your browser is routed through a proxy, yet sites still spot your real ISP or home IP? In nearly every case the culprit is UDP STUN via WebRTC or unproxied local DNS queries.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>1. How WebRTC Leaks Happen</h2>
+  <p>
+    WebRTC uses <span class="mono">RTCPeerConnection</span> and external STUN servers over UDP to discover ICE candidates (<span class="mono">host</span> local addresses and <span class="mono">srflx</span> server-reflexive public IPs).
+  </p>
+  <p>
+    If your proxy only forwards HTTP/TCP traffic — or your proxy node drops UDP — STUN packets bypass the tunnel and leave through your real ISP. The destination site sees a US proxy on HTTP and your home IP on STUN.
+  </p>
+
+  <h2>2. How DNS Leaks Happen</h2>
+  <p>
+    When DNS lookups resolve through your OS or ISP recursive resolver instead of the proxy tunnel, the authoritative nameserver sees a domestic resolver ASN while HTTP arrives from an overseas exit — a clear proxy mismatch signal.
+  </p>
+
+  <h2>3. Verify in 10 Seconds</h2>
+  <p>
+    Run the <a href="/en/leak">JudgeIP DNS / WebRTC Leak Test</a> and inspect three fields:
+  </p>
+  <ol>
+    <li><strong>WebRTC public candidates (srflx)</strong>: Any public IP in a different country than your proxy exit confirms a real-IP leak.</li>
+    <li><strong>DNS resolver country &amp; ASN</strong>: Domestic ISP resolvers showing up in the list confirm a DNS leak.</li>
+    <li><strong>IPv6 dual-stack</strong>: An IPv4-only proxy on a dual-stack home connection lets IPv6 traffic bypass the tunnel directly.</li>
+  </ol>
+
+  <h2>4. Practical Fixes</h2>
+  <h3>Proxy / Tunnel Layer (Recommended)</h3>
+  <ul>
+    <li><strong>Enable TUN mode + UDP relay</strong> so both WebRTC UDP packets and OS DNS queries enter the tunnel.</li>
+    <li><strong>Use Fake-IP or remote DoH</strong> in Clash / Mihomo / Sing-box so overseas hostnames are never resolved by local ISP DNS.</li>
+    <li><strong>Disable IPv6 on the proxy profile</strong> if your upstream node does not reliably forward IPv6.</li>
+  </ul>
+
+  <h3>Browser Layer</h3>
+  <ul>
+    <li><strong>Firefox</strong>: In <span class="mono">about:config</span>, set <span class="mono">media.peerconnection.ice.proxy_only_if_behind_proxy</span> to <span class="mono">true</span> (or disable <span class="mono">media.peerconnection.enabled</span> when you do not need browser voice/video calls).</li>
+    <li><strong>Chrome / Edge</strong>: Pair TUN mode with Secure DNS (DoH), or enforce WebRTC policy <span class="mono">disable_non_proxied_udp</span> via browser policy or a lightweight WebRTC policy extension.</li>
+  </ul>
+</article>

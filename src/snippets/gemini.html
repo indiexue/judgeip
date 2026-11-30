@@ -1,0 +1,332 @@
+<section class="hero">
+  <h1 class="hero__title">Gemini · AI Studio 检测</h1>
+  <p class="hero__lede">分别检测 Gemini 网页版、Google AI Studio、Gemini API / CLI、NotebookLM、Google Labs 与账号入口的连通性与延迟，并结合国际出口地区、IPv6 与浏览器时区排查「地区不支持」问题。</p>
+</section>
+
+<div class="probe ai"
+     id="gemini"
+     data-iata="/assets/data/iata.json"
+     data-visible-ip="__VISITOR_IP__"
+     data-denied="[&quot;CN&quot;,&quot;HK&quot;,&quot;MO&quot;,&quot;RU&quot;,&quot;BY&quot;,&quot;IR&quot;,&quot;KP&quot;,&quot;SY&quot;,&quot;CU&quot;]"
+     data-tz="{&quot;US&quot;:[-600,-240],&quot;CA&quot;:[-480,-150],&quot;MX&quot;:[-480,-300],&quot;BR&quot;:[-300,-120],&quot;AR&quot;:[-180,-180],&quot;CL&quot;:[-360,-180],&quot;CO&quot;:[-300,-300],&quot;PE&quot;:[-300,-300],&quot;VE&quot;:[-240,-240],&quot;EC&quot;:[-360,-300],&quot;UY&quot;:[-180,-180],&quot;PA&quot;:[-300,-300],&quot;CR&quot;:[-360,-360],&quot;GB&quot;:[0,60],&quot;IE&quot;:[0,60],&quot;PT&quot;:[-60,60],&quot;IS&quot;:[0,0],&quot;ES&quot;:[0,120],&quot;FR&quot;:[60,120],&quot;DE&quot;:[60,120],&quot;NL&quot;:[60,120],&quot;BE&quot;:[60,120],&quot;LU&quot;:[60,120],&quot;CH&quot;:[60,120],&quot;AT&quot;:[60,120],&quot;IT&quot;:[60,120],&quot;SE&quot;:[60,120],&quot;NO&quot;:[60,120],&quot;DK&quot;:[60,120],&quot;PL&quot;:[60,120],&quot;CZ&quot;:[60,120],&quot;SK&quot;:[60,120],&quot;HU&quot;:[60,120],&quot;SI&quot;:[60,120],&quot;HR&quot;:[60,120],&quot;RS&quot;:[60,120],&quot;MT&quot;:[60,120],&quot;FI&quot;:[120,180],&quot;EE&quot;:[120,180],&quot;LV&quot;:[120,180],&quot;LT&quot;:[120,180],&quot;RO&quot;:[120,180],&quot;BG&quot;:[120,180],&quot;GR&quot;:[120,180],&quot;CY&quot;:[120,180],&quot;UA&quot;:[120,180],&quot;MD&quot;:[120,180],&quot;TR&quot;:[180,180],&quot;BY&quot;:[180,180],&quot;RU&quot;:[120,720],&quot;IL&quot;:[120,180],&quot;AE&quot;:[240,240],&quot;SA&quot;:[180,180],&quot;QA&quot;:[180,180],&quot;BH&quot;:[180,180],&quot;KW&quot;:[180,180],&quot;OM&quot;:[240,240],&quot;IR&quot;:[210,210],&quot;EG&quot;:[120,180],&quot;ZA&quot;:[120,120],&quot;NG&quot;:[60,60],&quot;KE&quot;:[180,180],&quot;MA&quot;:[0,60],&quot;IN&quot;:[330,330],&quot;PK&quot;:[300,300],&quot;BD&quot;:[360,360],&quot;LK&quot;:[330,330],&quot;NP&quot;:[345,345],&quot;KZ&quot;:[300,300],&quot;UZ&quot;:[300,300],&quot;GE&quot;:[240,240],&quot;AM&quot;:[240,240],&quot;AZ&quot;:[240,240],&quot;TH&quot;:[420,420],&quot;VN&quot;:[420,420],&quot;KH&quot;:[420,420],&quot;LA&quot;:[420,420],&quot;MM&quot;:[390,390],&quot;ID&quot;:[420,540],&quot;MY&quot;:[480,480],&quot;SG&quot;:[480,480],&quot;PH&quot;:[480,480],&quot;BN&quot;:[480,480],&quot;CN&quot;:[480,480],&quot;HK&quot;:[480,480],&quot;MO&quot;:[480,480],&quot;TW&quot;:[480,480],&quot;MN&quot;:[420,480],&quot;JP&quot;:[540,540],&quot;KR&quot;:[540,540],&quot;AU&quot;:[480,660],&quot;NZ&quot;:[720,780]}"
+     data-lanes="4"
+     data-trace-timeout="7000"
+     data-timing-timeout="6000"
+     data-rounds="3"
+     data-fast="250"
+     data-slow="550">
+
+  <div class="probe__bar">
+    <button class="probe__run" type="button" data-gem-run>重新检测</button>
+    <span class="probe__hint" data-gem-progress>打开页面即自动开始：由你的浏览器直接探测 6 个 Google / Gemini 入口 + 国际出口参照 + 国内参照，每项 3 轮延迟取中位数。</span>
+  </div>
+
+  <div class="verdict" data-gem-verdict hidden>
+    <span class="verdict__dot" aria-hidden="true"></span>
+    <div class="verdict__body">
+      <p class="verdict__title" data-gem-verdict-title></p>
+      <div class="ainotes" data-gem-verdict-notes></div>
+    </div>
+  </div>
+
+  <div class="fixnote" data-gem-v6 hidden>
+    <p class="fixnote__title">当前国际出口为 IPv6，Google 服务容易触发地区误判</p>
+    <p class="fixnote__note" data-gem-v6-note></p>
+  </div>
+
+  <div class="groups">
+    <section class="group">
+      <h2 class="group__title">Gemini 网页与开发者入口</h2>
+      <div class="rows aitable" role="table" aria-label="Gemini 与 Google AI 入口的连通性与延迟">
+        <div class="airow airow--head" role="row">
+          <span role="columnheader">服务</span>
+          <span role="columnheader">节点 / 出口</span>
+          <span role="columnheader">边缘</span>
+          <span role="columnheader">延迟</span>
+          <span role="columnheader">地区</span>
+          <span class="airow__state" role="columnheader">状态</span>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="gemini-web"
+             data-name="Gemini 网页版"
+             data-role="google"
+             data-timing="https://gemini.google.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Gemini 网页版</span>
+              <span class="tag tag--name">Web</span>
+            </span>
+            <span class="airow__how">测 gemini.google.com · 网页对话与 Google One AI Pro 入口</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">待检测</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">待检测</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="aistudio"
+             data-name="Google AI Studio"
+             data-role="google"
+             data-timing="https://aistudio.google.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Google AI Studio</span>
+              <span class="tag tag--name">Studio</span>
+            </span>
+            <span class="airow__how">测 aistudio.google.com · 申请 API Key 与免费调试工作台</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">待检测</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">待检测</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="gemini-api"
+             data-name="Gemini API / CLI"
+             data-role="google"
+             data-timing="https://generativelanguage.googleapis.com/">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Gemini API / CLI</span>
+              <span class="tag tag--name">API</span>
+            </span>
+            <span class="airow__how">测 generativelanguage.googleapis.com · Gemini CLI、SDK 与第三方客户端接口</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">待检测</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">待检测</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="notebooklm"
+             data-name="NotebookLM"
+             data-role="google"
+             data-timing="https://notebooklm.google.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">NotebookLM</span>
+              <span class="tag tag--name">笔记</span>
+            </span>
+            <span class="airow__how">测 notebooklm.google.com · 资料问答与 Audio Overview</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">待检测</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">待检测</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="google-labs"
+             data-name="Google Labs"
+             data-role="google"
+             data-timing="https://labs.google/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Google Labs</span>
+              <span class="tag tag--name">Labs</span>
+            </span>
+            <span class="airow__how">测 labs.google · Whisk / Flow / Jules 等实验性 AI 工具（多限美国节点）</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">待检测</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">待检测</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="google-auth"
+             data-name="Google 账号登录"
+             data-role="google"
+             data-timing="https://accounts.google.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">Google 账号登录</span>
+              <span class="tag tag--name">登录</span>
+            </span>
+            <span class="airow__how">测 accounts.google.com · OAuth 与登录跳转入口</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">待检测</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">待检测</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">出口与网络参照</h2>
+      <div class="rows aitable" role="table" aria-label="国际出口与国内参照">
+        <div class="airow airow--head sr-only" role="row">
+          <span role="columnheader">服务</span>
+          <span role="columnheader">节点 / 出口</span>
+          <span role="columnheader">边缘</span>
+          <span role="columnheader">延迟</span>
+          <span role="columnheader">地区</span>
+          <span class="airow__state" role="columnheader">状态</span>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="intl-exit"
+             data-name="国际出口参照（Cloudflare）"
+             data-role="exit-probe"
+             data-trace="one.one.one.one"
+             data-timing="https://one.one.one.one/cdn-cgi/trace">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">国际出口参照</span>
+              <span class="tag tag--name">出口</span>
+            </span>
+            <span class="airow__how">读 one.one.one.one 的 trace · Google 自建节点不返回 trace，以此核对当前海外出口国家与 IPv4/IPv6</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">待检测</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">待检测</span></div>
+        </div>
+
+        <div class="airow"
+             role="row"
+             data-gem-row="deepseek"
+             data-name="DeepSeek"
+             data-role="reference"
+             data-timing="https://www.deepseek.com/favicon.ico">
+          <div class="airow__id" role="cell">
+            <span class="airow__title">
+              <span class="airow__name">DeepSeek</span>
+              <span class="tag tag--cn">国内</span>
+            </span>
+            <span class="airow__how">只测 www.deepseek.com 延迟 · 区分本地断网与代理不通</span>
+          </div>
+          <div class="airow__ip" role="cell" data-gem-ip><span class="dim">待检测</span></div>
+          <div class="airow__colo" role="cell" data-gem-colo><span class="dim">—</span></div>
+          <div class="airow__lat" role="cell" data-gem-lat><span class="dim">—</span></div>
+          <div class="airow__region" role="cell" data-gem-region><span class="dim">—</span></div>
+          <div class="airow__state" role="cell" data-gem-state><span class="dim">待检测</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">出口与环境对照</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">国际参照出口</div>
+          <div class="row__value aisum" data-gem-sum-exit><span class="dim">尚未检测</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Gemini 地区资格</div>
+          <div class="row__value aisum" data-gem-sum-region><span class="dim">尚未检测</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">本站看到的地址</div>
+          <div class="row__value aisum">
+            <span class="mono">__VISITOR_IP__</span>
+            <span class="aisum__tags" data-gem-sum-self></span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row__label">浏览器时区</div>
+          <div class="row__value aisum" data-gem-sum-tz><span class="dim">尚未检测</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">浏览器语言</div>
+          <div class="row__value aisum" data-gem-sum-lang><span class="dim">尚未检测</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">延伸检测</div>
+          <div class="row__value ailinks">
+            <a href="/ai">AI 解锁检测</a><span class="dim">：一次对比 ChatGPT、Claude、Gemini、Grok 与 Cursor</span><br>
+            <a href="/gpt">GPT · Codex 检测</a><span class="dim">：OpenAI 网页、登录与 API 出口检查</span><br>
+            <a href="/claude">Claude 检测</a><span class="dim">：10 项浏览器与网络风控信号评分</span><br>
+            <a href="/guides/chatgpt-gemini-region-not-supported">排障指南</a><span class="dim">：ChatGPT / Gemini 提示地区不支持的系统排查步骤</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">Google Gemini 不支持地区名单</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">Google Gemini / AI Studio</div>
+          <div class="row__value ailist">
+            <span class="ailist__lead">官方未开放：</span>
+            <span class="tags">
+              <span class="tag tag--muted">中国大陆</span>
+              <span class="tag tag--muted">中国香港</span>
+              <span class="tag tag--muted">中国澳门</span>
+              <span class="tag tag--muted">俄罗斯</span>
+              <span class="tag tag--muted">白俄罗斯</span>
+              <span class="tag tag--muted">伊朗</span>
+              <span class="tag tag--muted">朝鲜</span>
+              <span class="tag tag--muted">叙利亚</span>
+              <span class="tag tag--muted">古巴</span>
+            </span>
+            <span class="ailist__src">
+              <a href="https://ai.google.dev/gemini-api/docs/available-regions" target="_blank" rel="noopener external">Google AI 官方支持地区</a> ·
+              欧盟 / 英国 / 瑞士对 Gemini API 免费额度与部分 Labs 功能有额外限制；Google Labs（Flow / Whisk 等）多仅限美国节点。
+            </span>
+          </div>
+        </div>
+      </div>
+      <p class="ailist__foot">说明：香港与澳门虽然可以访问 Google 搜索与 YouTube，但不在 Gemini 与 AI Studio 的可用地区内，是最常见的误踩节点。</p>
+    </section>
+  </div>
+
+  <section class="group history" data-history="judgeip:history:gemini" hidden>
+    <h2 class="group__title">检测历史 <button class="history__clear" type="button" data-history-clear hidden>清除</button></h2>
+    <div class="rows" data-history-list></div>
+    <p class="history__foot">只存在这台设备的浏览器里（localStorage），最多 20 条，不会发送给本站。</p>
+  </section>
+
+  <noscript>
+    <p class="notice" role="alert">
+      <span>Gemini 检测必须由浏览器直接向 Google 与国际参照发起请求，当前禁用了 JavaScript，无法运行实时检测。</span>
+    </p>
+  </noscript>
+</div>
+
+<article class="prose">
+  <h2>为什么香港节点能开 Google 搜索，却打不开 Gemini 和 AI Studio</h2>
+  <p>
+    Google 对搜索、YouTube 与生成式 AI 执行两套地区策略。中国香港与澳门出口可以正常访问 <span class="mono">google.com</span>，
+    但访问 <span class="mono">gemini.google.com</span> 或 <span class="mono">aistudio.google.com</span> 时会被直接拦截，
+    调用 <span class="mono">generativelanguage.googleapis.com</span> 则返回 <span class="mono">400 FAILED_PRECONDITION: User location is not supported for the API use</span>。
+    如果代理软件把 <span class="mono">GEOSITE-GOOGLE</span> 整体指到了香港节点，就会出现「能搜 Google、不能用 Gemini」的典型错觉。
+  </p>
+
+  <h2>Google 节点不返回 trace，本页怎么测出口</h2>
+  <p>
+    ChatGPT 与 Claude 托管在 Cloudflare 边缘上，浏览器可以直接读取它们的 <span class="mono">/cdn-cgi/trace</span> 拿到各自看到的出口 IP。
+    Google 全系服务运行在 Google 自建骨干网上，不暴露同类接口。因此本页将检测拆为两步：
+    一是从浏览器直连探测 6 个 Google / Gemini 核心域名（测 3 轮延迟取中位数），精确定位是否漏分流了 <span class="mono">googleapis.com</span> 或 <span class="mono">aistudio.google.com</span>；
+    二是通过 <span class="mono">one.one.one.one/cdn-cgi/trace</span> 读取当前默认海外出口的国家、IP 与 IPv4/IPv6 类型，核对是否在 Gemini 官方支持地区内。
+  </p>
+
+  <h2>高频排障清单</h2>
+  <ul>
+    <li><strong>换了美国 / 日本节点，Gemini 仍提示地区不支持</strong>：检查代理规则是否只把 <span class="mono">gemini.google.com</span> 分流到美日，
+      而 <span class="mono">googleapis.com</span>、<span class="mono">gstatic.com</span> 或 <span class="mono">accounts.google.com</span> 仍留在香港节点；其次检查 Google 账号本身的国家关联（Google 地区申诉表）。</li>
+    <li><strong>网页版正常，但 Gemini CLI / SDK 报 400 地区错误</strong>：终端默认不走浏览器代理，或者 <span class="mono">generativelanguage.googleapis.com</span> 被分到了不同的节点。参考 <a href="/guides/proxy-split-routing-ai-cli">代理分流与终端 AI CLI 排障指南</a>。</li>
+    <li><strong>出口显示 IPv6</strong>：Google 优先使用 IPv6，但代理机房的 IPv6 段常被 Google GeoIP 识别到错误地区或触发高频人机验证，建议对 Google 域名禁用 IPv6。</li>
+    <li><strong>NotebookLM 或 Google Labs 打不开</strong>：把 <span class="mono">notebooklm.google.com</span> 与 <span class="mono">labs.google</span> 加入美国节点分流规则。</li>
+  </ul>
+</article>

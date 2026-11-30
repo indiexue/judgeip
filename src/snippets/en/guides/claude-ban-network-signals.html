@@ -1,0 +1,59 @@
+<section class="hero">
+  <h1 class="hero__title">Claude Account Bans &amp; Risk Signals: Network Exit, IP &amp; Browser Checklist</h1>
+  <p class="hero__lede">Account suspensions, SMS verification loops and forced logouts on Claude Web, Console and Claude Code rarely happen at random — they stem from six verifiable network and browser signals.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>1. Separate Region Blocks from Account-Level Risk</h2>
+  <p>
+    Different symptoms on <span class="mono">claude.ai</span> point to very different layers:
+  </p>
+  <ul>
+    <li><strong>"Claude isn't available in your country"</strong>: Your live exit IP resolves to an unsupported region (commonly Mainland China, Hong Kong, Macau or Russia). Switching to a supported exit resolves it immediately.</li>
+    <li><strong>Repeated Cloudflare CAPTCHA or HTTP 403</strong>: The exit IP carries a high Cloudflare threat/bot score — typical of oversubscribed VPS subnets or commercial VPN exits.</li>
+    <li><strong>Account disabled shortly after signup, billing or regular use</strong>: An account-level decision combining exit stability, ASN reputation, billing country, shared-IP account density and browser consistency.</li>
+  </ul>
+
+  <h2>2. Six High-Risk Network &amp; Environment Signals</h2>
+
+  <h3>1. Split Exits Across Web, Console and API</h3>
+  <p>
+    Anthropic serves <span class="mono">claude.ai</span>, <span class="mono">console.anthropic.com</span> and <span class="mono">api.anthropic.com</span> separately.
+    When split-routing rules only match <span class="mono">claude.ai</span> — or auto-latency groups route them to different countries — one account appears to connect from multiple continents within minutes.
+  </p>
+
+  <h3>2. Shared Datacenter &amp; Commercial VPN ASNs</h3>
+  <p>
+    Budget VPS ranges (DigitalOcean, Vultr, ColoCrossing) and dedicated VPN transit ASNs (such as Datacamp) host heavy automation and bulk signups. Even a freshly provisioned IP inherits the reputation of its <span class="mono">/24</span> and ASN.
+    Check your ASN classification in the <a href="/en/asn">ASN Directory</a> and verify blocklist status on the <a href="/en">JudgeIP home lookup</a>.
+  </p>
+
+  <h3>3. Automatic Latency Failover (IP Drift)</h3>
+  <p>
+    Proxy clients with auto-URL-test enabled rotate exits every few minutes across US, Japan and Singapore as latency fluctuates. Pin all Anthropic domains to a single static node instead of an auto-select group.
+  </p>
+
+  <h3>4. IPv6 Exit Leakage</h3>
+  <p>
+    Because <span class="mono">claude.ai</span> sits behind Cloudflare with dual-stack support, browsers frequently prefer IPv6 when available. Proxy IPv6 ranges are almost always datacenter space and often suffer from inaccurate GeoIP records.
+  </p>
+
+  <h3>5. Time-Zone and Language Mismatch</h3>
+  <p>
+    Connecting from a US West exit (UTC-8) while reporting <span class="mono">Asia/Shanghai</span> (UTC+8) and <span class="mono">zh-CN</span> is not fatal on its own, but combined with a datacenter IP and new payment method it pushes risk scores over the threshold.
+  </p>
+
+  <h3>6. WebRTC &amp; Local DNS Leaks</h3>
+  <p>
+    If WebRTC STUN exposes your real public IP or DNS queries escape to a domestic resolver, one session carries contradictory country footprints. Verify both in seconds with the <a href="/en/leak">DNS / WebRTC Leak Test</a>.
+  </p>
+
+  <h2>3. Minimal Pre-Flight Checklist</h2>
+  <ol>
+    <li><strong>Pin one supported country</strong> (US, JP, UK or SG — never HK or MO) and disable auto-failover for Anthropic domains.</li>
+    <li><strong>Align all three hostnames</strong> (<span class="mono">claude.ai</span>, <span class="mono">console.anthropic.com</span>, <span class="mono">api.anthropic.com</span>) and verify matching exit IPs on <a href="/en/ai">AI Access Check</a>.</li>
+    <li><strong>Force IPv4</strong> on your proxy rule for Anthropic domains.</li>
+    <li><strong>Run a pre-login check</strong> with <a href="/en/claude">Claude 10-Signal Check</a> before signing up or subscribing to Pro / Max.</li>
+    <li><strong>Verify terminal traffic separately</strong>: run <span class="mono">curl -s https://api.anthropic.com/cdn-cgi/trace</span> before starting Claude Code to confirm your shell uses the same exit as your browser.</li>
+  </ol>
+</article>

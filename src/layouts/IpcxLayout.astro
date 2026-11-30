@@ -60,7 +60,7 @@ const switchHref = (en ? basePath : localePath(basePath, 'en')) + search;
 
 const isLeakActive = ['/webrtc', '/dnsleak', '/fingerprint', '/headers'].includes(activeNav);
 const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping', '/mtr', '/speedtest', '/dns-check'].includes(activeNav);
-const isToolsActive = ['/tools', '/platforms', '/compare', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
+const isToolsActive = ['/tools', '/platforms', '/compare', '/gemini', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
 
 const topNav = [
   { path: '/', label: t('首页', 'Home') },
@@ -107,8 +107,10 @@ const navGroups = [
     wide: true,
     items: [
       { path: '/compare', label: t('多 IP 对比', 'Compare IPs'), desc: t('最多 6 个 IP 并排对比加减分', 'Side-by-side score & factor diff') },
+      { path: '/gemini', label: t('Gemini · AI Studio', 'Gemini · AI Studio'), desc: t('Gemini 网页、AI Studio、API 与 NotebookLM', 'Gemini Web, AI Studio, API & NotebookLM') },
       { path: '/ai', label: t('AI 解锁检测', 'AI Access'), desc: t('ChatGPT / Claude / Gemini 可用性', 'AI service egress & region check') },
       { path: '/pricing', label: t('AI 价格对比', 'AI Pricing'), desc: t('哪个区订阅最便宜', 'Cheapest regions for AI subscriptions') },
+      { path: '/asn', label: t('ASN 目录', 'ASN Directory'), desc: t('240+ 住宅/机房/VPN 自治系统检索', 'Search 240+ ISP, hosting & VPN ASNs') },
       { path: '/native-ip', label: t('原生 IP 检测', 'Native IP'), desc: t('RIR 注册国与定位国对比打分', 'Registry vs geolocation country') },
       { path: '/residential-ip', label: t('住宅 IP 检测', 'Residential IP'), desc: t('住宅 / 移动 / 机房属性核验', 'ISP vs hosting ASN verification') },
       { path: '/tiktok-ip', label: t('TikTok IP 检测', 'TikTok IP'), desc: t('住宅原生权重与设备时区语言比对', 'TikTok weights & browser locale') },
@@ -117,6 +119,7 @@ const navGroups = [
       { path: '/ip-calc', label: t('IP 子网计算器', 'CIDR Calculator'), desc: t('IPv4 / IPv6 掩码与地址范围', 'IPv4 / IPv6 netmask & range') },
       { path: '/card', label: t('IP 信息卡', 'IP Share Card'), desc: t('生成可嵌入 SVG / PNG 签名卡片', 'Downloadable SVG & PNG card') },
       { path: '/video-check', label: t('视频参数验真', 'Video Spec Check'), desc: t('本地解析 MP4/WebM 分辨率与码率', 'Local MP4/WebM resolution & bitrate') },
+      { path: '/guides', label: t('深度指南', 'Guides'), desc: t('住宅/原生 IP、AI 风控与终端代理排障', 'IP purity, AI risk & proxy guides') },
       { path: '/api-docs', label: t('CLI / API / MCP', 'CLI / API / MCP'), desc: t('免密钥终端报告与 MCP 接入', 'Keyless curl, JSON & MCP server') },
       { path: '/scoring', label: t('评分规则', 'Scoring Rules'), desc: t('公开每一项加减分与判定依据', 'Published points & raw evidence') },
       { path: '/tools', label: t('查看全部工具 ›', 'Browse all tools ›'), desc: t('完整工具目录与数据说明', 'Full directory & data notes') },
@@ -135,6 +138,7 @@ const footCols = [
       { path: '/check', label: t('环境体检', 'Checkup') },
       { path: '/claude', label: t('Claude 检测', 'Claude Check') },
       { path: '/gpt', label: t('GPT · Codex 检测', 'GPT · Codex') },
+      { path: '/gemini', label: t('Gemini · AI Studio', 'Gemini · AI Studio') },
       { path: '/ai', label: t('AI 解锁检测', 'AI Access') },
     ],
   },
@@ -160,6 +164,7 @@ const footCols = [
       { path: '/residential-ip', label: t('住宅 IP 检测', 'Residential IP') },
       { path: '/tiktok-ip', label: t('TikTok IP 检测', 'TikTok IP') },
       { path: '/whois', label: 'Whois / RDAP' },
+      { path: '/asn', label: t('ASN 目录', 'ASN Directory') },
       { path: '/dns-tools', label: t('DNS / 黑名单', 'DNS & DNSBL') },
       { path: '/ip-calc', label: t('IP 计算器', 'CIDR Calculator') },
       { path: '/ping', label: t('全球 Ping', 'Global Ping') },

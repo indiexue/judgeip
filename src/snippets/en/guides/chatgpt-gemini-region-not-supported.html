@@ -1,0 +1,42 @@
+<section class="hero">
+  <h1 class="hero__title">Fixing "Region Not Supported" on ChatGPT, Codex, Gemini &amp; AI Studio</h1>
+  <p class="hero__lede">Already connected to an overseas proxy, yet ChatGPT, Codex, Gemini or AI Studio still rejects your location or throws API 400 FAILED_PRECONDITION? Follow these five diagnostic steps.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>1. Rule Out Hong Kong &amp; Macau Exits First</h2>
+  <p>
+    Hong Kong (HK) and Macau (MO) open Google Search, YouTube and GitHub normally, but <strong>both are explicitly excluded by OpenAI (ChatGPT / Codex / Sora), Anthropic (Claude) and Google (Gemini / AI Studio)</strong>.
+  </p>
+  <p>
+    Run <a href="/en/ai">AI Access Check</a> or <a href="/en/gemini">Gemini · AI Studio Check</a> and verify the detected exit country code. Switch to US, Japan, Singapore or Taiwan before debugging anything else.
+  </p>
+
+  <h2>2. Check Subdomain Split-Routing Leaks</h2>
+  <p>
+    Modern AI apps span multiple hostnames, and missing a single subdomain breaks login or API calls:
+  </p>
+  <ul>
+    <li><strong>OpenAI</strong>: <span class="mono">chatgpt.com</span>, <span class="mono">auth.openai.com</span>, <span class="mono">cdn.oaistatic.com</span>, <span class="mono">api.openai.com</span>, <span class="mono">ios.chat.openai.com</span>. Inspect all of them simultaneously with <a href="/en/gpt">GPT · Codex Check</a>.</li>
+    <li><strong>Google Gemini</strong>: <span class="mono">gemini.google.com</span>, <span class="mono">aistudio.google.com</span>, <span class="mono">generativelanguage.googleapis.com</span>, <span class="mono">notebooklm.google.com</span>, <span class="mono">labs.google</span> and <span class="mono">accounts.google.com</span>. A common misconfiguration puts <span class="mono">googleapis.com</span> in a generic Google group pointed at Hong Kong, causing <span class="mono">400 FAILED_PRECONDITION: User location is not supported</span>.</li>
+  </ul>
+
+  <h2>3. Check IPv6 Fallback &amp; Re-Announced (Broadcast) Subnets</h2>
+  <ol>
+    <li><strong>IPv6 preference</strong>: Google and Cloudflare prefer IPv6 when present. Many datacenter IPv6 blocks are mis-geolocated to restricted regions. Disable IPv6 on your proxy rule and retry over IPv4.</li>
+    <li><strong>Broadcast IP geolocation lag</strong>: A VPS physically located in Singapore or Los Angeles may announce an IPv4 prefix originally registered in Hong Kong. Check RIR registration country vs live GeoIP consensus on the <a href="/en">JudgeIP home lookup</a>.</li>
+  </ol>
+
+  <h2>4. Separate Network Location from Google Account Country</h2>
+  <p>
+    Google Gemini and Google Labs evaluate both your live IP and your Google Account's associated country (shaped by Google Play billing profiles and historical usage).
+  </p>
+  <p>
+    Test in an <strong>incognito window while signed out</strong>: if <span class="mono">gemini.google.com</span> loads cleanly while signed out but turns into a region error immediately after sign-in, your proxy is fine — your Google Account country association is the blocker.
+  </p>
+
+  <h2>5. Clear Cached Redirects and Cookies</h2>
+  <p>
+    Opening ChatGPT or Gemini once from a blocked node stores redirect caches and region cookies. After switching to a supported node, clear site cookies or test in a fresh incognito window.
+  </p>
+</article>

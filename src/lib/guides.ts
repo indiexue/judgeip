@@ -1,0 +1,171 @@
+export type GuideCategory = 'ai' | 'ip' | 'leak' | 'routing';
+
+export interface GuideToolLink {
+  path: string;
+  labelZh: string;
+  labelEn: string;
+  descZh: string;
+  descEn: string;
+}
+
+export interface GuideMeta {
+  slug: string;
+  category: GuideCategory;
+  titleZh: string;
+  titleEn: string;
+  shortLabelZh: string;
+  shortLabelEn: string;
+  descZh: string;
+  descEn: string;
+  readMin: number;
+  datePublished: string;
+  dateModified: string;
+  tools: GuideToolLink[];
+  relatedSlugs: string[];
+}
+
+export const GUIDE_CATEGORIES: Array<{ key: 'all' | GuideCategory; zh: string; en: string }> = [
+  { key: 'all', zh: '全部指南', en: 'All guides' },
+  { key: 'ai', zh: 'AI 访问与风控', en: 'AI access & risk' },
+  { key: 'ip', zh: 'IP 归属与纯净度', en: 'IP reputation' },
+  { key: 'leak', zh: '隐私泄漏与指纹', en: 'Leaks & browser' },
+  { key: 'routing', zh: '代理分流与 CLI', en: 'Split routing & CLI' },
+];
+
+export const GUIDES: GuideMeta[] = [
+  {
+    slug: 'residential-vs-hosting',
+    category: 'ip',
+    titleZh: '住宅 IP 和机房 IP 到底差在哪：从技术原理到平台风控',
+    titleEn: 'Residential vs Hosting IPs: What Actually Differs in Risk Engines',
+    shortLabelZh: '住宅 vs 机房',
+    shortLabelEn: 'Residential vs hosting',
+    descZh: '为什么同一个操作换一种网络类型结果完全不同：ASN 分配、rDNS 特征、平台风控打分逻辑、广播段陷阱与分场景选择建议。',
+    descEn: 'Why the same action passes on one network and triggers blocks on another: ASN ownership, rDNS patterns, risk scoring, broadcast-range traps and scenario advice.',
+    readMin: 8,
+    datePublished: '2026-11-28',
+    dateModified: '2026-11-30',
+    tools: [
+      { path: '/', labelZh: 'IP 深度体检', labelEn: 'IP Deep Lookup', descZh: '查当前 IP 的 ASN、双 ISP 与 8 维纯净度评分', descEn: 'Inspect ASN, dual-ISP status and 8-factor reputation score' },
+      { path: '/asn', labelZh: 'ASN 自治系统目录', labelEn: 'ASN Directory', descZh: '按住宅/机房/商业 VPN 检索全球高频 ASN', descEn: 'Browse curated residential, cloud and VPN ASNs' },
+    ],
+    relatedSlugs: ['native-vs-broadcast-ip', 'claude-ban-network-signals', 'ip-timezone-language-mismatch'],
+  },
+  {
+    slug: 'claude-ban-network-signals',
+    category: 'ai',
+    titleZh: 'Claude 封号与风控排查：网络出口、IP 纯净度与浏览器信号全拆解',
+    titleEn: 'Claude Account Bans & Risk Signals: Network Exit, IP & Browser Checklist',
+    shortLabelZh: 'Claude 风控排查',
+    shortLabelEn: 'Claude ban signals',
+    descZh: '拆解 Claude Web、Console 与 Claude Code CLI 触发封号或手机验证的 6 类高危信号：不支持地区、多人复用机房 IP、出口飘移、IPv6 泄漏与环境不一致。',
+    descEn: 'Breaks down the six highest-risk network and browser signals behind Claude Web, Console and Claude Code bans: denied regions, shared datacenter exits, IP drift, IPv6 leaks and locale mismatch.',
+    readMin: 7,
+    datePublished: '2026-11-30',
+    dateModified: '2026-11-30',
+    tools: [
+      { path: '/claude', labelZh: 'Claude 10 项风控体检', labelEn: 'Claude 10-Signal Check', descZh: '逐项扫描出口地区、IP 纯净度、时区、语言与 WebRTC', descEn: 'Scores exit region, IP type, time zone, language and WebRTC' },
+      { path: '/ai', labelZh: 'AI 解锁检测', labelEn: 'AI Access Check', descZh: '对比 claude.ai、console.anthropic.com 与 api.anthropic.com 出口是否一致', descEn: 'Verifies consistent exits across claude.ai and api.anthropic.com' },
+      { path: '/leak', labelZh: 'DNS / WebRTC 泄漏检测', labelEn: 'DNS / WebRTC Leak Test', descZh: '排查真实 IP 与国内 DNS 泄漏', descEn: 'Detects real IP and local DNS leakage' },
+    ],
+    relatedSlugs: ['ip-timezone-language-mismatch', 'proxy-split-routing-ai-cli', 'residential-vs-hosting'],
+  },
+  {
+    slug: 'chatgpt-gemini-region-not-supported',
+    category: 'ai',
+    titleZh: 'ChatGPT / Gemini 提示地区不支持？出口、子域名与账号地区系统排查',
+    titleEn: 'Fixing "Region Not Supported" on ChatGPT, Codex, Gemini & AI Studio',
+    shortLabelZh: 'AI 地区不支持排查',
+    shortLabelEn: 'AI region lockouts',
+    descZh: '明明挂了海外节点，为什么依然报错「not available in your country」或 API 400 FAILED_PRECONDITION？逐一排查香港误踩、子域名漏分流、IPv6 GeoIP 偏移与 Google 账号关联地区。',
+    descEn: 'Why ChatGPT or Gemini still says "not available in your country" or throws API 400 FAILED_PRECONDITION on an overseas proxy: Hong Kong nodes, missed subdomains, IPv6 GeoIP drift and Google account country.',
+    readMin: 6,
+    datePublished: '2026-11-30',
+    dateModified: '2026-11-30',
+    tools: [
+      { path: '/gemini', labelZh: 'Gemini · AI Studio 检测', labelEn: 'Gemini · AI Studio Check', descZh: '直测 6 个 Google AI 入口可达性与海外出口地区', descEn: 'Tests 6 Google AI endpoints plus exit region and IPv6' },
+      { path: '/gpt', labelZh: 'GPT · Codex 检测', labelEn: 'GPT · Codex Check', descZh: '分项核对 chatgpt.com、auth.openai.com 与 api.openai.com', descEn: 'Checks chatgpt.com, auth.openai.com and api.openai.com exits' },
+      { path: '/ai', labelZh: 'AI 解锁检测', labelEn: 'AI Access Check', descZh: '一键横评 OpenAI / Anthropic / Google / xAI / Cursor 出口', descEn: 'Compares OpenAI, Anthropic, Google, xAI and Cursor exits' },
+    ],
+    relatedSlugs: ['proxy-split-routing-ai-cli', 'claude-ban-network-signals', 'native-vs-broadcast-ip'],
+  },
+  {
+    slug: 'native-vs-broadcast-ip',
+    category: 'ip',
+    titleZh: '原生 IP 与广播 IP 怎么区分？RIR 注册地、BGP 宣告与流媒体/电商避坑',
+    titleEn: 'Native vs Broadcast IPs: RIR Registration, BGP & Real-World Pitfalls',
+    shortLabelZh: '原生 vs 广播 IP',
+    shortLabelEn: 'Native vs broadcast IP',
+    descZh: '什么是原生 IP，什么是跨国广播 IP？如何通过 RIR（ARIN/RIPE/APNIC）注册国家与实际 BGP 落地城市比对识别广播段，以及哪些场景真正需要原生 IP。',
+    descEn: 'How to tell native IPs from re-announced (broadcast) subnets by comparing RIR registration country against live BGP location, and when native IPs actually matter for streaming, payments and AI.',
+    readMin: 6,
+    datePublished: '2026-11-30',
+    dateModified: '2026-11-30',
+    tools: [
+      { path: '/', labelZh: 'IP 深度体检', labelEn: 'IP Deep Lookup', descZh: '自动比对 RIR 注册地与多源 GeoIP 落地点，标记广播 IP', descEn: 'Compares RIR country vs GeoIP consensus to flag broadcast ranges' },
+      { path: '/asn', labelZh: 'ASN 自治系统目录', labelEn: 'ASN Directory', descZh: '核查所属 ASN 的注册国家与 BGP 宣告前缀', descEn: 'Inspects ASN registered country and BGP prefix footprint' },
+      { path: '/whois', labelZh: 'WHOIS / RDAP 查询', labelEn: 'WHOIS / RDAP Lookup', descZh: '直接读取官方 RIR 网段注册记录', descEn: 'Reads authoritative RIR netblock registration records' },
+    ],
+    relatedSlugs: ['residential-vs-hosting', 'chatgpt-gemini-region-not-supported', 'claude-ban-network-signals'],
+  },
+  {
+    slug: 'webrtc-dns-leak-guide',
+    category: 'leak',
+    titleZh: 'WebRTC 与 DNS 泄漏排查修复指南：挂了代理为什么仍暴露真实 IP',
+    titleEn: 'WebRTC & DNS Leak Troubleshooting: Why Your Real IP Still Leaks',
+    shortLabelZh: 'WebRTC 与 DNS 泄漏',
+    shortLabelEn: 'WebRTC & DNS leaks',
+    descZh: '用浏览器 STUN 候选地址与权威 DNS 回溯原理解释 WebRTC / DNS 泄漏成因，提供 Chrome、Firefox、macOS/Windows 与 Clash/Sing-box Fake-IP 的实操修复方案。',
+    descEn: 'Explains how STUN ICE candidates and local recursive resolvers expose your real IP or ISP behind a proxy, with concrete fixes for Chrome, Firefox, OS resolvers and Clash/Sing-box Fake-IP.',
+    readMin: 6,
+    datePublished: '2026-11-30',
+    dateModified: '2026-11-30',
+    tools: [
+      { path: '/leak', labelZh: 'DNS / WebRTC 泄漏检测', labelEn: 'DNS / WebRTC Leak Test', descZh: '实测 STUN 候选 IP、权威 DNS 出口与 IPv4/IPv6 双栈', descEn: 'Probes STUN ICE candidates, DNS resolver egress and IPv4/IPv6' },
+      { path: '/dns', labelZh: 'DNS 记录查询', labelEn: 'DNS Lookup', descZh: '对比域名解析结果与 DoH 权威记录', descEn: 'Inspects A/AAAA/TXT records via DoH' },
+    ],
+    relatedSlugs: ['ip-timezone-language-mismatch', 'proxy-split-routing-ai-cli', 'claude-ban-network-signals'],
+  },
+  {
+    slug: 'ip-timezone-language-mismatch',
+    category: 'leak',
+    titleZh: 'IP、浏览器时区与系统语言不一致：风控引擎怎么抓「伪装环境」',
+    titleEn: 'IP, Time Zone & Language Mismatches: How Fraud Engines Spot Spoofed Browsers',
+    shortLabelZh: '时区与语言不一致',
+    shortLabelEn: 'Time-zone mismatch',
+    descZh: '出口在洛杉矶，Intl 时区却是 Asia/Shanghai、Accept-Language 带 zh-CN？梳理常见浏览器一致性校验项与最小化修复清单，避免盲目安装反指纹插件反而更显眼。',
+    descEn: 'US exit IP paired with Asia/Shanghai time zone and zh-CN headers is one of the cheapest cross-checks for risk engines. Learn which consistency signals matter and why aggressive spoofing extensions backfire.',
+    readMin: 5,
+    datePublished: '2026-11-30',
+    dateModified: '2026-11-30',
+    tools: [
+      { path: '/fingerprint', labelZh: '浏览器指纹体检', labelEn: 'Browser Fingerprint', descZh: '检查时区、语言、Canvas/WebGL、字体与 UA 一致性', descEn: 'Checks time zone, locale, Canvas/WebGL, fonts and UA' },
+      { path: '/headers', labelZh: 'HTTP 请求头与 TLS 指纹', labelEn: 'HTTP Headers & TLS', descZh: '查看服务器真实收到的 Accept-Language 与 Client Hints', descEn: 'Inspects live Accept-Language and Client Hints headers' },
+      { path: '/claude', labelZh: 'Claude 风控体检', labelEn: 'Claude Risk Check', descZh: '自动对比出口地区与浏览器时区/语言偏差', descEn: 'Compares exit country against browser time zone and language' },
+    ],
+    relatedSlugs: ['webrtc-dns-leak-guide', 'claude-ban-network-signals', 'residential-vs-hosting'],
+  },
+  {
+    slug: 'proxy-split-routing-ai-cli',
+    category: 'routing',
+    titleZh: '代理分流与终端 AI CLI 排障：解决网页能开但 Claude Code / Codex / Gemini CLI 不通',
+    titleEn: 'Proxy Split Routing & Terminal AI CLI Guide: Claude Code, Codex & Gemini CLI',
+    shortLabelZh: '分流与 AI CLI 排障',
+    shortLabelEn: 'Split routing & AI CLI',
+    descZh: '浏览器能打开 ChatGPT、Claude 和 Gemini，终端里跑 CLI 却超时或报 403？对比系统代理、HTTPS_PROXY 与 TUN 模式差异，附核心 AI 完整域名分流清单与 curl 验证命令。',
+    descEn: 'ChatGPT, Claude and Gemini load fine in the browser, yet Claude Code, Codex CLI or Gemini CLI times out or returns 403. Compare system proxy, HTTPS_PROXY and TUN mode with complete AI domain lists and curl verification.',
+    readMin: 7,
+    datePublished: '2026-11-30',
+    dateModified: '2026-11-30',
+    tools: [
+      { path: '/split', labelZh: '网站分流实测', labelEn: 'Split Routing Test', descZh: '检查国内直连与海外代理出口是否按预期分流', descEn: 'Verifies China-direct vs proxy exit separation' },
+      { path: '/gpt', labelZh: 'GPT · Codex 检测', labelEn: 'GPT · Codex Check', descZh: '对比网页 chatgpt.com 与 api.openai.com 是否走同一节点', descEn: 'Checks chatgpt.com vs api.openai.com routing parity' },
+      { path: '/gemini', labelZh: 'Gemini · AI Studio 检测', labelEn: 'Gemini · AI Studio Check', descZh: '检查 gemini.google.com 与 generativelanguage.googleapis.com', descEn: 'Checks gemini.google.com vs generativelanguage.googleapis.com' },
+    ],
+    relatedSlugs: ['chatgpt-gemini-region-not-supported', 'claude-ban-network-signals', 'webrtc-dns-leak-guide'],
+  },
+];
+
+export const GUIDE_BY_SLUG: Record<string, GuideMeta> = Object.fromEntries(
+  GUIDES.map((g) => [g.slug, g]),
+);

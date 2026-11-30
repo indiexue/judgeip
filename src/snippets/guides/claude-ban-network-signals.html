@@ -1,0 +1,59 @@
+<section class="hero">
+  <h1 class="hero__title">Claude 封号与风控排查：网络出口、IP 纯净度与浏览器信号全拆解</h1>
+  <p class="hero__lede">Claude 网页版、Console 与 Claude Code CLI 触发账号禁用、短信验证或强制登出，通常不是某一个玄学原因，而是 6 类可验证的网络与环境信号叠加。</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>一、先分清：网络拦截 vs 账号风控</h2>
+  <p>
+    打开 <span class="mono">claude.ai</span> 出现不同现象，对应的原因完全不同：
+  </p>
+  <ul>
+    <li><strong>页面直接提示 "Claude isn't available in your country"</strong>：实时出口 IP 所在国家位于 Anthropic 未开放名单（最常见为中国大陆、中国香港、中国澳门、俄罗斯等）。切换支持地区节点后立即可解。</li>
+    <li><strong>登录时反复触发 Cloudflare 人机验证或 403</strong>：当前出口 IP 在 Cloudflare 侧的 Bot / 威胁分过高，通常是多人共用的廉价 VPS 或商业 VPN 出口。</li>
+    <li><strong>刚注册、绑卡或正常使用几天后收到账号禁用邮件</strong>：这是账号级综合风控，综合评估了<strong>注册/登录出口一致性、ASN 类型、支付卡归属地、同出口关联账号数与浏览器环境信号</strong>。</li>
+  </ul>
+
+  <h2>二、触发 Claude 风控的 6 类核心信号</h2>
+
+  <h3>1. 网页、Console 与 API 出口国家分裂</h3>
+  <p>
+    Anthropic 使用了多个子域名：<span class="mono">claude.ai</span>（对话网页）、<span class="mono">console.anthropic.com</span>（开发者后台）、<span class="mono">api.anthropic.com</span>（API 与 Claude Code CLI）。
+    如果代理分流只匹配了 <span class="mono">claude.ai</span>，或者自动测速策略把几个域名分配到了美国、日本、新加坡等不同节点，同一个账号会在几分钟内从多个国家发起带同一 Session / API Key 的请求，这是最容易被风控系统判为异常共享的特征之一。
+  </p>
+
+  <h3>2. 高复用率的机房 / 商业 VPN ASN</h3>
+  <p>
+    公有云与常见廉价 VPS 网段（如 DigitalOcean、Vultr、ColoCrossing）和商业 VPN 专用 ASN（如 Datacamp）上往往承载了成百上千个自动化脚本与批量注册账号。哪怕当前 IP 刚分配给你，它所属的 <span class="mono">/24</span> 网段与 ASN 历史信誉仍然偏低。
+    你可以在 <a href="/asn">ASN 自治系统目录</a> 查询出口所属运营商的分类，并在 <a href="/">JudgeIP 首页</a> 确认是否存在多源黑名单命中。
+  </p>
+
+  <h3>3. 频繁自动切换节点（负载均衡 / 自动测速）</h3>
+  <p>
+    许多代理客户端默认开启「URL-Test 自动选择最快节点」，每 5–10 分钟按延迟波动在美西、东京、新加坡之间自动切换。对普通浏览无感，但对 Claude 账号而言等同于账号在跨洲瞬移。<strong>建议给 Anthropic 相关域名单独指定一个固定的策略组，关闭自动测速切换。</strong>
+  </p>
+
+  <h3>4. IPv6 出口泄漏或机房 IPv6 段</h3>
+  <p>
+    即使 IPv4 走了干净节点，如果系统或代理同时启用了 IPv6，浏览器可能优先经 IPv6 访问 Cloudflare 边缘的 <span class="mono">claude.ai</span>。代理节点的 IPv6 地址段极少有住宅属性，且 GeoIP 定位经常偏移到注册地而非机房所在地。
+  </p>
+
+  <h3>5. 浏览器时区、语言与出口明显冲突</h3>
+  <p>
+    出口在美国圣何塞（UTC-8），浏览器 <span class="mono">Intl.DateTimeFormat().resolvedOptions().timeZone</span> 却是 <span class="mono">Asia/Shanghai</span>（UTC+8），<span class="mono">Accept-Language</span> 首位为 <span class="mono">zh-CN</span>。单靠这一项不会直接封号，但与机房 IP、新账号、虚拟卡叠加时，会显著拉高风险评分。
+  </p>
+
+  <h3>6. WebRTC 与本地 DNS 泄漏</h3>
+  <p>
+    如果浏览器通过 STUN 暴露了真实公网 IP，或本地 DNS 将部分探测域名解析回国内运营商出口，就会在同一次会话里出现两个国家的网络痕迹。用 <a href="/leak">DNS / WebRTC 泄漏检测</a> 可以 10 秒内验证是否干净。
+  </p>
+
+  <h2>三、稳定使用 Claude 的最小化自检清单</h2>
+  <ol>
+    <li><strong>固定单一支持地区节点</strong>：优先美国、日本、英国或新加坡稳定出口，切勿使用香港、澳门节点，并关闭 Anthropic 策略组的自动延迟切节点。</li>
+    <li><strong>统一 3 个核心域名出口</strong>：确保 <span class="mono">claude.ai</span>、<span class="mono">console.anthropic.com</span> 与 <span class="mono">api.anthropic.com</span> 走同一个固定节点，用 <a href="/ai">AI 解锁检测</a> 核对三者出口 IP 完全一致。</li>
+    <li><strong>关闭代理侧 IPv6</strong>：确保访问 Anthropic 全程走 IPv4。</li>
+    <li><strong>先体检再登录/绑卡</strong>：登录新账号或订阅 Pro / Max 前，先跑一遍 <a href="/claude">Claude 10 项风控检测</a>，确保无不支持地区、无 WebRTC 泄漏、无多源黑名单命中。</li>
+    <li><strong>终端 Claude Code 单独确认</strong>：终端进程不自动继承浏览器代理，运行前用 <span class="mono">curl -s https://api.anthropic.com/cdn-cgi/trace</span> 确认终端出口与浏览器一致。</li>
+  </ol>
+</article>

@@ -1,0 +1,112 @@
+---
+import IpcxLayout from "../../layouts/IpcxLayout.astro";
+import { GUIDE_BY_SLUG, type GuideMeta } from "../../lib/guides";
+import { getLang, localePath, pick } from "../../lib/i18n";
+
+import zhResidential from "../../snippets/guides/residential-vs-hosting.html?raw";
+import enResidential from "../../snippets/en/guides/residential-vs-hosting.html?raw";
+import zhClaudeBan from "../../snippets/guides/claude-ban-network-signals.html?raw";
+import enClaudeBan from "../../snippets/en/guides/claude-ban-network-signals.html?raw";
+import zhRegion from "../../snippets/guides/chatgpt-gemini-region-not-supported.html?raw";
+import enRegion from "../../snippets/en/guides/chatgpt-gemini-region-not-supported.html?raw";
+import zhNative from "../../snippets/guides/native-vs-broadcast-ip.html?raw";
+import enNative from "../../snippets/en/guides/native-vs-broadcast-ip.html?raw";
+import zhLeak from "../../snippets/guides/webrtc-dns-leak-guide.html?raw";
+import enLeak from "../../snippets/en/guides/webrtc-dns-leak-guide.html?raw";
+import zhTz from "../../snippets/guides/ip-timezone-language-mismatch.html?raw";
+import enTz from "../../snippets/en/guides/ip-timezone-language-mismatch.html?raw";
+import zhSplitCli from "../../snippets/guides/proxy-split-routing-ai-cli.html?raw";
+import enSplitCli from "../../snippets/en/guides/proxy-split-routing-ai-cli.html?raw";
+
+const CONTENT: Record<string, { zh: string; en: string }> = {
+  'residential-vs-hosting': { zh: zhResidential, en: enResidential },
+  'claude-ban-network-signals': { zh: zhClaudeBan, en: enClaudeBan },
+  'chatgpt-gemini-region-not-supported': { zh: zhRegion, en: enRegion },
+  'native-vs-broadcast-ip': { zh: zhNative, en: enNative },
+  'webrtc-dns-leak-guide': { zh: zhLeak, en: enLeak },
+  'ip-timezone-language-mismatch': { zh: zhTz, en: enTz },
+  'proxy-split-routing-ai-cli': { zh: zhSplitCli, en: enSplitCli },
+};
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+const href = (path: string) => localePath(path, lang);
+
+const slug = Astro.params.slug || '';
+const meta = GUIDE_BY_SLUG[slug];
+const body = CONTENT[slug];
+
+if (!meta || !body) {
+  return new Response(null, { status: 404, statusText: 'Guide Not Found' });
+}
+
+const html = pick(lang, body.zh, body.en);
+const headline = t(meta.titleZh, meta.titleEn);
+const title = `${headline} · JudgeIP`;
+const description = t(meta.descZh, meta.descEn);
+const related = meta.relatedSlugs
+  .map((s) => GUIDE_BY_SLUG[s])
+  .filter((g): g is GuideMeta => Boolean(g));
+---
+
+<IpcxLayout
+  title={title}
+  description={description}
+  canonicalPath={`/guides/${meta.slug}`}
+  bodyClass="page-guide"
+  currentLabel={t(meta.shortLabelZh, meta.shortLabelEn)}
+  activeNav="/guides"
+  extraCss={["/assets/css/guides.css"]}
+  extraJs={[]}
+>
+  <nav class="guide-crumb" aria-label={t('面包屑导航', 'Breadcrumb')}>
+    <a href={href('/guides')}>{t('← 全部深度指南', '← All Guides')}</a>
+    <span>·</span>
+    <span class="mono">{t(`约 ${meta.readMin} 分钟阅读`, `${meta.readMin} min read`)}</span>
+    <span>·</span>
+    <span class="mono">{meta.datePublished}</span>
+  </nav>
+
+  <Fragment set:html={html} />
+
+  {meta.tools.length > 0 && (
+    <section class="guide-box">
+      <h2 class="guide-box__title">{t('立即用对应工具亲自验证', 'Verify Live with JudgeIP Tools')}</h2>
+      <div class="guide-tools">
+        {meta.tools.map((tool) => (
+          <a class="guide-tool" href={href(tool.path)}>
+            <strong>{t(tool.labelZh, tool.labelEn)}</strong>
+            <span>{t(tool.descZh, tool.descEn)}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {related.length > 0 && (
+    <section class="guide-box">
+      <h2 class="guide-box__title">{t('延伸阅读', 'Related Guides')}</h2>
+      <ul class="guide-related">
+        {related.map((r) => (
+          <li>
+            <a href={href(`/guides/${r.slug}`)}>{t(r.titleZh, r.titleEn)}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline,
+    description,
+    url: en ? `https://judgeip.com/en/guides/${meta.slug}` : `https://judgeip.com/guides/${meta.slug}`,
+    author: { '@type': 'Organization', name: 'JudgeIP', url: 'https://judgeip.com' },
+    publisher: { '@type': 'Organization', name: 'JudgeIP', url: 'https://judgeip.com' },
+    datePublished: meta.datePublished,
+    dateModified: meta.dateModified,
+    inLanguage: en ? 'en' : 'zh-CN',
+  })} />
+</IpcxLayout>

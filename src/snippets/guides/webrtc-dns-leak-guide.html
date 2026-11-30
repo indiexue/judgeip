@@ -1,0 +1,46 @@
+<section class="hero">
+  <h1 class="hero__title">WebRTC 与 DNS 泄漏排查修复指南：挂了代理为什么仍暴露真实 IP</h1>
+  <p class="hero__lede">浏览器已经走了代理，但网站仍知道你的真实运营商甚至国内公网 IP？问题几乎总是出在 WebRTC 的 UDP STUN 探测，或本地递归 DNS 解析。</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>一、WebRTC 泄漏是怎么发生的</h2>
+  <p>
+    WebRTC 是浏览器内置的实时音视频协议，为了在 NAT 后建立点对点连接，网页脚本可以通过 <span class="mono">RTCPeerConnection</span> 向外部 STUN 服务器发送 UDP 请求并收集 ICE 候选地址（包含 <span class="mono">host</span> 局域网地址与 <span class="mono">srflx</span> 反射公网地址）。
+  </p>
+  <p>
+    很多代理配置只接管了浏览器的 HTTP / TCP 流量（例如仅设置系统 HTTP 代理，或代理节点未开启 UDP 转发），导致 WebRTC 的 UDP STUN 包绕过代理、直接从本机宽带发出。于是网站同时拿到两个 IP：HTTP 层是美国代理，STUN 反射层却是你本地电信/联通的公网 IP。
+  </p>
+
+  <h2>二、DNS 泄漏是怎么发生的</h2>
+  <p>
+    当你在浏览器输入一个域名，系统需要先把域名解析为 IP。如果代理没有开启远程 DNS 解析（或开启了本地直连 DNS 缓存），浏览器或操作系统会把查询直接发给运营商分配的 DNS 服务器（如 114 / 阿里 DNS / 本地宽带 DNS）。
+  </p>
+  <p>
+    除了暴露你的访问域名列表之外，目标网站的权威 DNS 服务器还能看到发起递归查询的 DNS 出口归属地。如果 HTTP 出口在日本，DNS 递归出口却在中国，网站就会判定网络存在代理/地区不一致。
+  </p>
+
+  <h2>三、10 秒自测是否泄漏</h2>
+  <p>
+    打开 <a href="/leak">JudgeIP DNS / WebRTC 泄漏检测</a>，重点看三项：
+  </p>
+  <ol>
+    <li><strong>WebRTC 公网候选（srflx）</strong>：如果出现与当前代理出口不同国家的公网 IP，即存在真实 IP 泄漏。</li>
+    <li><strong>DNS 出口归属地</strong>：如果列表里出现你本地宽带或国内公共 DNS 的 ASN/国家，即存在 DNS 泄漏。</li>
+    <li><strong>IPv6 双栈</strong>：如果代理只转发 IPv4，而宽带自带原生 IPv6，浏览器可能通过 IPv6 直接暴露本机地址。</li>
+  </ol>
+
+  <h2>四、分环境修复方案</h2>
+  <h3>1. 代理软件层（最彻底，推荐）</h3>
+  <ul>
+    <li><strong>开启 TUN 虚拟网卡模式 + UDP 转发</strong>：让 UDP STUN 与系统所有应用的 DNS 查询统一进入代理隧道，避免只代理 TCP。</li>
+    <li><strong>Clash / Mihomo / Sing-box 开启 Fake-IP 或远程 DoH</strong>：确保境外域名由远端节点解析，不要用本地运营商 DNS 解析海外域名。</li>
+    <li><strong>不需要 IPv6 时直接禁用</strong>：如果节点本身不支持稳定 IPv6 转发，在网卡或代理配置中关闭 IPv6，防止直连泄漏。</li>
+  </ul>
+
+  <h3>2. 浏览器层</h3>
+  <ul>
+    <li><strong>Firefox</strong>：地址栏输入 <span class="mono">about:config</span>，将 <span class="mono">media.peerconnection.ice.proxy_only_if_behind_proxy</span> 设为 <span class="mono">true</span>（需要严格阻断时可将 <span class="mono">media.peerconnection.enabled</span> 设为 <span class="mono">false</span>）。</li>
+    <li><strong>Chrome / Edge</strong>：浏览器本身已用 mDNS 隐藏局域网 IP，但公网 srflx 仍会走 UDP。可开启浏览器「安全 DNS（DoH）」配合代理 TUN 模式，或在隐私策略中将 WebRTC IP 处理策略设为 <span class="mono">disable_non_proxied_udp</span>。</li>
+  </ul>
+</article>

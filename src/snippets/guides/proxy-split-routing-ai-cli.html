@@ -1,0 +1,50 @@
+<section class="hero">
+  <h1 class="hero__title">代理分流与终端 AI CLI 排障：解决网页能开但 Claude Code / Codex / Gemini CLI 不通</h1>
+  <p class="hero__lede">浏览器里 ChatGPT、Claude 和 Gemini 全都能正常对话，一到终端跑 Claude Code、Codex CLI 或 Gemini CLI 就超时、卡登录或报 403？核心原因只有两类：终端不走系统代理，或 API 子域名漏分流。</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>一、为什么「浏览器通，终端不通」如此常见</h2>
+  <p>
+    大多数代理客户端默认只修改<strong>操作系统 HTTP/HTTPS 系统代理</strong>。Chrome、Safari、Edge 会读取系统代理，但终端里的 Node.js、Python、Go 与 curl 进程默认<strong>不会读取系统代理</strong>，除非满足以下条件之一：
+  </p>
+  <ol>
+    <li><strong>代理开启了 TUN 虚拟网卡模式</strong>（推荐）：在操作系统三层路由接管所有进程的 TCP/UDP 流量，终端、IDE、Docker 全部透明生效，无需挨个配环境变量。</li>
+    <li><strong>在 Shell 中显式导出代理环境变量</strong>：把 <span class="mono">HTTP_PROXY</span>、<span class="mono">HTTPS_PROXY</span> 与 <span class="mono">ALL_PROXY</span> 指向本地代理端口（常见为 7890 / 7897 / 10808）。</li>
+  </ol>
+  <pre class="guide-code"><code># 临时在当前终端生效（将端口替换为你代理软件的混合端口）
+export HTTP_PROXY="http://127.0.0.1:7890"
+export HTTPS_PROXY="http://127.0.0.1:7890"
+export ALL_PROXY="socks5://127.0.0.1:7890"</code></pre>
+  <p>
+    注意：部分 Node.js CLI（如新版 fetch / undici）对纯 <span class="mono">socks5://</span> 支持不佳，优先设置 <span class="mono">HTTP_PROXY</span> / <span class="mono">HTTPS_PROXY</span> 为 <span class="mono">http://127.0.0.1:&lt;port&gt;</span>，或直接开启 TUN 模式。
+  </p>
+
+  <h2>二、核心 AI 平台完整分流域名清单</h2>
+  <p>
+    如果终端能连上外网，却依然报地区不支持或 OAuth 授权失败，说明代理规则漏掉了 API 或登录子域名。建议把同一家厂商的网页、认证与 API 全部绑在<strong>同一个固定节点组</strong>：
+  </p>
+  <ul>
+    <li><strong>OpenAI / ChatGPT / Codex</strong>：<span class="mono">chatgpt.com</span>、<span class="mono">openai.com</span>、<span class="mono">auth.openai.com</span>、<span class="mono">api.openai.com</span>、<span class="mono">cdn.oaistatic.com</span>、<span class="mono">oaiusercontent.com</span></li>
+    <li><strong>Anthropic / Claude / Claude Code</strong>：<span class="mono">claude.ai</span>、<span class="mono">anthropic.com</span>、<span class="mono">console.anthropic.com</span>、<span class="mono">api.anthropic.com</span>、<span class="mono">statsig.anthropic.com</span></li>
+    <li><strong>Google Gemini / AI Studio / Gemini CLI</strong>：<span class="mono">gemini.google.com</span>、<span class="mono">aistudio.google.com</span>、<span class="mono">generativelanguage.googleapis.com</span>、<span class="mono">oauth2.googleapis.com</span>、<span class="mono">accounts.google.com</span>、<span class="mono">notebooklm.google.com</span>、<span class="mono">labs.google</span></li>
+  </ul>
+
+  <h2>三、三条命令快速验证终端真实出口</h2>
+  <pre class="guide-code"><code># 1. 验证 OpenAI API 看到的终端出口 IP 与国家
+curl -sS https://api.openai.com/cdn-cgi/trace | grep -E '^(ip|loc|colo)='
+
+# 2. 验证 Anthropic API 看到的终端出口 IP 与国家
+curl -sS https://api.anthropic.com/cdn-cgi/trace | grep -E '^(ip|loc|colo)='
+
+# 3. 验证 Gemini API TLS 与 HTTP 连通性（返回 404/403 均代表网络已通）
+curl -I --max-time 8 https://generativelanguage.googleapis.com/</code></pre>
+  <p>
+    核对输出里的 <span class="mono">loc=</span> 是否落在支持地区（如 US / JP / SG / TW，而非 CN / HK / MO），并确认 <span class="mono">ip=</span> 是 IPv4 而非代理机房 IPv6。
+  </p>
+
+  <h2>四、结合浏览器端在线核对</h2>
+  <p>
+    配置完分流后，可以分别用 <a href="/split">网站分流测试</a> 验证国内直连与海外代理是否 cleanly 分离，再用 <a href="/gpt">GPT · Codex 检测</a>、<a href="/gemini">Gemini · AI Studio 检测</a> 与 <a href="/ai">AI 解锁检测</a> 核对浏览器侧所有子域名出口一致。
+  </p>
+</article>

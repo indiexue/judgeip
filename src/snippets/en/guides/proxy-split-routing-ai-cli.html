@@ -1,0 +1,47 @@
+<section class="hero">
+  <h1 class="hero__title">Proxy Split Routing &amp; Terminal AI CLI Guide: Claude Code, Codex &amp; Gemini CLI</h1>
+  <p class="hero__lede">ChatGPT, Claude and Gemini work smoothly in your browser, yet Claude Code, Codex CLI or Gemini CLI times out or throws 403? Almost every case comes down to terminal proxy inheritance or missing API subdomain rules.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>1. Why Browser Traffic Works While Terminal CLIs Fail</h2>
+  <p>
+    Most proxy apps only configure the OS HTTP system proxy by default. Browsers honor it automatically, while Node.js, Python, Go and curl processes in your terminal ignore it unless one of two things is enabled:
+  </p>
+  <ol>
+    <li><strong>TUN mode (recommended)</strong>: Captures TCP/UDP traffic at the OS routing layer so shells, IDEs and CLIs route transparently without per-shell env vars.</li>
+    <li><strong>Explicit shell proxy variables</strong>: Export <span class="mono">HTTP_PROXY</span> and <span class="mono">HTTPS_PROXY</span> pointing to your local HTTP mixed port (prefer <span class="mono">http://</span> over <span class="mono">socks5://</span> for Node.js fetch/undici compatibility).</li>
+  </ol>
+  <pre class="guide-code"><code># Export in your current shell (replace 7890 with your local mixed proxy port)
+export HTTP_PROXY="http://127.0.0.1:7890"
+export HTTPS_PROXY="http://127.0.0.1:7890"
+export ALL_PROXY="socks5://127.0.0.1:7890"</code></pre>
+
+  <h2>2. Complete AI Subdomain Routing Checklist</h2>
+  <p>
+    Pin each vendor's web, OAuth and API hostnames to the <strong>same fixed supported-country node</strong>:
+  </p>
+  <ul>
+    <li><strong>OpenAI / ChatGPT / Codex</strong>: <span class="mono">chatgpt.com</span>, <span class="mono">openai.com</span>, <span class="mono">auth.openai.com</span>, <span class="mono">api.openai.com</span>, <span class="mono">cdn.oaistatic.com</span>, <span class="mono">oaiusercontent.com</span></li>
+    <li><strong>Anthropic / Claude / Claude Code</strong>: <span class="mono">claude.ai</span>, <span class="mono">anthropic.com</span>, <span class="mono">console.anthropic.com</span>, <span class="mono">api.anthropic.com</span>, <span class="mono">statsig.anthropic.com</span></li>
+    <li><strong>Google Gemini / AI Studio / Gemini CLI</strong>: <span class="mono">gemini.google.com</span>, <span class="mono">aistudio.google.com</span>, <span class="mono">generativelanguage.googleapis.com</span>, <span class="mono">oauth2.googleapis.com</span>, <span class="mono">accounts.google.com</span>, <span class="mono">notebooklm.google.com</span>, <span class="mono">labs.google</span></li>
+  </ul>
+
+  <h2>3. Verify Your Terminal Exit in Three Commands</h2>
+  <pre class="guide-code"><code># 1. OpenAI API exit IP &amp; country seen from your terminal
+curl -sS https://api.openai.com/cdn-cgi/trace | grep -E '^(ip|loc|colo)='
+
+# 2. Anthropic API exit IP &amp; country seen from your terminal
+curl -sS https://api.anthropic.com/cdn-cgi/trace | grep -E '^(ip|loc|colo)='
+
+# 3. Gemini API TLS/HTTP reachability (HTTP 404/403 still confirms network connectivity)
+curl -I --max-time 8 https://generativelanguage.googleapis.com/</code></pre>
+  <p>
+    Confirm <span class="mono">loc=</span> is a supported country (US, JP, SG, TW — never CN, HK or MO) and prefer an IPv4 address over datacenter IPv6.
+  </p>
+
+  <h2>4. Cross-Check in the Browser</h2>
+  <p>
+    After updating rules, verify China-direct vs proxy separation with <a href="/en/split">Split Routing Test</a>, then confirm browser subdomain alignment on <a href="/en/gpt">GPT · Codex Check</a>, <a href="/en/gemini">Gemini · AI Studio Check</a> and <a href="/en/ai">AI Access Check</a>.
+  </p>
+</article>

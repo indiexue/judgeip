@@ -1,0 +1,40 @@
+<section class="hero">
+  <h1 class="hero__title">IP、浏览器时区与系统语言不一致：风控引擎怎么抓「伪装环境」</h1>
+  <p class="hero__lede">只改了代理 IP，却没对齐浏览器时区和语言，为什么容易在注册、支付或 AI 平台触发验证？又为什么盲目装一堆反指纹插件反而更危险？</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>一、风控引擎最便宜也最准的交叉校验</h2>
+  <p>
+    大型平台的反欺诈引擎（如 Stripe Radar、PayPal、各跨境电商与 AI 订阅风控）每天处理海量请求，第一道筛查不是什么神秘的 AI 模型，而是极低成本的<strong>一致性交叉校验</strong>：
+  </p>
+  <ul>
+    <li><strong>出口 IP 国家 ↔ 浏览器时区</strong>：IP 在美国美西（UTC-8），但 <span class="mono">Intl.DateTimeFormat().resolvedOptions().timeZone</span> 返回 <span class="mono">Asia/Shanghai</span>（UTC+8），<span class="mono">getTimezoneOffset()</span> 为 <span class="mono">-480</span>。</li>
+    <li><strong>出口 IP 国家 ↔ HTTP Accept-Language</strong>：IP 在伦敦，请求头却只发 <span class="mono">zh-CN,zh;q=0.9</span>，系统 <span class="mono">navigator.languages</span> 与地区毫无交集。</li>
+    <li><strong>User-Agent ↔ Client Hints ↔ TLS 指纹</strong>：UA 伪装成了 macOS Safari，但 <span class="mono">Sec-CH-UA-Platform</span> 或 TLS JA4 特征明显是 Windows Chrome 或 Python 脚本。</li>
+  </ul>
+  <p>
+    你可以用 <a href="/fingerprint">浏览器指纹体检</a> 和 <a href="/headers">HTTP 请求头与 TLS 检验</a> 直观看到网站从你当前浏览器读到了什么信息。
+  </p>
+
+  <h2>二、什么时候不一致没关系，什么时候会出问题</h2>
+  <ul>
+    <li><strong>低风险场景</strong>：日常查阅文档、已养成的老账号登录、纯 API 调用。大量出差或海外华人用户本身就使用中文系统，单独一项语言不同不会导致直接封禁。</li>
+    <li><strong>高风险叠加场景</strong>：全新注册账号 + 机房/共享 IP + 跨境虚拟卡支付 + 时区差 12 小时以上。多个弱信号叠加后，就会跨过风控阈值触发手机验证、拒付或直接封号。</li>
+  </ul>
+
+  <h2>三、为什么「乱装反指纹随机插件」往往适得其反</h2>
+  <p>
+    许多教程建议安装随机修改 Canvas、WebGL、AudioContext 或 UA 的浏览器扩展。但在现代反欺诈系统眼里，<strong>「每次刷新 Canvas 都在变」「硬件并发数与 GPU 渲染器互相矛盾」「声明是 Chrome 却缺省标准 API」本身就是最显眼的异常指纹</strong>。
+  </p>
+  <p>
+    普通真实用户不会每次刷新页面都换一张显卡。除非使用成体系的隔离浏览器环境，否则<strong>保持浏览器硬件指纹自然、只对齐时区与网络出口</strong>，反而比胡乱注入噪音插件安全得多。
+  </p>
+
+  <h2>四、最小化、不折腾的对策</h2>
+  <ol>
+    <li><strong>给高频敏感业务单独建一个浏览器 Profile</strong>：与日常中文浏览隔离，不混用 Cookie，不装来历不明的改指纹扩展。</li>
+    <li><strong>优先选时区接近的节点</strong>：例如日常在东八区工作，若业务不强制要求美国，选新加坡（UTC+8）、日本（UTC+9）或台湾（UTC+8）天然避免 12 小时时差冲突。</li>
+    <li><strong>需要美国/欧洲环境时对齐系统或 Profile 时区与首选语言</strong>：并在操作前用 <a href="/claude">Claude 风控检测</a> 或 <a href="/fingerprint">浏览器指纹检测</a> 确认无明显冲突项。</li>
+  </ol>
+</article>

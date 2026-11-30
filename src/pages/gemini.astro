@@ -1,0 +1,49 @@
+---
+import IpcxLayout from "../layouts/IpcxLayout.astro";
+import SiteStatsBar from "../components/SiteStatsBar.astro";
+import zhHtml from "../snippets/gemini.html?raw";
+import enHtml from "../snippets/en/gemini.html?raw";
+import { getLang, pick } from "../lib/i18n";
+import { extractVisitorIp } from "../lib/ip-utils";
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const visitorIp = extractVisitorIp(Astro.request);
+const html = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
+
+const title = pick(
+  lang,
+  'Gemini · AI Studio 检测 — 网页版、API、NotebookLM 可达性与地区检查 · JudgeIP',
+  'Gemini · AI Studio check — web, API & NotebookLM reachability and region · JudgeIP',
+);
+const description = pick(
+  lang,
+  '分别检测 Gemini 网页版、Google AI Studio、Gemini API、NotebookLM 与 Google 账号入口的可达性与延迟，并结合当前海外出口地区、IPv6 与浏览器时区排查地区受限问题。',
+  'Checks reachability and latency for Gemini web, Google AI Studio, Gemini API, NotebookLM and Google Accounts, paired with exit region, IPv6 and time-zone checks for region lockouts.',
+);
+---
+
+<IpcxLayout
+  title={title}
+  description={description}
+  canonicalPath="/gemini"
+  bodyClass="page-ai page-gemini"
+  currentLabel={pick(lang, 'Gemini 检测', 'Gemini check')}
+  activeNav="/gemini"
+  extraCss={["/assets/css/ai.css"]}
+  extraJs={["/assets/js/probe.js", "/assets/js/history.js", "/assets/js/stats.js", "/assets/js/gemini.js"]}
+>
+  <SiteStatsBar />
+  <Fragment set:html={html} />
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: pick(lang, 'JudgeIP Gemini · AI Studio 检测', 'JudgeIP Gemini · AI Studio Check'),
+    url: en ? 'https://judgeip.com/en/gemini' : 'https://judgeip.com/gemini',
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'All',
+    description,
+    inLanguage: en ? 'en' : 'zh-CN',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  })} />
+</IpcxLayout>
