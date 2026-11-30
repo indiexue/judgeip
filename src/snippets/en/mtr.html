@@ -1,0 +1,188 @@
+<section class="hero">
+  <h1 class="hero__title">Global MTR / Traceroute</h1>
+  <p class="hero__lede">Trace every hop to an IP or domain from multiple global probes simultaneously — with ASN, rDNS, carrier backbone hints, packet loss, and RTT stats.</p>
+</section>
+
+<div class="probe mtr"
+     id="mtr"
+     data-api="https://api.globalping.io/v1/measurements"
+     data-packets="3"
+     data-port="443"
+     data-poll-ms="1200"
+     data-poll-max="35">
+
+  <form class="mtrform" action="/en/mtr" method="get" novalidate data-mtr-form>
+    <div class="query__line mtrform__line">
+      <span class="query__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="5" cy="6" r="2.5"></circle>
+          <circle cx="19" cy="6" r="2.5"></circle>
+          <circle cx="12" cy="18" r="2.5"></circle>
+          <path d="M7.2 7.2 10.6 16M16.8 7.2 13.4 16M7.5 6h9"></path>
+        </svg>
+      </span>
+      <input
+        class="query__input mono mtrform__input"
+        type="text"
+        value=""
+        placeholder="Enter IP or domain, e.g. 1.1.1.1 or cloudflare.com"
+        maxlength="255"
+        inputmode="url"
+        enterkeyhint="go"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label="IP address or domain to trace"
+        data-mtr-input>
+      <span class="mtrform__proto">
+        <select class="mtrform__select" aria-label="Protocol" data-mtr-proto>
+          <option value="ICMP" selected>ICMP</option>
+          <option value="TCP">TCP 443</option>
+          <option value="UDP">UDP</option>
+        </select>
+        <svg class="mtrform__chevron" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </span>
+      <button class="query__submit mtrform__run" type="submit" data-mtr-run>Trace</button>
+    </div>
+
+    <div class="mtrprobes" role="group" aria-label="Select probe regions">
+      <span class="mtrprobes__label">Probes</span>
+      <div class="mtrprobes__list" data-mtr-probes>
+        <label class="mtrchip">
+          <input type="checkbox" value="hk" data-filter='{"country":"HK"}' data-label="🇭🇰 Hong Kong" checked>
+          <span>🇭🇰 Hong Kong</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="jp" data-filter='{"country":"JP","city":"Tokyo"}' data-label="🇯🇵 Tokyo" checked>
+          <span>🇯🇵 Tokyo</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="sg" data-filter='{"country":"SG"}' data-label="🇸🇬 Singapore" checked>
+          <span>🇸🇬 Singapore</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="us-west" data-filter='{"country":"US","city":"Los Angeles"}' data-label="🇺🇸 Los Angeles" checked>
+          <span>🇺🇸 Los Angeles</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="de" data-filter='{"country":"DE","city":"Frankfurt"}' data-label="🇩🇪 Frankfurt" checked>
+          <span>🇩🇪 Frankfurt</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="tw" data-filter='{"country":"TW"}' data-label="🇹🇼 Taipei">
+          <span>🇹🇼 Taipei</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="us-east" data-filter='{"country":"US","city":"New York"}' data-label="🇺🇸 New York">
+          <span>🇺🇸 New York</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="gb" data-filter='{"country":"GB","city":"London"}' data-label="🇬🇧 London">
+          <span>🇬🇧 London</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="kr" data-filter='{"country":"KR"}' data-label="🇰🇷 Seoul">
+          <span>🇰🇷 Seoul</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="cn" data-filter='{"country":"CN"}' data-label="🇨🇳 Mainland China">
+          <span>🇨🇳 Mainland China</span>
+        </label>
+      </div>
+      <div class="mtrprobes__presets">
+        <button type="button" class="mtrpreset" data-mtr-preset="default">Default (5)</button>
+        <button type="button" class="mtrpreset" data-mtr-preset="asia">APAC</button>
+        <button type="button" class="mtrpreset" data-mtr-preset="all">All (10)</button>
+      </div>
+    </div>
+
+    <p class="notice mtrform__error" role="alert" data-mtr-error hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7.5v5.2M12 16.3v.2"></path>
+      </svg>
+      <span data-mtr-error-text></span>
+    </p>
+  </form>
+
+  <p class="probe__hint mtrform__hint" data-mtr-progress>5 regions selected. Each probe runs MTR independently (3 packets per hop) and typically finishes in 8–18 seconds. Runs directly from your browser via Globalping (~250 anonymous probe-runs/hour per visitor IP).</p>
+
+  <div class="verdict" data-mtr-verdict hidden>
+    <span class="verdict__dot" aria-hidden="true"></span>
+    <div class="verdict__body">
+      <p class="verdict__title" data-mtr-verdict-title></p>
+      <p class="verdict__note" data-mtr-verdict-note></p>
+    </div>
+  </div>
+
+  <div class="groups">
+    <section class="group">
+      <h2 class="group__title">Trace Summary</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">Target</div>
+          <div class="row__value" data-mtr-target><span class="dim">Not started</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Protocol & packets</div>
+          <div class="row__value" data-mtr-mode><span class="dim">Not started</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Detected backbones</div>
+          <div class="row__value" data-mtr-carriers><span class="dim">Waiting for route data</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Status</div>
+          <div class="row__value" data-mtr-status><span class="dim">Not started</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" data-mtr-results-section hidden>
+      <div class="mtrresults__head">
+        <h2 class="group__title">Per-Probe Hop Tables</h2>
+        <button type="button" class="mtrcopy" data-mtr-copy hidden>Copy trace report</button>
+      </div>
+      <div class="mtrcards" data-mtr-cards aria-live="polite"></div>
+    </section>
+  </div>
+
+  <noscript>
+    <p class="notice" role="alert">
+      <span>Global MTR requires JavaScript so your browser can submit and poll measurements directly from Globalping.</span>
+    </p>
+  </noscript>
+</div>
+
+<article class="prose">
+  <h2>What MTR reveals</h2>
+  <p>
+    Unlike <a href="/en/ping">Global Ping</a>, which only measures end-to-end RTT, MTR inspects every router hop along the path — showing IP addresses, reverse DNS hostnames, ASNs, packet loss, and min/avg/max latency.
+    This makes it straightforward to spot trans-oceanic detours, congested transit peers, or asymmetric routing.
+  </p>
+
+  <h2>Recognized Carrier & Transit Hints</h2>
+  <ul>
+    <li><strong>CN2 GIA / GT (AS4809)</strong>: China Telecom's premium low-congestion backbone (recognizable via <span class="mono">59.43.*</span> hops).</li>
+    <li><strong>ChinaNet 163 (AS4134)</strong>: China Telecom's standard international backbone.</li>
+    <li><strong>CUII / 9929 (AS9929) &amp; 169 (AS4837)</strong>: China Unicom's premium and standard international transit networks.</li>
+    <li><strong>CMIN2 (AS58807) &amp; CMI (AS58453)</strong>: China Mobile's premium and standard international backbones.</li>
+    <li><strong>Global Tier-1 &amp; Edge</strong>: Arelion/Telia (AS1299), NTT (AS2914), Cogent (AS174), GTT (AS3257), Lumen (AS3356), PCCW (AS3491), Hurricane Electric (AS6939), Cloudflare (AS13335), and more.</li>
+  </ul>
+
+  <h2>Interpreting intermediate hop loss</h2>
+  <p>
+    Seeing packet loss or <span class="mono">*</span> on an intermediate hop does <strong>not</strong> necessarily indicate real packet loss.
+    Core routers frequently rate-limit or deprioritize ICMP TTL-exceeded replies. Always look at <strong>subsequent hops and the final destination</strong>:
+    if loss drops back to 0% downstream, traffic is forwarding normally; sustained loss continuing to the destination indicates actual congestion or filtering.
+  </p>
+
+  <h2>Privacy & sharing</h2>
+  <p>
+    All requests go straight from your browser to Globalping — target hosts never hit JudgeIP servers or access logs.
+    The <span class="mono">#host=…</span> URL fragment lets you share a target safely (it only pre-fills the input without auto-running against the recipient's quota).
+    Click any public hop IP to open its full JudgeIP reputation and ASN profile.
+  </p>
+</article>

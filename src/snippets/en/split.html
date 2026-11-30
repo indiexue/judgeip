@@ -39,11 +39,14 @@
   </div>
 
   <section class="splitsum" aria-labelledby="splitsum-title">
-    <h2 class="splitsum__title" id="splitsum-title">Exits</h2>
+    <div class="splitsum__head">
+      <h2 class="splitsum__title" id="splitsum-title">Exits</h2>
+      <button class="splitshare" type="button" data-split-copy-summary disabled>Copy summary</button>
+    </div>
     <div class="splitsum__list" data-split-exits aria-live="polite">
       <p class="splitsum__empty">Once the check starts, results are grouped here by exit IP: how many sites see each exit and which categories of sites use it.</p>
     </div>
-    <p class="splitsum__note">Click an exit to copy the full IP. Several categories under one exit means they share a route. IPv4 and IPv6 are counted separately and not compared. IPv6 is grouped by /64: addresses rotating within one range count as one exit.</p>
+    <p class="splitsum__note">Click an exit to copy the full IP, or click "Copy summary" for a shareable text summary (respects "Hide IPs" masking). Several categories under one exit means they share a route. IPv4 and IPv6 are counted separately; IPv6 is grouped by /64.</p>
   </section>
 
   <div class="groups">
@@ -1069,6 +1072,37 @@
           <div class="splitrow__colo" role="cell" data-split-colo><span class="dim">—</span></div>
           <div class="splitrow__state" role="cell" data-split-state><span class="dim">Pending</span></div>
         </div>
+      </div>
+    </section>
+
+    <section class="group splitcustom" data-split-custom-group>
+      <div class="splitcustom__head">
+        <h2 class="group__title">Custom sites</h2>
+        <span class="splitcustom__meta">Saved locally in this browser</span>
+      </div>
+      <form class="splitcustom__form" data-split-custom-form novalidate>
+        <input class="splitcustom__input mono"
+               type="text"
+               name="host"
+               data-split-custom-input
+               placeholder="Enter domain, e.g. github.com, discord.com, claude.ai"
+               autocomplete="off"
+               autocapitalize="off"
+               spellcheck="false"
+               aria-label="Add custom site domain">
+        <button class="splitcustom__add" type="submit" data-split-custom-add>+ Add site</button>
+      </form>
+      <p class="splitcustom__hint">Tries <span class="mono">/cdn-cgi/trace</span> first to read the exit IP and country. If the site is not behind Cloudflare or blocks cross-origin reads, browser same-origin limits prevent reading the exit IP, so it falls back to a reachability &amp; latency check.</p>
+      <p class="splitcustom__err" data-split-custom-error role="alert" hidden></p>
+      <div class="rows splittable" role="table" aria-label="Custom sites" data-split-custom-table hidden>
+        <div class="splitrow splitrow--head" role="row">
+          <span role="columnheader">Site</span>
+          <span role="columnheader">Exit IP</span>
+          <span role="columnheader">Country</span>
+          <span role="columnheader">CF colo</span>
+          <span class="splitrow__state" role="columnheader">Status</span>
+        </div>
+        <div data-split-custom-list></div>
       </div>
     </section>
   </div>

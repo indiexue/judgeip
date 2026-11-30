@@ -9,7 +9,9 @@
    遮罩开关贴在控制条右端，和首页 IP 卡片上那枚眼睛按钮同一个意思、同一套图标。
    没有 JS 时两枚按钮都没有用处，整个藏掉，免得摆着按了没反应的东西。 */
 :root:not(.has-js) .split [data-split-run],
-:root:not(.has-js) .splitmask {
+:root:not(.has-js) .splitmask,
+:root:not(.has-js) .splitshare,
+:root:not(.has-js) .splitcustom {
   display: none;
 }
 
@@ -108,12 +110,53 @@
   box-shadow: var(--shadow-2);
 }
 
-.splitsum__title {
+.splitsum__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-2);
   margin: 0 0 var(--size-2);
+}
+
+.splitsum__title {
+  margin: 0;
   font-size: 12px;
   font-weight: var(--font-weight-6);
   color: var(--text-dim);
   letter-spacing: .1em;
+}
+
+.splitshare {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: var(--font-weight-5);
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--field-radius);
+  cursor: pointer;
+  transition: color .16s var(--ease-3), border-color .16s var(--ease-3), background-color .16s var(--ease-3);
+}
+
+.splitshare:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--text-mute);
+}
+
+.splitshare:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.splitshare.is-copied {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
 }
 
 .splitsum__list {
@@ -397,6 +440,105 @@
   color: var(--text-dim);
 }
 
+/* ---------------------------------------------------------------- 自定义站点 */
+
+.splitcustom__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--size-2);
+  margin-block-end: var(--size-2);
+}
+
+.splitcustom__head .group__title {
+  margin-block-end: 0;
+}
+
+.splitcustom__meta {
+  font-size: 12px;
+  color: var(--text-mute);
+}
+
+.splitcustom__form {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.splitcustom__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 13.5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--field-radius);
+}
+
+.splitcustom__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.splitcustom__input::placeholder {
+  font-family: var(--font-sans);
+  color: var(--text-mute);
+}
+
+.splitcustom__add {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: var(--font-weight-6);
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--field-radius);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .16s var(--ease-3), background-color .16s var(--ease-3), color .16s var(--ease-3);
+}
+
+.splitcustom__add:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.splitcustom__hint {
+  margin: 0 0 var(--size-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-mute);
+}
+
+.splitcustom__err {
+  margin: 0 0 var(--size-2);
+  font-size: 12.5px;
+  color: var(--bad, #dc2626);
+}
+
+.splitcustom__remove {
+  margin-inline-start: 4px;
+  padding: 1px 6px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-mute);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.splitcustom__remove:hover {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
 /* ---------------------------------------------------------------- 窄屏
 
    五列在手机上每列只剩三四个字，改成两行：上一行「网站 ······ 状态」，下一行「IP · 国家 · 节点」。
@@ -404,6 +546,10 @@
 @media (max-width: 480px) {
   .splitmask {
     margin-inline-start: 0;
+  }
+
+  .splitcustom__form {
+    flex-direction: column;
   }
 
   .splitsum {
@@ -470,6 +616,9 @@
 
 @media print {
   .splitmask,
+  .splitshare,
+  .splitcustom__form,
+  .splitcustom__remove,
   .splitchip__copy {
     display: none;
   }

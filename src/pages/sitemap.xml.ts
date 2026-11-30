@@ -20,6 +20,7 @@ const CORE_ROUTES = [
   '/cdn',
   '/split',
   '/ping',
+  '/mtr',
   '/whois',
   '/dns-tools',
   '/ip-calc',

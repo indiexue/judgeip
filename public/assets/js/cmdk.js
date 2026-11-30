@@ -1,0 +1,596 @@
+/* JudgeIP — 全站快捷命令面板（Cmd/Ctrl + K）。
+   常驻脚本（注册于 spa.js PERSISTENT_JS）：支持中英文模糊检索 40+ 工具/指南、
+   输入合法 IPv4/IPv6 直接跳转到 IP 详情页，输入 ASN（如 AS15169）直达 ASN 详情页，
+   输入域名支持直达 Ping / MTR / Whois / DNS，键盘 ↑/↓/Enter/Esc 全流程控制，CSP 安全。 */
+(function () {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /* 全站页面与工具目录（中英文标题、说明、搜索关键词与分组） */
+  var CATALOG = [
+    { path: '/', group: 'core', zh: '我的 IP / 首页', en: 'My IP / Home', zhDesc: '当前出口 IP、纯净度评分、ASN 与地理位置', enDesc: 'Current egress IP, purity score, ASN & geo', kw: 'home myip ip score lookup 查询 本机 首页 纯净度' },
+    { path: '/check', group: 'core', zh: '环境体检', en: 'Environment Checkup', zhDesc: '综合检测 IP 纯净度、WebRTC、DNS、时区与语言一致性', enDesc: 'All-in-one check for IP purity, WebRTC, DNS, timezone & locale', kw: 'checkup audit 体检 综合 环境 伪装 一致性' },
+    { path: '/egress', group: 'core', zh: '我的出口', en: 'My Egress IPs', zhDesc: '国内、国外、IPv6、WebRTC 通道实际出口对比', enDesc: 'Compare egress IPs across China, global, IPv6 & WebRTC', kw: 'egress exit 出口 国内 国外 ipv6 webrtc' },
+    { path: '/platforms', group: 'core', zh: '平台解锁检测', en: 'Platform Check', zhDesc: '流媒体与主流平台地区可用性批量检查', enDesc: 'Streaming and major platform region unlock check', kw: 'platforms netflix disney streaming 平台 解锁 流媒体' },
+    { path: '/claude', group: 'core', zh: 'Claude 检测', en: 'Claude Check', zhDesc: 'Anthropic / Claude 可用性与出口风控信号', enDesc: 'Anthropic / Claude reachability & egress risk signals', kw: 'claude anthropic ai 封号 风控' },
+    { path: '/gpt', group: 'core', zh: 'GPT · Codex 检测', en: 'GPT · Codex Check', zhDesc: 'OpenAI / ChatGPT / Codex 出口可用性与风险评估', enDesc: 'OpenAI / ChatGPT / Codex egress availability & risk', kw: 'gpt chatgpt openai codex ai 降智' },
+    { path: '/ai', group: 'core', zh: 'AI 解锁检测', en: 'AI Access Check', zhDesc: 'ChatGPT、Claude、Gemini 等主流 AI 出口与地区支持', enDesc: 'ChatGPT, Claude, Gemini availability & region check', kw: 'ai gemini openai claude chatgpt perplexity 解锁' },
+    { path: '/pricing', group: 'core', zh: 'AI 价格对比', en: 'AI Pricing', zhDesc: '对比各区 ChatGPT / Claude 等订阅价格', enDesc: 'Compare AI subscription prices across regions', kw: 'pricing price cost 价格 订阅 便宜 土区 尼区' },
+
+    { path: '/split', group: 'net', zh: '网站分流测试', en: 'Split Routing Test', zhDesc: '检测国内外与 AI 网站各自看到的实际出口 IP，支持自定义站点', enDesc: 'Check egress IP seen by China, global & AI sites + custom domains', kw: 'split routing proxy clash rule 分流 代理 规则 节点' },
+    { path: '/mtr', group: 'net', zh: '全球 MTR / 路由追踪', en: 'Global MTR / Traceroute', zhDesc: '从全球多地区并发 Traceroute，逐跳看 IP、ASN 与 CN2/9929/CMIN2 线路', enDesc: 'Multi-region MTR with per-hop IP, rDNS, ASN & carrier route hints', kw: 'mtr traceroute trace route hop cn2 gia 9929 cmin2 路由 追踪 线路 跳点' },
+    { path: '/ping', group: 'net', zh: '全球 Ping 测试', en: 'Global Ping', zhDesc: '从 13 个地区探针并发 Ping 目标 IP 或域名', enDesc: 'Concurrent ping from 13 global regions with RTT & packet loss', kw: 'ping latency rtt delay 延迟 丢包 全球' },
+    { path: '/connectivity', group: 'net', zh: '网络连通性', en: 'Connectivity', zhDesc: '国内外 44 个常用网站与 AI 服务的连通性和延迟', enDesc: 'Reachability & latency across 44 China and global sites', kw: 'connectivity reachability speed 连通性 可用性 测速' },
+    { path: '/cloudflare', group: 'net', zh: 'Cloudflare 节点检测', en: 'Cloudflare Edge', zhDesc: '命中机房、Turnstile、HTTP/3 与 WARP 状态', enDesc: 'Cloudflare colo, Turnstile, HTTP/3 & WARP status', kw: 'cloudflare cf colo warp turnstile h3 边缘 机房' },
+    { path: '/cdn', group: 'net', zh: 'CDN 命中节点', en: 'CDN Edge Nodes', zhDesc: 'Fastly、CloudFront、Akamai、EdgeOne 等 20 家 CDN 调度城市', enDesc: 'Hit city across 20 major CDNs (Fastly, Akamai, CloudFront...)', kw: 'cdn fastly akamai cloudfront edgeone 节点 调度' },
+    { path: '/status', group: 'net', zh: '服务状态', en: 'Service Status', zhDesc: '主流 AI、云服务与开发平台官方状态汇总', enDesc: 'Official status pages for AI, cloud & dev services', kw: 'status outage incident 状态 故障 宕机' },
+
+    { path: '/webrtc', group: 'privacy', zh: 'WebRTC 泄漏检测', en: 'WebRTC Leak Test', zhDesc: '检查 STUN 候选公网与内网地址是否暴露真实 IP', enDesc: 'Check STUN candidates for exposed public or local IPs', kw: 'webrtc stun leak 泄露 泄漏 真实ip' },
+    { path: '/dnsleak', group: 'privacy', zh: 'DNS 泄漏检测', en: 'DNS Leak Test', zhDesc: '检查递归解析器归属、运营商与是否跨区泄漏', enDesc: 'Inspect recursive DNS resolvers for leak or mismatch', kw: 'dns leak resolver doh dot 解析 泄露 泄漏' },
+    { path: '/fingerprint', group: 'privacy', zh: '浏览器指纹', en: 'Browser Fingerprint', zhDesc: 'Canvas、WebGL、字体、时区与硬件指纹一致性', enDesc: 'Canvas, WebGL, fonts, timezone & hardware signals', kw: 'fingerprint canvas webgl browser 指纹 浏览器 环境' },
+    { path: '/headers', group: 'privacy', zh: 'HTTP 请求头 / UA', en: 'HTTP Headers & UA', zhDesc: '查看边缘收到的原始请求头、代理头与 TLS 信息', enDesc: 'Inspect raw request headers, proxy headers & TLS info', kw: 'headers user-agent ua tls http 请求头 代理头' },
+
+    { path: '/compare', group: 'lookup', zh: '多 IP 对比', en: 'Compare IPs', zhDesc: '最多 6 个 IP 并排对比评分、类型与加减分项', enDesc: 'Side-by-side comparison for up to 6 IPs', kw: 'compare diff batch 对比 比较 批量 多个ip' },
+    { path: '/native-ip', group: 'lookup', zh: '原生 IP 检测', en: 'Native IP Check', zhDesc: '对比 RIR 注册国与地理定位国，判断是否广播 IP', enDesc: 'Compare RIR registry country vs geolocation country', kw: 'native broadcast rir 原生 广播 落地' },
+    { path: '/residential-ip', group: 'lookup', zh: '住宅 IP 检测', en: 'Residential IP Check', zhDesc: '核验住宅宽带 / 移动蜂窝 / 机房数据中心属性', enDesc: 'Verify residential ISP, mobile cellular or datacenter ASN', kw: 'residential isp datacenter hosting 住宅 家宽 机房 独享' },
+    { path: '/tiktok-ip', group: 'lookup', zh: 'TikTok IP 检测', en: 'TikTok IP Check', zhDesc: 'TikTok 住宅原生权重与浏览器语言时区核验', enDesc: 'TikTok residential weight & browser locale alignment', kw: 'tiktok tt 抖音 直播 运营 权重' },
+    { path: '/whois', group: 'lookup', zh: 'Whois / RDAP 查询', en: 'Whois / RDAP', zhDesc: '直连注册局 RDAP 查询域名、IP 网段与 ASN 归属', enDesc: 'Live RIR & domain RDAP lookup for IP, ASN & domains', kw: 'whois rdap rir arin ripe apnic 注册 归属 网段' },
+    { path: '/dns-tools', group: 'lookup', zh: 'DNS 解析与黑名单 (DNSBL)', en: 'DNS & Blocklists (DNSBL)', zhDesc: 'A/AAAA/MX/TXT/NS/PTR 解析与常见垃圾邮件黑名单', enDesc: 'DoH DNS records, PTR & spam blocklist checks', kw: 'dns dnsbl ptr mx txt spf spam 黑名单 反查 解析' },
+    { path: '/ip-calc', group: 'lookup', zh: 'IP / CIDR 子网计算器', en: 'IP / CIDR Calculator', zhDesc: '计算 IPv4/IPv6 子网掩码、反掩码与可用地址范围', enDesc: 'Calculate IPv4/IPv6 netmask, wildcard & usable range', kw: 'cidr subnet calc mask netmask ipv4 ipv6 子网 掩码 计算器' },
+    { path: '/card', group: 'lookup', zh: 'IP 信息分享卡片', en: 'IP Share Card', zhDesc: '生成可打码的 SVG / PNG / Markdown IP 签名卡', enDesc: 'Generate maskable SVG / PNG / Markdown IP card', kw: 'card badge svg png markdown 卡片 签名 分享' },
+    { path: '/tools', group: 'lookup', zh: '全部工具目录', en: 'All Tools Directory', zhDesc: '浏览 JudgeIP 所有网络检测、隐私与查询工具', enDesc: 'Browse the complete directory of JudgeIP tools', kw: 'tools directory all 工具 目录 全部' },
+
+    { path: '/api-docs', group: 'docs', zh: 'CLI / API / MCP 文档', en: 'CLI / API / MCP Docs', zhDesc: '免密钥 curl 终端查询、JSON API 与 MCP 接入指南', enDesc: 'Keyless curl CLI, JSON API & MCP server documentation', kw: 'api cli curl json mcp docs 接口 文档 终端' },
+    { path: '/scoring', group: 'docs', zh: '评分规则', en: 'Scoring Rules', zhDesc: '公开透明的 IP 纯净度加减分项与证据来源', enDesc: 'Published IP purity scoring factors & evidence rules', kw: 'scoring rules formula 评分 规则 算法 纯净度' },
+    { path: '/data', group: 'docs', zh: '数据来源与说明', en: 'Data Sources', zhDesc: '了解 JudgeIP 所用的地理库、ASN 分类与威胁情报源', enDesc: 'Geolocation, ASN intelligence & threat feed sources', kw: 'data sources geoip maxmind 数据 来源 说明' },
+    { path: '/guides', group: 'docs', zh: '深度指南', en: 'Guides', zhDesc: '住宅 IP、原生 IP、代理分流与风控原理解读', enDesc: 'Guides on residential IPs, native IPs & risk signals', kw: 'guides docs blog 指南 教程 文章 科普' },
+    { path: '/guides/residential-vs-hosting', group: 'docs', zh: '指南：住宅 IP 与机房 IP 区别', en: 'Guide: Residential vs Hosting IP', zhDesc: '深入拆解住宅宽带、双 ISP 与数据中心 IP 识别特征', enDesc: 'How platforms distinguish residential ISP vs hosting IPs', kw: 'residential hosting isp guide 住宅 机房 区别 双isp' },
+    { path: '/about', group: 'docs', zh: '关于 JudgeIP', en: 'About JudgeIP', zhDesc: '项目定位、透明原则与架构说明', enDesc: 'About JudgeIP, design principles & architecture', kw: 'about 关于 介绍' },
+    { path: '/contact', group: 'docs', zh: '联系与反馈', en: 'Contact', zhDesc: '反馈误报、建议功能或商务合作', enDesc: 'Report false positives, suggest features or reach out', kw: 'contact feedback 联系 反馈 纠错' }
+  ];
+
+  var GROUP_TITLES = {
+    direct: { zh: '快捷操作', en: 'Direct Actions' },
+    core:   { zh: '核心检测', en: 'Core Checks' },
+    net:    { zh: '网络与路由', en: 'Network & Routing' },
+    privacy:{ zh: '隐私与泄漏', en: 'Privacy & Leaks' },
+    lookup: { zh: '查询与工具', en: 'Lookup & Tools' },
+    docs:   { zh: '文档与说明', en: 'Docs & Guides' }
+  };
+
+  function isEn() {
+    if (window.I18N && window.I18N.lang) return window.I18N.lang === 'en';
+    return /^\/en(?:\/|$)/.test(location.pathname);
+  }
+
+  function T(zh, en) {
+    return isEn() ? en : zh;
+  }
+
+  function isValidIPv4(s) {
+    var parts = String(s || '').split('.');
+    if (parts.length !== 4) return false;
+    for (var i = 0; i < 4; i++) {
+      if (!/^\d{1,3}$/.test(parts[i]) || Number(parts[i]) > 255) return false;
+      if (parts[i].length > 1 && parts[i].charAt(0) === '0') return false;
+    }
+    return true;
+  }
+
+  function isValidIPv6(s) {
+    var v = String(s || '').replace(/^\[|\]$/g, '');
+    if (v.indexOf(':') === -1 || !/^[0-9a-f:.]+$/i.test(v)) return false;
+    var tail = /(\d+\.\d+\.\d+\.\d+)$/.exec(v);
+    if (tail) {
+      if (!isValidIPv4(tail[1])) return false;
+      v = v.slice(0, v.length - tail[1].length) + '0:0';
+    }
+    var halves = v.split('::');
+    if (halves.length > 2) return false;
+    var head = halves[0] ? halves[0].split(':') : [];
+    var rest = halves.length > 1 && halves[1] ? halves[1].split(':') : [];
+    var groups = head.concat(rest);
+    if (!groups.length && halves.length === 1) return false;
+    for (var i = 0; i < groups.length; i++) {
+      if (!/^[0-9a-f]{1,4}$/i.test(groups[i])) return false;
+    }
+    return halves.length === 1 ? groups.length === 8 : groups.length <= 7;
+  }
+
+  function parseAsnQuery(raw) {
+    var m = /^as\s*(\d{1,10})$/i.exec(String(raw || '').trim());
+    if (!m) return null;
+    var n = Number(m[1]);
+    if (!Number.isInteger(n) || n < 1 || n > 4294967295) return null;
+    return n;
+  }
+
+  function parseDomainQuery(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    s = s.replace(/^https?:\/\//, '').split('/')[0].replace(/:\d+$/, '').replace(/\.$/, '');
+    if (!s || s.length > 253 || s.indexOf('.') === -1) return null;
+    if (isValidIPv4(s) || isValidIPv6(s)) return null;
+    var labels = s.split('.');
+    if (labels.length < 2) return null;
+    for (var i = 0; i < labels.length; i++) {
+      var lb = labels[i];
+      if (!lb || lb.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(lb)) return null;
+    }
+    if (!/^[a-z]{2,24}$/.test(labels[labels.length - 1])) return null;
+    return s;
+  }
+
+  /* 计算单条目录项与搜索词的相关度（支持空格分词与子序列模糊匹配） */
+  function scoreEntry(entry, tokens, fullQuery) {
+    var zh = entry.zh.toLowerCase();
+    var en = entry.en.toLowerCase();
+    var path = entry.path.toLowerCase();
+    var desc = (entry.zhDesc + ' ' + entry.enDesc).toLowerCase();
+    var kw = entry.kw.toLowerCase();
+    var hay = zh + ' ' + en + ' ' + path + ' ' + kw + ' ' + desc;
+
+    var total = 0;
+    for (var i = 0; i < tokens.length; i++) {
+      var tk = tokens[i];
+      if (zh === tk || en === tk || path === '/' + tk || path === tk) {
+        total += 120;
+      } else if (zh.indexOf(tk) === 0 || en.indexOf(tk) === 0) {
+        total += 90;
+      } else if (zh.indexOf(tk) !== -1 || en.indexOf(tk) !== -1 || path.indexOf(tk) !== -1) {
+        total += 65;
+      } else if (kw.indexOf(tk) !== -1) {
+        total += 45;
+      } else if (desc.indexOf(tk) !== -1) {
+        total += 25;
+      } else {
+        /* 简单顺序子序列容错（如 "trcr" 匹配 "traceroute"） */
+        var pos = 0;
+        var ok = true;
+        for (var j = 0; j < tk.length; j++) {
+          var next = hay.indexOf(tk.charAt(j), pos);
+          if (next === -1) { ok = false; break; }
+          pos = next + 1;
+        }
+        if (!ok) return 0;
+        total += 10;
+      }
+    }
+    if (fullQuery && (zh.indexOf(fullQuery) !== -1 || en.indexOf(fullQuery) !== -1)) {
+      total += 30;
+    }
+    return total;
+  }
+
+  /* 给定搜索字符串，返回包含快捷直达（IP/ASN/域名）和匹配工具项的有序列表 */
+  function searchCommands(rawQuery, langOverride) {
+    var useEn = typeof langOverride === 'boolean'
+      ? langOverride
+      : (typeof langOverride === 'string' ? langOverride.toLowerCase().indexOf('en') === 0 : isEn());
+    var tLocal = function (zh, en) { return useEn ? en : zh; };
+    var pLocal = function (p) {
+      if (!useEn) return p;
+      return p === '/' ? '/en' : (p.indexOf('/en/') === 0 || p === '/en' ? p : '/en' + p);
+    };
+
+    var q = String(rawQuery || '').trim();
+    var results = [];
+
+    if (q) {
+      var cleanIp = q.replace(/^\[|\]$/g, '');
+      if (isValidIPv4(cleanIp) || isValidIPv6(cleanIp)) {
+        var ipVal = cleanIp.toLowerCase();
+        results.push({
+          group: 'direct',
+          title: tLocal('查询 IP：' + ipVal, 'Lookup IP: ' + ipVal),
+          desc: tLocal('查看纯净度评分、归属地、ASN 与黑名单记录', 'Inspect purity score, geo, ASN & blocklists'),
+          meta: 'IP',
+          href: pLocal('/ip/' + encodeURIComponent(ipVal))
+        });
+        results.push({
+          group: 'direct',
+          title: tLocal('全球 MTR 追踪：' + ipVal, 'Global MTR: ' + ipVal),
+          desc: tLocal('从多地区探针追踪此 IP 的去程路由与丢包', 'Trace multi-region hops & carrier routes to this IP'),
+          meta: 'MTR',
+          href: pLocal('/mtr') + '#host=' + encodeURIComponent(ipVal)
+        });
+        results.push({
+          group: 'direct',
+          title: tLocal('全球 Ping 测试：' + ipVal, 'Global Ping: ' + ipVal),
+          desc: tLocal('从 13 个地区探针并发测延迟与丢包', 'Measure latency & loss from 13 global regions'),
+          meta: 'Ping',
+          href: pLocal('/ping') + '#host=' + encodeURIComponent(ipVal)
+        });
+        results.push({
+          group: 'direct',
+          title: tLocal('Whois / RDAP：' + ipVal, 'Whois / RDAP: ' + ipVal),
+          desc: tLocal('直连注册局查看该 IP 所属网段与分配机构', 'Query live RIR RDAP allocation for this IP'),
+          meta: 'RDAP',
+          href: pLocal('/whois') + '?q=' + encodeURIComponent(ipVal)
+        });
+      } else {
+        var asn = parseAsnQuery(q);
+        if (asn !== null) {
+          results.push({
+            group: 'direct',
+            title: tLocal('查看 ASN：AS' + asn, 'Inspect ASN: AS' + asn),
+            desc: tLocal('查看自治系统类型、归属组织与网络画像', 'View autonomous system type, org & network profile'),
+            meta: 'ASN',
+            href: pLocal('/asn/' + asn)
+          });
+          results.push({
+            group: 'direct',
+            title: tLocal('Whois / RDAP：AS' + asn, 'Whois / RDAP: AS' + asn),
+            desc: tLocal('直连注册局查看 AS' + asn + ' 原始 RDAP 记录', 'Query live RIR RDAP record for AS' + asn),
+            meta: 'RDAP',
+            href: pLocal('/whois') + '?q=AS' + asn
+          });
+        } else {
+          var domain = parseDomainQuery(q);
+          if (domain) {
+            results.push({
+              group: 'direct',
+              title: tLocal('全球 MTR 追踪：' + domain, 'Global MTR: ' + domain),
+              desc: tLocal('从全球多地区探针追踪到该域名的每一跳路由', 'Run multi-region traceroute to this domain'),
+              meta: 'MTR',
+              href: pLocal('/mtr') + '#host=' + encodeURIComponent(domain)
+            });
+            results.push({
+              group: 'direct',
+              title: tLocal('全球 Ping 测试：' + domain, 'Global Ping: ' + domain),
+              desc: tLocal('从 13 个地区并发测延迟与丢包', 'Ping this domain from 13 global regions'),
+              meta: 'Ping',
+              href: pLocal('/ping') + '#host=' + encodeURIComponent(domain)
+            });
+            results.push({
+              group: 'direct',
+              title: tLocal('Whois / RDAP：' + domain, 'Whois / RDAP: ' + domain),
+              desc: tLocal('查询该域名的注册商、状态与到期时间', 'Query domain registrar, status & expiry via RDAP'),
+              meta: 'RDAP',
+              href: pLocal('/whois') + '?q=' + encodeURIComponent(domain)
+            });
+          }
+        }
+      }
+    }
+
+    if (!q) {
+      CATALOG.forEach(function (entry) {
+        results.push({
+          group: entry.group,
+          title: useEn ? entry.en : entry.zh,
+          desc: useEn ? entry.enDesc : entry.zhDesc,
+          meta: entry.path,
+          href: pLocal(entry.path)
+        });
+      });
+      return results;
+    }
+
+    var low = q.toLowerCase();
+    var tokens = low.split(/\s+/).filter(Boolean);
+    var scored = [];
+    for (var i = 0; i < CATALOG.length; i++) {
+      var item = CATALOG[i];
+      var sc = scoreEntry(item, tokens, low);
+      if (sc > 0) scored.push({ entry: item, score: sc });
+    }
+    scored.sort(function (a, b) { return b.score - a.score; });
+
+    scored.forEach(function (row) {
+      results.push({
+        group: row.entry.group,
+        title: useEn ? row.entry.en : row.entry.zh,
+        desc: useEn ? row.entry.enDesc : row.entry.zhDesc,
+        meta: row.entry.path,
+        href: pLocal(row.entry.path)
+      });
+    });
+
+    return results;
+  }
+
+  /* 暴露纯函数便于单元测试与外部调用 */
+  window.JudgeCmdk = {
+    CATALOG: CATALOG,
+    isValidIPv4: isValidIPv4,
+    isValidIPv6: isValidIPv6,
+    parseAsnQuery: parseAsnQuery,
+    parseDomainQuery: parseDomainQuery,
+    searchCommands: searchCommands
+  };
+
+  if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return;
+
+  /* 避免重复挂载 */
+  if (document.querySelector('[data-cmdk-root]')) return;
+
+  var isMac = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || '');
+
+  function syncTriggerLabels() {
+    var triggers = document.querySelectorAll('[data-cmdk-open]');
+    for (var i = 0; i < triggers.length; i++) {
+      var kbd = triggers[i].querySelector('.cmdk-trigger__kbd');
+      if (kbd) kbd.textContent = isMac ? '⌘K' : 'Ctrl K';
+    }
+  }
+
+  /* 构建模态 DOM（纯 DOM API，零内联样式与事件） */
+  var backdrop = document.createElement('div');
+  backdrop.className = 'cmdk-backdrop';
+  backdrop.hidden = true;
+  backdrop.setAttribute('data-cmdk-root', '');
+  backdrop.setAttribute('role', 'dialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  backdrop.setAttribute('aria-label', T('快捷命令面板', 'Quick command palette'));
+
+  var panel = document.createElement('div');
+  panel.className = 'cmdk-panel';
+
+  var head = document.createElement('div');
+  head.className = 'cmdk-head';
+
+  var icon = document.createElementNS(SVG_NS, 'svg');
+  icon.setAttribute('class', 'cmdk-head__icon');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('fill', 'none');
+  icon.setAttribute('stroke', 'currentColor');
+  icon.setAttribute('stroke-width', '2');
+  icon.setAttribute('stroke-linecap', 'round');
+  icon.setAttribute('stroke-linejoin', 'round');
+  icon.setAttribute('aria-hidden', 'true');
+  var circle = document.createElementNS(SVG_NS, 'circle');
+  circle.setAttribute('cx', '11');
+  circle.setAttribute('cy', '11');
+  circle.setAttribute('r', '7');
+  var line = document.createElementNS(SVG_NS, 'path');
+  line.setAttribute('d', 'm20 20-3.5-3.5');
+  icon.appendChild(circle);
+  icon.appendChild(line);
+
+  var input = document.createElement('input');
+  input.type = 'search';
+  input.className = 'cmdk-input';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-expanded', 'true');
+  input.setAttribute('aria-controls', 'cmdk-listbox');
+  input.setAttribute('aria-autocomplete', 'list');
+
+  var escBtn = document.createElement('button');
+  escBtn.type = 'button';
+  escBtn.className = 'cmdk-esc';
+  escBtn.textContent = 'ESC';
+
+  head.appendChild(icon);
+  head.appendChild(input);
+  head.appendChild(escBtn);
+
+  var list = document.createElement('div');
+  list.className = 'cmdk-list';
+  list.id = 'cmdk-listbox';
+  list.setAttribute('role', 'listbox');
+
+  var foot = document.createElement('div');
+  foot.className = 'cmdk-foot';
+  var footHints = document.createElement('div');
+  footHints.className = 'cmdk-foot__hints';
+  var footTip = document.createElement('span');
+  foot.appendChild(footHints);
+  foot.appendChild(footTip);
+
+  panel.appendChild(head);
+  panel.appendChild(list);
+  panel.appendChild(foot);
+  backdrop.appendChild(panel);
+  document.body.appendChild(backdrop);
+
+  var items = [];
+  var activeIdx = 0;
+  var prevFocus = null;
+  var isOpen = false;
+
+  function updateChromeText() {
+    backdrop.setAttribute('aria-label', T('快捷命令面板', 'Quick command palette'));
+    input.placeholder = T('搜索工具、页面，或直接输入 IP / AS号 / 域名…', 'Search tools & pages, or type an IP / ASN / domain…');
+    footHints.textContent = '';
+    var h1 = document.createElement('span');
+    var k1 = document.createElement('kbd'); k1.textContent = '↑↓';
+    h1.appendChild(k1);
+    h1.appendChild(document.createTextNode(' ' + T('选择', 'Navigate')));
+    var h2 = document.createElement('span');
+    var k2 = document.createElement('kbd'); k2.textContent = 'Enter';
+    h2.appendChild(k2);
+    h2.appendChild(document.createTextNode(' ' + T('跳转', 'Open')));
+    var h3 = document.createElement('span');
+    var k3 = document.createElement('kbd'); k3.textContent = 'Esc';
+    h3.appendChild(k3);
+    h3.appendChild(document.createTextNode(' ' + T('关闭', 'Close')));
+    footHints.appendChild(h1);
+    footHints.appendChild(h2);
+    footHints.appendChild(h3);
+    footTip.textContent = T('支持直接输入 IPv4/IPv6 或 AS15169', 'Supports direct IPv4/IPv6 or AS15169');
+  }
+
+  function renderList() {
+    items = searchCommands(input.value);
+    activeIdx = 0;
+    list.textContent = '';
+
+    if (!items.length) {
+      var empty = document.createElement('div');
+      empty.className = 'cmdk-empty';
+      empty.textContent = T('没有找到匹配的工具或页面，试试输入 IP 地址、AS 号或英文关键词。', 'No matching tools or pages. Try an IP address, ASN, or another keyword.');
+      list.appendChild(empty);
+      return;
+    }
+
+    var lastGroup = '';
+    var itemNodes = [];
+
+    items.forEach(function (item, idx) {
+      if (item.group !== lastGroup) {
+        lastGroup = item.group;
+        var gInfo = GROUP_TITLES[item.group] || { zh: item.group, en: item.group };
+        var gEl = document.createElement('div');
+        gEl.className = 'cmdk-group';
+        gEl.textContent = T(gInfo.zh, gInfo.en);
+        list.appendChild(gEl);
+      }
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cmdk-item' + (idx === activeIdx ? ' is-active' : '');
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', idx === activeIdx ? 'true' : 'false');
+      btn.setAttribute('data-cmdk-idx', String(idx));
+
+      var main = document.createElement('span');
+      main.className = 'cmdk-item__main';
+      var title = document.createElement('span');
+      title.className = 'cmdk-item__title';
+      title.textContent = item.title;
+      var desc = document.createElement('span');
+      desc.className = 'cmdk-item__desc';
+      desc.textContent = item.desc;
+      main.appendChild(title);
+      main.appendChild(desc);
+
+      var meta = document.createElement('span');
+      meta.className = 'cmdk-item__meta';
+      meta.textContent = item.meta;
+
+      btn.appendChild(main);
+      btn.appendChild(meta);
+
+      btn.addEventListener('mouseenter', function () {
+        setActive(idx, false);
+      });
+      btn.addEventListener('click', function () {
+        selectIndex(idx);
+      });
+
+      list.appendChild(btn);
+      itemNodes.push(btn);
+    });
+  }
+
+  function setActive(idx, scroll) {
+    if (!items.length) return;
+    var next = (idx + items.length) % items.length;
+    activeIdx = next;
+    var nodes = list.querySelectorAll('.cmdk-item');
+    for (var i = 0; i < nodes.length; i++) {
+      var on = i === activeIdx;
+      nodes[i].classList.toggle('is-active', on);
+      nodes[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on && scroll && nodes[i].scrollIntoView) {
+        nodes[i].scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
+
+  function navigateTo(href) {
+    close();
+    if (!href) return;
+    if (window.JudgeSpa && typeof window.JudgeSpa.navigate === 'function') {
+      try {
+        var u = new URL(href, location.origin);
+        window.JudgeSpa.navigate(u.href);
+        return;
+      } catch (e) { /* fallback */ }
+    }
+    location.href = href;
+  }
+
+  function selectIndex(idx) {
+    var chosen = items[idx];
+    if (!chosen) return;
+    navigateTo(chosen.href);
+  }
+
+  function open(prefill) {
+    if (isOpen) {
+      input.focus();
+      input.select();
+      return;
+    }
+    prevFocus = document.activeElement;
+    isOpen = true;
+    updateChromeText();
+    if (typeof prefill === 'string') input.value = prefill;
+    else input.value = '';
+    backdrop.hidden = false;
+    renderList();
+    window.requestAnimationFrame(function () {
+      input.focus();
+    });
+  }
+
+  function close() {
+    if (!isOpen) return;
+    isOpen = false;
+    backdrop.hidden = true;
+    if (prevFocus && typeof prevFocus.focus === 'function' && prevFocus.isConnected) {
+      try { prevFocus.focus(); } catch (e) { /* ignore */ }
+    }
+    prevFocus = null;
+  }
+
+  window.JudgeCmdk.open = open;
+  window.JudgeCmdk.close = close;
+
+  input.addEventListener('input', renderList);
+  escBtn.addEventListener('click', close);
+
+  backdrop.addEventListener('click', function (e) {
+    if (e.target === backdrop) close();
+  });
+
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive(activeIdx + 1, true);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive(activeIdx - 1, true);
+    } else if (e.key === 'Enter') {
+      if (e.isComposing) return;
+      e.preventDefault();
+      selectIndex(activeIdx);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var key = (e.key || '').toLowerCase();
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && key === 'k') {
+      e.preventDefault();
+      if (isOpen) close();
+      else open();
+      return;
+    }
+    if (key === 'escape' && isOpen) {
+      e.preventDefault();
+      close();
+    }
+  });
+
+  /* 委托监听顶栏（或页面内任意）[data-cmdk-open] 触发按钮，兼容 SPA 导航 */
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-cmdk-open]') : null;
+    if (!btn) return;
+    e.preventDefault();
+    open();
+  });
+
+  document.addEventListener('judgeip:after-swap', function () {
+    syncTriggerLabels();
+    if (isOpen) close();
+  });
+
+  syncTriggerLabels();
+})();

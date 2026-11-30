@@ -39,11 +39,14 @@
   </div>
 
   <section class="splitsum" aria-labelledby="splitsum-title">
-    <h2 class="splitsum__title" id="splitsum-title">出口汇总</h2>
+    <div class="splitsum__head">
+      <h2 class="splitsum__title" id="splitsum-title">出口汇总</h2>
+      <button class="splitshare" type="button" data-split-copy-summary disabled>复制分流汇总</button>
+    </div>
     <div class="splitsum__list" data-split-exits aria-live="polite">
       <p class="splitsum__empty">检测开始后，这里按出口 IP 汇总：每个出口被多少个网站看到、承载了哪几类网站。</p>
     </div>
-    <p class="splitsum__note">点一下出口即可复制完整 IP。同一个出口下出现了几类网站，就说明这几类走的是同一条线路；IPv4 与 IPv6 各算各的，不放在一起比。IPv6 按 /64 网段归并：同一网段里轮换的几个地址算一个出口。</p>
+    <p class="splitsum__note">点一下出口即可复制完整 IP，或点右上角「复制分流汇总」一次性复制全部出口与分流结论（开启「隐藏 IP」时汇总里的地址也会脱敏）。同一个出口下出现了几类网站，就说明这几类走的是同一条线路；IPv4 与 IPv6 各算各的，IPv6 按 /64 网段归并。</p>
   </section>
 
   <div class="groups">
@@ -1069,6 +1072,37 @@
           <div class="splitrow__colo" role="cell" data-split-colo><span class="dim">—</span></div>
           <div class="splitrow__state" role="cell" data-split-state><span class="dim">待检测</span></div>
         </div>
+      </div>
+    </section>
+
+    <section class="group splitcustom" data-split-custom-group>
+      <div class="splitcustom__head">
+        <h2 class="group__title">自定义检测站点</h2>
+        <span class="splitcustom__meta">仅保存在本机浏览器</span>
+      </div>
+      <form class="splitcustom__form" data-split-custom-form novalidate>
+        <input class="splitcustom__input mono"
+               type="text"
+               name="host"
+               data-split-custom-input
+               placeholder="输入域名，例如 github.com、discord.com、claude.ai"
+               autocomplete="off"
+               autocapitalize="off"
+               spellcheck="false"
+               aria-label="添加自定义检测站点域名">
+        <button class="splitcustom__add" type="submit" data-split-custom-add>+ 添加站点</button>
+      </form>
+      <p class="splitcustom__hint">优先请求目标的 <span class="mono">/cdn-cgi/trace</span> 读取出口 IP 与国家；若站点不走 Cloudflare 或禁止跨域读取，受浏览器同源策略限制无法获取对方看到的出口 IP，会自动退回可达性与首包延迟探测。</p>
+      <p class="splitcustom__err" data-split-custom-error role="alert" hidden></p>
+      <div class="rows splittable" role="table" aria-label="自定义检测站点" data-split-custom-table hidden>
+        <div class="splitrow splitrow--head" role="row">
+          <span role="columnheader">网站</span>
+          <span role="columnheader">出口 IP</span>
+          <span role="columnheader">国家</span>
+          <span role="columnheader">CF 节点</span>
+          <span class="splitrow__state" role="columnheader">状态</span>
+        </div>
+        <div data-split-custom-list></div>
       </div>
     </section>
   </div>

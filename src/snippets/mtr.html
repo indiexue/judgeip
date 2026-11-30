@@ -1,0 +1,188 @@
+<section class="hero">
+  <h1 class="hero__title">全球 MTR / 路由追踪</h1>
+  <p class="hero__lede">从多个地区的探针同时追踪到目标 IP 或域名的每一跳路由，识别经过的骨干网（如 CN2 GIA / CMIN2 / 9929）、丢包点与延迟跃升。</p>
+</section>
+
+<div class="probe mtr"
+     id="mtr"
+     data-api="https://api.globalping.io/v1/measurements"
+     data-packets="3"
+     data-port="443"
+     data-poll-ms="1200"
+     data-poll-max="35">
+
+  <form class="mtrform" action="/mtr" method="get" novalidate data-mtr-form>
+    <div class="query__line mtrform__line">
+      <span class="query__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="5" cy="6" r="2.5"></circle>
+          <circle cx="19" cy="6" r="2.5"></circle>
+          <circle cx="12" cy="18" r="2.5"></circle>
+          <path d="M7.2 7.2 10.6 16M16.8 7.2 13.4 16M7.5 6h9"></path>
+        </svg>
+      </span>
+      <input
+        class="query__input mono mtrform__input"
+        type="text"
+        value=""
+        placeholder="输入 IP 或域名，例如 1.1.1.1 或 cloudflare.com"
+        maxlength="255"
+        inputmode="url"
+        enterkeyhint="go"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label="要追踪路由的 IP 地址或域名"
+        data-mtr-input>
+      <span class="mtrform__proto">
+        <select class="mtrform__select" aria-label="探测协议" data-mtr-proto>
+          <option value="ICMP" selected>ICMP</option>
+          <option value="TCP">TCP 443</option>
+          <option value="UDP">UDP</option>
+        </select>
+        <svg class="mtrform__chevron" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </span>
+      <button class="query__submit mtrform__run" type="submit" data-mtr-run>开始追踪</button>
+    </div>
+
+    <div class="mtrprobes" role="group" aria-label="选择探针地区">
+      <span class="mtrprobes__label">探针地区</span>
+      <div class="mtrprobes__list" data-mtr-probes>
+        <label class="mtrchip">
+          <input type="checkbox" value="hk" data-filter='{"country":"HK"}' data-label="🇭🇰 香港" checked>
+          <span>🇭🇰 香港</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="jp" data-filter='{"country":"JP","city":"Tokyo"}' data-label="🇯🇵 东京" checked>
+          <span>🇯🇵 东京</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="sg" data-filter='{"country":"SG"}' data-label="🇸🇬 新加坡" checked>
+          <span>🇸🇬 新加坡</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="us-west" data-filter='{"country":"US","city":"Los Angeles"}' data-label="🇺🇸 洛杉矶" checked>
+          <span>🇺🇸 洛杉矶</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="de" data-filter='{"country":"DE","city":"Frankfurt"}' data-label="🇩🇪 法兰克福" checked>
+          <span>🇩🇪 法兰克福</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="tw" data-filter='{"country":"TW"}' data-label="🇹🇼 台北">
+          <span>🇹🇼 台北</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="us-east" data-filter='{"country":"US","city":"New York"}' data-label="🇺🇸 纽约">
+          <span>🇺🇸 纽约</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="gb" data-filter='{"country":"GB","city":"London"}' data-label="🇬🇧 伦敦">
+          <span>🇬🇧 伦敦</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="kr" data-filter='{"country":"KR"}' data-label="🇰🇷 首尔">
+          <span>🇰🇷 首尔</span>
+        </label>
+        <label class="mtrchip">
+          <input type="checkbox" value="cn" data-filter='{"country":"CN"}' data-label="🇨🇳 中国大陆">
+          <span>🇨🇳 中国大陆</span>
+        </label>
+      </div>
+      <div class="mtrprobes__presets">
+        <button type="button" class="mtrpreset" data-mtr-preset="default">默认 5 地</button>
+        <button type="button" class="mtrpreset" data-mtr-preset="asia">亚太优化</button>
+        <button type="button" class="mtrpreset" data-mtr-preset="all">全选 (10)</button>
+      </div>
+    </div>
+
+    <p class="notice mtrform__error" role="alert" data-mtr-error hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7.5v5.2M12 16.3v.2"></path>
+      </svg>
+      <span data-mtr-error-text></span>
+    </p>
+  </form>
+
+  <p class="probe__hint mtrform__hint" data-mtr-progress>已选 5 个地区。每个探针独立发起 MTR（每跳 3 个探测包），一般 8–18 秒返回完整路径。由浏览器直连 Globalping，每选 1 个探针消耗 1 次匿名额度（按访客 IP 每小时约 250 次）。</p>
+
+  <div class="verdict" data-mtr-verdict hidden>
+    <span class="verdict__dot" aria-hidden="true"></span>
+    <div class="verdict__body">
+      <p class="verdict__title" data-mtr-verdict-title></p>
+      <p class="verdict__note" data-mtr-verdict-note></p>
+    </div>
+  </div>
+
+  <div class="groups">
+    <section class="group">
+      <h2 class="group__title">本次追踪概览</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">目标</div>
+          <div class="row__value" data-mtr-target><span class="dim">尚未开始</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">协议与发包</div>
+          <div class="row__value" data-mtr-mode><span class="dim">尚未开始</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">识别到的线路特征</div>
+          <div class="row__value" data-mtr-carriers><span class="dim">等待路由数据</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">状态</div>
+          <div class="row__value" data-mtr-status><span class="dim">尚未开始</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" data-mtr-results-section hidden>
+      <div class="mtrresults__head">
+        <h2 class="group__title">各探针路由详情</h2>
+        <button type="button" class="mtrcopy" data-mtr-copy hidden>复制路由报告</button>
+      </div>
+      <div class="mtrcards" data-mtr-cards aria-live="polite"></div>
+    </section>
+  </div>
+
+  <noscript>
+    <p class="notice" role="alert">
+      <span>全球多点 MTR 需要浏览器启用 JavaScript 直接向 Globalping 提交并轮询测量结果。</span>
+    </p>
+  </noscript>
+</div>
+
+<article class="prose">
+  <h2>MTR 路由追踪能看出什么</h2>
+  <p>
+    和只看端到端延迟的 <a href="/ping">全球 Ping</a> 不同，MTR 把路径上每一台转发路由器（Hop）的 IP、反向解析域名（rDNS）、自治系统号（ASN）、丢包率和最小/平均/最大延迟全部列出来。
+    排查服务器「高延迟」「绕路」或「某段骨干拥堵」时，能一眼看出问题到底出在本地接入、跨海出口还是机房内部。
+  </p>
+
+  <h2>常见回国 / 国际骨干线路标记</h2>
+  <ul>
+    <li><strong>CN2 GIA / GT（AS4809）</strong>：中国电信下一代承载网（59.43.* 跳点为典型标志），高峰期拥堵远低于普通 163 骨干。</li>
+    <li><strong>电信 163（AS4134）</strong>：中国电信普通国际骨干网，节点覆盖广但晚高峰跨海段易拥堵。</li>
+    <li><strong>联通 9929 / CUII（AS9929）</strong>：中国联通 A 网精品骨干，对应普通骨干 <strong>AS4837（169）</strong>。</li>
+    <li><strong>移动 CMIN2（AS58807）与 CMI（AS58453）</strong>：中国移动国际精品网与常规国际出口。</li>
+    <li><strong>常见国际 Tier-1 / IX</strong>：Telia / Arelion（AS1299）、NTT（AS2914）、Cogent（AS174）、GTT（AS3257）、Lumen（AS3356）、PCCW（AS3491）、HE（AS6939）、Cloudflare（AS13335）等。</li>
+  </ul>
+
+  <h2>读懂 MTR 里的「中间跳丢包」</h2>
+  <p>
+    看到第 3 或第 5 跳出现 30%–100% 丢包、或者全是 <span class="mono">*</span>，<strong>并不一定表示线路故障</strong>。
+    很多核心路由器为了保护控制平面，会对 ICMP TTL 超时回包做限速甚至直接丢弃。判断真实丢包的关键是看<strong>后续跳点以及最后一跳（目标主机）</strong>：
+    如果后续跳丢包回到 0%，说明中间跳只是限速回包；只有从某一跳开始丢包一直延续到终点，才是真正的链路丢包。
+  </p>
+
+  <h2>隐私与分享说明</h2>
+  <p>
+    追踪请求由浏览器直接发往 Globalping 公共网络，不经过 JudgeIP 服务器，目标地址也不会写入服务端日志。
+    地址栏里的 <span class="mono">#host=…</span> 片段可用于把目标分享给他人（打开后仅预填，不会自动消耗对方的额度）。
+    点击任意一跳的公网 IP，可以直接跳转到 JudgeIP 详情页查看其归属地、ASN 与纯净度评分。
+  </p>
+</article>

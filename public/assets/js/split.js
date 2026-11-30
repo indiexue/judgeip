@@ -14,6 +14,80 @@
 
   var T = window.T || function (zh) { return zh; };
 
+  /* ---------------------------------------------------------------- 纯辅助函数（导出给单元测试与页面共用） */
+
+  function normalizeCustomHost(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    s = s.replace(/^https?:\/\//i, '');
+    s = s.split(/[/?#]/)[0];
+    s = s.replace(/:\d+$/, '');
+    s = s.replace(/\.+$/, '').toLowerCase();
+    if (!s || s.length > 253) return '';
+    if (s === 'localhost' || /\.local$/i.test(s) || /\.internal$/i.test(s)) return '';
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(s)) return '';
+    return s;
+  }
+
+  function maskIpValue(ip) {
+    if (!ip) return '';
+    if (ip.indexOf(':') !== -1) return ip.split(':').slice(0, 2).join(':') + ':*';
+    var octets = ip.split('.');
+    return octets.length === 4 ? octets[0] + '.' + octets[1] + '.*.*' : '*.*.*.*';
+  }
+
+  function formatSplitSummary(opts) {
+    var lang = opts && opts.lang === 'en' ? 'en' : 'zh';
+    var tr = function (zh, en) { return lang === 'en' ? en : zh; };
+    var isMasked = !!(opts && opts.masked);
+    var exits = (opts && opts.exits) || [];
+    var reachRows = (opts && opts.reachRows) || [];
+    var verdictText = (opts && opts.verdictTitle) || '';
+    var countryOf = (opts && opts.countryName) || function (cc) { return cc || ''; };
+
+    var lines = [];
+    lines.push(tr('JudgeIP 网站分流测试汇总', 'JudgeIP Split Routing Summary'));
+    if (verdictText) {
+      lines.push(tr('结论：', 'Verdict: ') + verdictText);
+    }
+    lines.push(tr('出口数：', 'Exits: ') + exits.length);
+
+    exits.forEach(function (exit) {
+      var shownIp = isMasked ? maskIpValue(exit.ip) : exit.ip;
+      var locName = exit.loc ? countryOf(exit.loc) : '';
+      var sites = (exit.rows || []).map(function (r) { return r.name; });
+      var preview = sites.length <= 6
+        ? sites.join(', ')
+        : sites.slice(0, 6).join(', ') + tr(' 等 ' + sites.length + ' 站', ' +' + (sites.length - 6) + ' more');
+      var tagsStr = (exit.tags && exit.tags.length) ? ' [' + exit.tags.join(' / ') + ']' : '';
+      var meta = [shownIp];
+      if (locName) meta.push(locName);
+      meta.push((exit.rows ? exit.rows.length : 0) + tr(' 个站点', ' sites'));
+      lines.push(
+        tr('出口 ', 'Exit ') + exit.no + ': ' + meta.join(' · ') + tagsStr
+        + (preview ? ' — ' + preview : '')
+      );
+    });
+
+    if (reachRows.length) {
+      lines.push(tr('自定义站点（仅可达性，浏览器同源限制无法读取出口 IP）：', 'Custom sites (reachability only; same-origin prevents reading exit IP):'));
+      reachRows.forEach(function (r) {
+        lines.push('- ' + r.name + ': ' + tr('可达', 'Reachable') + (r.ms !== null ? ' (' + r.ms + ' ms)' : ''));
+      });
+    }
+
+    if (isMasked) {
+      lines.push(tr('注：已开启 IP 隐藏，汇总中的地址已脱敏。', 'Note: IP masking is on; addresses above are masked.'));
+    }
+    return lines.join('\n');
+  }
+
+  window.JudgeSplit = {
+    normalizeCustomHost: normalizeCustomHost,
+    maskIpValue: maskIpValue,
+    formatSplitSummary: formatSplitSummary
+  };
+
   var root = document.getElementById('split');
   if (!root) return;
 
@@ -76,15 +150,26 @@
   var progress = root.querySelector('[data-split-progress]');
   var maskButton = root.querySelector('[data-split-mask]');
   var maskLabel = root.querySelector('[data-split-mask-label]');
+  var copySummaryBtn = root.querySelector('[data-split-copy-summary]');
   var verdict = root.querySelector('[data-split-verdict]');
   var verdictTitle = root.querySelector('[data-split-verdict-title]');
   var verdictNotes = root.querySelector('[data-split-verdict-notes]');
   var exitsBox = root.querySelector('[data-split-exits]');
 
+  var customForm = root.querySelector('[data-split-custom-form]');
+  var customInput = root.querySelector('[data-split-custom-input]');
+  var customError = root.querySelector('[data-split-custom-error]');
+  var customTable = root.querySelector('[data-split-custom-table]');
+  var customList = root.querySelector('[data-split-custom-list]');
+  var CUSTOM_STORAGE_KEY = 'judgeip:split-custom-v1';
+  var CUSTOM_MAX = 15;
+
   var masked = false;
   var running = false;
   var finished = false;
+  var disposed = false;
   var iataReady = null;
+  var copyResetTimer = 0;
 
   /* ---------------------------------------------------------------- 行 */
 
@@ -314,7 +399,22 @@
     });
   }
 
+  function probeCustom(row) {
+    return readTrace(row.host).then(function (result) {
+      return result;
+    }, function (first) {
+      if (first && first.kind === 'csp') return Promise.reject(first);
+      return P.timing('https://' + row.host + '/favicon.ico', {}, TIMEOUT).then(function (knock) {
+        if (knock && knock.ok) {
+          return { reachOnly: true, ip: '', loc: '', colo: '', ms: knock.ms, via: row.host };
+        }
+        return Promise.reject(first || { kind: 'error' });
+      });
+    });
+  }
+
   function probe(row) {
+    if (row.method === 'custom') return probeCustom(row);
     return row.method === 'header' ? probeHeader(row) : probeTrace(row);
   }
 
@@ -342,8 +442,12 @@
 
   function renderIp(row) {
     /* 窄屏上没结果的行把「IP · 国家 · 节点」那一行整个收起，见 split.css */
-    row.node.classList.toggle('is-empty', row.status !== 'ok');
+    row.node.classList.toggle('is-empty', row.status !== 'ok' && row.status !== 'reach');
     if (!row.ipCell) return;
+    if (row.status === 'reach') {
+      fill(row.ipCell, [dim(T('不可读（非 CF）', 'Unreadable (non-CF)'), T('浏览器同源限制：该站未提供 /cdn-cgi/trace，无法跨域读取对方看到的出口 IP', 'Browser same-origin limit: this site does not expose /cdn-cgi/trace, so its exit IP cannot be read'))]);
+      return;
+    }
     if (row.status !== 'ok') {
       fill(row.ipCell, [dim(row.method === 'self' ? T('未知', 'Unknown') : '—')]);
       return;
@@ -393,6 +497,13 @@
 
   function renderState(row, exitNo) {
     if (!row.stateCell) return;
+    if (row.status === 'reach') {
+      var reachNodes = [tag(T('仅可达', 'Reachable'), 'muted', T('可连通但非 Cloudflare / 未开放跨域回显，仅确认可达性与延迟', 'Reachable, but not behind Cloudflare or CORS-blocked; only reachability and latency are verified'))];
+      if (row.ms !== null) reachNodes.push(el('span', 'splitrow__ms mono', row.ms + ' ms'));
+      fill(row.stateCell, reachNodes);
+      row.stateCell.removeAttribute('title');
+      return;
+    }
     if (row.status === 'ok') {
       var nodes = [];
       if (exitNo) nodes.push(el('span', 'tag splitexit splitexit--' + ((exitNo - 1) % EXIT_HUES), T('出口 ', 'Exit ') + exitNo));
@@ -558,6 +669,10 @@
       }
     });
     renderExits(exits);
+    if (copySummaryBtn) {
+      var hasReach = rows.some(function (row) { return row.status === 'reach'; });
+      copySummaryBtn.disabled = !exits.list.length && !hasReach;
+    }
     return exits;
   }
 
@@ -809,10 +924,25 @@
   }
 
   function settledCount() {
-    return targets.filter(function (row) { return row.status === 'ok' || row.status === 'fail'; }).length;
+    return targets.filter(function (row) { return row.status === 'ok' || row.status === 'reach' || row.status === 'fail'; }).length;
   }
 
   function markOk(row, result, colos) {
+    if (result && result.reachOnly) {
+      row.status = 'reach';
+      row.ip = '';
+      row.loc = '';
+      row.colo = '';
+      row.ms = result.ms;
+      row.via = result.via || row.host;
+      row.kind = '';
+      renderIp(row);
+      renderGeo(row, '', false);
+      renderColo(row, null);
+      renderState(row, 0);
+      refresh();
+      return;
+    }
     row.status = 'ok';
     row.ip = result.ip;
     row.loc = result.loc;
@@ -841,14 +971,21 @@
       row.status = 'queued';
       renderState(row, 0);
       return queue.add(function () {
+        if (disposed) return Promise.resolve();
         row.status = 'running';
         row.attempts++;
         renderState(row, 0);
         return probe(row).then(function (result) {
-          return iataReady.then(function (colos) { markOk(row, result, colos); });
+          if (disposed) return;
+          return iataReady.then(function (colos) {
+            if (disposed) return;
+            markOk(row, result, colos);
+          });
         }, function (failure) {
+          if (disposed) return;
           markFailed(row, failure);
         }).then(function () {
+          if (disposed) return;
           if (!finished && running) setProgress(T('已完成 ', 'Done ') + settledCount() + ' / ' + targets.length + '……');
         });
       });
@@ -866,8 +1003,10 @@
     setProgress(failed.length + T(' 个网站暂时失败，', ' sites failed for now; retrying in ') + Math.round(RETRY_DELAYS[index] / 1000) + T(' 秒后第 ', ' s (attempt ') + (index + 1) + T(' 次重试……', ')……'));
 
     return P.sleep(RETRY_DELAYS[index]).then(function () {
+      if (disposed) return;
       return pass(failed, queue);
     }).then(function () {
+      if (disposed) return;
       evaluate();
       return retryLoop(index + 1, queue);
     });
@@ -908,6 +1047,7 @@
       /* 正常路径上不会走到这里：每一行的成败都在 pass 里兜住了。真走到了也要把按钮还回去 */
       if (window.console && console.error) console.error('[JudgeIP] 分流检测中断：', error);
     }).then(function () {
+      if (disposed) return;
       running = false;
       finished = true;
       if (runButton) runButton.disabled = false;
@@ -915,9 +1055,11 @@
       evaluate();
 
       var ok = targets.filter(function (row) { return row.status === 'ok'; }).length;
-      var bad = targets.length - ok;
+      var reach = targets.filter(function (row) { return row.status === 'reach'; }).length;
+      var bad = targets.length - ok - reach;
       var seconds = ((P.now() - started) / 1000).toFixed(1);
       setProgress(T('完成：', 'Done: ') + ok + T(' 个网站返回了出口 IP', ' sites returned an exit IP')
+        + (reach ? T('，', ', ') + reach + T(' 个自定义站点仅可达', ' custom sites reachable only') : '')
         + (bad ? T('，', ', ') + bad + T(' 个未能检测', ' could not be checked') + (RETRY_DELAYS.length ? T('（网络失败的已重试）', ' (network failures were retried)') : '') : '')
         + T('，用时 ', ', took ') + seconds + T(' 秒。', ' s.'));
     });
@@ -937,6 +1079,278 @@
     if (!verdict.hidden) evaluate();
   }
 
+  /* ---------------------------------------------------------------- 分流汇总复制 */
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.className = 'sr-only';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) resolve();
+        else reject(new Error('copy failed'));
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function handleCopySummary() {
+    if (!copySummaryBtn) return;
+    var exits = collectExits();
+    var reachRows = rows.filter(function (row) { return row.status === 'reach'; });
+    if (!exits.list.length && !reachRows.length) return;
+    var lang = (window.I18N && window.I18N.lang === 'en') || document.documentElement.lang === 'en' ? 'en' : 'zh';
+    var summaryText = formatSplitSummary({
+      lang: lang,
+      masked: masked,
+      exits: exits.list,
+      reachRows: reachRows,
+      verdictTitle: verdict && !verdict.hidden && verdictTitle ? verdictTitle.textContent : '',
+      countryName: countryName
+    });
+    copyText(summaryText).then(function () {
+      if (disposed || !copySummaryBtn) return;
+      copySummaryBtn.textContent = T('已复制汇总', 'Summary copied');
+      copySummaryBtn.classList.add('is-copied');
+      if (copyResetTimer) clearTimeout(copyResetTimer);
+      copyResetTimer = setTimeout(function () {
+        if (disposed || !copySummaryBtn) return;
+        copySummaryBtn.textContent = T('复制分流汇总', 'Copy summary');
+        copySummaryBtn.classList.remove('is-copied');
+      }, 1800);
+    }, function () {
+      if (disposed || !copySummaryBtn) return;
+      copySummaryBtn.textContent = T('复制失败', 'Copy failed');
+    });
+  }
+
+  if (copySummaryBtn) {
+    copySummaryBtn.addEventListener('click', handleCopySummary);
+  }
+
+  /* ---------------------------------------------------------------- 自定义检测站点 */
+
+  function loadCustomHosts() {
+    try {
+      var raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+      if (!raw) return [];
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      var out = [];
+      arr.forEach(function (item) {
+        var h = normalizeCustomHost(item);
+        if (h && out.indexOf(h) === -1 && out.length < CUSTOM_MAX) out.push(h);
+      });
+      return out;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveCustomHosts() {
+    try {
+      var hosts = rows.filter(function (r) { return r.custom; }).map(function (r) { return r.host; });
+      if (hosts.length) localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(hosts));
+      else localStorage.removeItem(CUSTOM_STORAGE_KEY);
+    } catch (_) {}
+  }
+
+  function showCustomError(msg) {
+    if (!customError) return;
+    if (!msg) {
+      customError.textContent = '';
+      customError.hidden = true;
+    } else {
+      customError.textContent = msg;
+      customError.hidden = false;
+    }
+  }
+
+  function syncCustomTableVisibility() {
+    if (!customTable) return;
+    var hasCustom = rows.some(function (r) { return r.custom; });
+    customTable.hidden = !hasCustom;
+  }
+
+  function createCustomRowNode(host) {
+    var rowEl = el('div', 'splitrow is-empty');
+    rowEl.setAttribute('role', 'row');
+    rowEl.setAttribute('data-split-row', 'custom-' + host);
+    rowEl.setAttribute('data-method', 'custom');
+    rowEl.setAttribute('data-name', host);
+    rowEl.setAttribute('data-region', 'custom');
+    rowEl.setAttribute('data-group', 'custom');
+    rowEl.setAttribute('data-tag', T('自定义', 'Custom'));
+    rowEl.setAttribute('data-host', host);
+
+    var idCell = el('div', 'splitrow__id');
+    idCell.setAttribute('role', 'cell');
+    var titleWrap = el('span', 'splitrow__title');
+    titleWrap.appendChild(el('span', 'splitrow__name', host));
+    titleWrap.appendChild(el('span', 'tag tag--name', T('自定义', 'Custom')));
+    var rmBtn = el('button', 'splitcustom__remove', T('移除', 'Remove'));
+    rmBtn.type = 'button';
+    rmBtn.setAttribute('data-split-custom-remove', host);
+    rmBtn.setAttribute('aria-label', T('移除 ', 'Remove ') + host);
+    titleWrap.appendChild(rmBtn);
+    idCell.appendChild(titleWrap);
+    var howWrap = el('span', 'splitrow__how');
+    howWrap.title = host;
+    howWrap.appendChild(el('span', 'mono', host));
+    idCell.appendChild(howWrap);
+    rowEl.appendChild(idCell);
+
+    var ipCell = el('div', 'splitrow__ip');
+    ipCell.setAttribute('role', 'cell');
+    ipCell.setAttribute('data-split-ip', '');
+    ipCell.appendChild(dim('—'));
+    rowEl.appendChild(ipCell);
+
+    var geoCell = el('div', 'splitrow__geo');
+    geoCell.setAttribute('role', 'cell');
+    geoCell.setAttribute('data-split-geo', '');
+    geoCell.appendChild(dim('—'));
+    rowEl.appendChild(geoCell);
+
+    var coloCell = el('div', 'splitrow__colo');
+    coloCell.setAttribute('role', 'cell');
+    coloCell.setAttribute('data-split-colo', '');
+    coloCell.appendChild(dim('—'));
+    rowEl.appendChild(coloCell);
+
+    var stateCell = el('div', 'splitrow__state');
+    stateCell.setAttribute('role', 'cell');
+    stateCell.setAttribute('data-split-state', '');
+    stateCell.appendChild(dim(T('待检测', 'Pending')));
+    rowEl.appendChild(stateCell);
+
+    return {
+      node: rowEl,
+      rmBtn: rmBtn,
+      ipCell: ipCell,
+      geoCell: geoCell,
+      coloCell: coloCell,
+      stateCell: stateCell
+    };
+  }
+
+  function probeSingleCustomRow(row) {
+    if (!iataReady) iataReady = P.iata(IATA_URL);
+    row.status = 'running';
+    row.attempts++;
+    renderState(row, 0);
+    probe(row).then(function (result) {
+      if (disposed || rows.indexOf(row) === -1) return;
+      return iataReady.then(function (colos) {
+        if (disposed || rows.indexOf(row) === -1) return;
+        markOk(row, result, colos);
+        if (finished) evaluate();
+      });
+    }, function (failure) {
+      if (disposed || rows.indexOf(row) === -1) return;
+      markFailed(row, failure);
+      if (finished) evaluate();
+    });
+  }
+
+  function removeCustomHost(host) {
+    var idx = -1;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].custom && rows[i].host === host) { idx = i; break; }
+    }
+    if (idx === -1) return;
+    var removed = rows[idx];
+    rows.splice(idx, 1);
+    var tIdx = targets.indexOf(removed);
+    if (tIdx !== -1) targets.splice(tIdx, 1);
+    if (removed.node && removed.node.parentNode) removed.node.parentNode.removeChild(removed.node);
+    saveCustomHosts();
+    syncCustomTableVisibility();
+    refresh();
+    if (finished) evaluate();
+  }
+
+  function addCustomHost(rawHost, autoProbe) {
+    if (!customList) return null;
+    var host = normalizeCustomHost(rawHost);
+    if (!host) {
+      showCustomError(T('请输入有效域名（例如 example.com），不支持 localhost 或纯路径。', 'Enter a valid domain (e.g. example.com); localhost and bare paths are not supported.'));
+      return null;
+    }
+    var exists = rows.some(function (r) { return r.host && r.host.toLowerCase() === host; });
+    if (exists) {
+      showCustomError(T('该域名已在检测列表中。', 'This domain is already in the list.'));
+      return null;
+    }
+    var customCount = rows.filter(function (r) { return r.custom; }).length;
+    if (customCount >= CUSTOM_MAX) {
+      showCustomError(T('最多添加 ' + CUSTOM_MAX + ' 个自定义站点，请先移除不需要的。', 'Up to ' + CUSTOM_MAX + ' custom sites allowed; remove one first.'));
+      return null;
+    }
+
+    showCustomError('');
+    var parts = createCustomRowNode(host);
+    customList.appendChild(parts.node);
+
+    var row = {
+      node: parts.node,
+      key: 'custom-' + host,
+      name: host,
+      method: 'custom',
+      host: host,
+      fallback: '',
+      url: '',
+      headers: [],
+      region: 'custom',
+      group: 'custom',
+      tag: T('自定义', 'Custom'),
+      custom: true,
+      ipCell: parts.ipCell,
+      geoCell: parts.geoCell,
+      coloCell: parts.coloCell,
+      stateCell: parts.stateCell,
+      status: 'idle',
+      ip: '',
+      loc: '',
+      colo: null,
+      ms: null,
+      via: '',
+      kind: '',
+      attempts: 0
+    };
+
+    parts.rmBtn.addEventListener('click', function () { removeCustomHost(host); });
+
+    rows.push(row);
+    targets.push(row);
+    syncCustomTableVisibility();
+    saveCustomHosts();
+
+    if (autoProbe) probeSingleCustomRow(row);
+    return row;
+  }
+
+  if (customForm && customInput) {
+    customForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var added = addCustomHost(customInput.value, true);
+      if (added) customInput.value = '';
+    });
+  }
+
+  loadCustomHosts().forEach(function (host) {
+    addCustomHost(host, false);
+  });
+
   if (maskButton) {
     maskButton.addEventListener('click', function () { setMasked(!masked); });
   }
@@ -944,6 +1358,16 @@
   if (runButton) {
     runButton.addEventListener('click', run);
   }
+
+  function onBeforeSwap() {
+    disposed = true;
+    if (copyResetTimer) {
+      clearTimeout(copyResetTimer);
+      copyResetTimer = 0;
+    }
+    document.removeEventListener('judgeip:before-swap', onBeforeSwap);
+  }
+  document.addEventListener('judgeip:before-swap', onBeforeSwap);
 
   /* 本站那一行先把出口编号挂上：在第一个网站返回之前，汇总里就已经有「本站看到的地址」可以对照 */
   if (selfRow) renderIp(selfRow);

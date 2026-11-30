@@ -59,7 +59,7 @@ const search = Astro.url.search || '';
 const switchHref = (en ? basePath : localePath(basePath, 'en')) + search;
 
 const isLeakActive = ['/webrtc', '/dnsleak', '/fingerprint', '/headers'].includes(activeNav);
-const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping'].includes(activeNav);
+const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping', '/mtr'].includes(activeNav);
 const isToolsActive = ['/tools', '/platforms', '/compare', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
 
 const topNav = [
@@ -83,6 +83,7 @@ const navGroups = [
       { path: '/cloudflare', label: t('Cloudflare 检测', 'Cloudflare Edge'), desc: t('边缘机房、Turnstile 与 WARP', 'Edge colo, Turnstile & WARP') },
       { path: '/cdn', label: t('CDN 命中节点', 'CDN Nodes'), desc: t('主流 CDN 命中的边缘机房', 'Hit nodes across major CDNs') },
       { path: '/ping', label: t('全球 Ping 测试', 'Global Ping'), desc: t('多地区节点延迟与抖动', 'Multi-region HTTP/TCP RTT') },
+      { path: '/mtr', label: t('全球 MTR 路由', 'Global MTR'), desc: t('多地区逐跳路由与 CN2/9929 识别', 'Multi-region hops & carrier hints') },
     ],
   },
   {
@@ -159,6 +160,7 @@ const footCols = [
       { path: '/dns-tools', label: t('DNS / 黑名单', 'DNS & DNSBL') },
       { path: '/ip-calc', label: t('IP 计算器', 'CIDR Calculator') },
       { path: '/ping', label: t('全球 Ping', 'Global Ping') },
+      { path: '/mtr', label: t('全球 MTR', 'Global MTR') },
       { path: '/card', label: t('IP 信息卡', 'IP Card') },
     ],
   },
@@ -220,10 +222,12 @@ const footCols = [
     <link rel="stylesheet" href="/assets/vendor/open-props.min.css" />
     <link rel="stylesheet" href="/assets/vendor/normalize.min.css" />
     <link rel="stylesheet" href="/assets/css/app.css" />
+    <link rel="stylesheet" href="/assets/css/cmdk.css" />
     {extraCss.map((cssHref) => <link rel="stylesheet" href={cssHref} />)}
     <script is:inline src="/assets/js/boot.js"></script>
     <script is:inline src="/assets/js/app.js" defer></script>
     <script is:inline src="/assets/js/spa.js" defer></script>
+    <script is:inline src="/assets/js/cmdk.js" defer></script>
     {extraJs.map((src) => <script is:inline src={src} defer></script>)}
     <script
       type="application/ld+json"
@@ -298,6 +302,14 @@ const footCols = [
         </nav>
 
         <div class="navbar__actions">
+          <button class="cmdk-trigger" type="button" data-cmdk-open aria-label={t('打开快捷命令面板 (Ctrl/Cmd + K)', 'Open quick command palette (Ctrl/Cmd + K)')} title={t('快捷搜索工具或直接输入 IP (Ctrl/Cmd + K)', 'Quick search tools or lookup an IP (Ctrl/Cmd + K)')}>
+            <svg class="cmdk-trigger__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <kbd class="cmdk-trigger__kbd">⌘K</kbd>
+          </button>
+
           <a class="nav-api-pill" href={href('/api-docs')} title={t('免密钥 CLI / JSON API / MCP 服务', 'Keyless CLI, JSON API & MCP')}>
             <span class="mono">API · MCP</span>
           </a>

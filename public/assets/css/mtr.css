@@ -1,0 +1,491 @@
+/* JudgeIP — 全球多点 MTR / 路由追踪页样式（独立样式表，CSP 安全、支持明暗双主题与窄屏自适应） */
+
+.mtrform {
+  margin-block-end: var(--size-2);
+}
+
+.mtrform__proto {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: var(--size-2);
+  border-inline-start: 1px solid var(--border);
+}
+
+.mtrform__select {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 32px;
+  padding: 0 18px 0 6px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: var(--font-weight-6);
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-2);
+  cursor: pointer;
+}
+
+.mtrform__select:hover:not(:disabled) {
+  color: var(--accent-text);
+}
+
+.mtrform__select:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+.mtrform__select:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.mtrform__chevron {
+  position: absolute;
+  inset-inline-end: 3px;
+  inline-size: 12px;
+  block-size: 12px;
+  color: var(--text-mute);
+  pointer-events: none;
+}
+
+.mtrform__run {
+  min-inline-size: 5.5em;
+}
+
+.mtrform__error[hidden] {
+  display: none;
+}
+
+.mtrform__hint {
+  display: block;
+  margin: 0 0 var(--size-3);
+  padding-inline: var(--size-2);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- 探针地区选择器 */
+
+.mtrprobes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-block-start: var(--size-3);
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3);
+}
+
+.mtrprobes__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-mute);
+  white-space: nowrap;
+}
+
+.mtrprobes__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 1 auto;
+}
+
+.mtrchip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mtrchip input {
+  position: absolute;
+  opacity: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  pointer-events: none;
+}
+
+.mtrchip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.mtrchip:hover span {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.mtrchip input:checked + span {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  font-weight: 600;
+}
+
+.mtrchip input:focus-visible + span {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+.mtrchip input:disabled + span {
+  opacity: .55;
+  cursor: default;
+}
+
+.mtrprobes__presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.mtrpreset {
+  padding: 3px 9px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.13s ease, background-color 0.13s ease, border-color 0.13s ease;
+}
+
+.mtrpreset:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.mtrpreset:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- 概览与结果区头部 */
+
+.mtr .verdict__title,
+.mtr .verdict__note {
+  overflow-wrap: anywhere;
+}
+
+.mtrresults__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-2);
+  margin-block-end: var(--size-2);
+}
+
+.mtrresults__head .group__title {
+  margin-block-end: 0;
+}
+
+.mtrcopy {
+  padding: 5px 11px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.mtrcopy:hover {
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--surface-2);
+}
+
+.mtrcopy[hidden] {
+  display: none;
+}
+
+.mtrcarriers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------------------------------------------------------------- 探针卡片与跳点表 */
+
+.mtrcards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mtrcard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3);
+  overflow: hidden;
+}
+
+.mtrcard__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.mtrcard__who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mtrcard__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mtrcard__sub {
+  font-size: 12px;
+  color: var(--text-mute);
+  overflow-wrap: anywhere;
+}
+
+.mtrcard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mtrcard__empty {
+  padding: 18px 16px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.mtrtable-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.mtrtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 覆盖 normalize.min.css 对 :where(td) 的居中与背景默认规则 */
+.mtrtable th,
+.mtrtable td {
+  padding: 7px 12px;
+  text-align: left;
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.mtrtable th {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-mute);
+  background: var(--surface);
+  white-space: nowrap;
+}
+
+.mtrtable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.mtrtable tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-2) 65%, transparent);
+}
+
+.mtrtable tbody tr.is-dest td {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.mtrtable .mtr-col-hop {
+  width: 2.75rem;
+  color: var(--text-mute);
+  font-weight: 600;
+}
+
+.mtrtable .mtr-col-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mtrtable .mtr-col-bar {
+  width: 5.5rem;
+}
+
+.mtrhop__addr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.mtrhop__ip {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.mtrhop__ip:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.mtrhop__host {
+  font-size: 11.5px;
+  color: var(--text-mute);
+  word-break: break-all;
+}
+
+.mtrhop__asn {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.mtrhop__asnlink {
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.mtrhop__asnlink:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.mtrtag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.mtrtag--premium {
+  color: var(--badge-green-fg);
+  background: var(--badge-green-bg);
+}
+
+.mtrtag--std {
+  color: var(--badge-amber-fg);
+  background: var(--badge-amber-bg);
+}
+
+.mtrtag--tier1 {
+  color: var(--tag-region-fg);
+  background: var(--tag-region-bg);
+}
+
+.mtrtag--loss-warn {
+  color: var(--badge-amber-fg);
+  background: var(--badge-amber-bg);
+}
+
+.mtrtag--loss-bad {
+  color: var(--badge-red-fg);
+  background: var(--badge-red-bg);
+}
+
+.mtrbar {
+  display: block;
+  width: 68px;
+  height: 7px;
+  overflow: visible;
+}
+
+.mtrbar__track {
+  fill: var(--border);
+}
+
+.mtrbar__fill--good { fill: var(--ping-good-fill); }
+.mtrbar__fill--ok   { fill: var(--ping-ok-fill); }
+.mtrbar__fill--slow { fill: var(--score-warn-fill); }
+.mtrbar__fill--bad  { fill: var(--ping-bad-fill); }
+
+.mtrcard__raw {
+  border-top: 1px solid var(--border);
+  padding: 8px 16px;
+}
+
+.mtrcard__raw summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-mute);
+  cursor: pointer;
+  user-select: none;
+}
+
+.mtrcard__raw summary:hover {
+  color: var(--text);
+}
+
+.mtrcard__raw pre {
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+@media (max-width: 720px) {
+  .mtrprobes {
+    padding: 10px 12px;
+  }
+
+  .mtrprobes__presets {
+    margin-inline-start: 0;
+  }
+
+  .mtrtable th,
+  .mtrtable td {
+    padding: 6px 8px;
+  }
+
+  .mtrtable .mtr-col-bar,
+  .mtrtable .mtr-col-minmax {
+    display: none;
+  }
+}
