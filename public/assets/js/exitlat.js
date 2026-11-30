@@ -60,8 +60,8 @@
       var img = document.createElement('img');
       img.src = res.target.icon;
       img.alt = '';
-      img.width = 14;
-      img.height = 14;
+      img.width = 15;
+      img.height = 15;
       img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
       var name = document.createElement('span');
@@ -74,7 +74,7 @@
         done++;
       } else {
         ms.className = 'exitlat__ms mono is-fail';
-        ms.textContent = '×';
+        ms.textContent = '—';
       }
       li.appendChild(img);
       li.appendChild(name);

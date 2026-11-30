@@ -591,17 +591,16 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
       <div class="svcmini">
         <div class="svcmini__numbers">
           <span class={`svcmini__big ${serviceStatus.badCount > 0 ? 'is-warn' : 'is-good'}`}>
-            {serviceStatus.okCount}/{serviceStatus.total}
+            {serviceStatus.okCount}<span class="svcmini__total">/{serviceStatus.total}</span>
           </span>
-          <span class="svcmini__cap">{t('运行正常', 'operational')}</span>
+          <span class="svcmini__cap">{t('服务运行正常', 'services operational')}</span>
         </div>
         {serviceStatus.badCount > 0 ? (
           <ul class="svcmini__issues">
             {serviceStatus.badItems.slice(0, 4).map((item) => (
-              <li>
-                <span class={`svcmini__dot is-${item.tone}`} aria-hidden="true"></span>
-                <strong>{item.name}</strong>
-                <span class="svcmini__tag">{item.tagText}</span>
+              <li class="svcmini__issue">
+                <span class="svcmini__name">{item.name}</span>
+                <span class={`tag ${item.tone === 'bad' ? 'tag--leak' : 'tag--warn'}`}>{item.tagText}</span>
               </li>
             ))}
           </ul>
