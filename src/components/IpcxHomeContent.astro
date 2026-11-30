@@ -578,7 +578,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
   )}
 
   {serviceStatus && (
-    <section class="panel" id="service-status-mini">
+    <section class="panel" id="service-status-mini" data-self-only>
       <div class="panel__head">
         <h2 class="panel__title">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.8l5.2 2.3v3.8c0 3.2-2.2 5.7-5.2 6.4-3-.7-5.2-3.2-5.2-6.4V4.1L8 1.8z" stroke-linejoin="round"></path></svg>
@@ -590,14 +590,14 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
       </div>
       <div class="svcmini">
         <div class="svcmini__numbers">
-          <span class={`svcmini__big ${serviceStatus.badCount > 0 ? 'is-warn' : 'is-good'}`}>
+          <span class={`svcmini__big mono ${serviceStatus.badCount > 0 ? 'is-warn' : 'is-good'}`}>
             {serviceStatus.okCount}<span class="svcmini__total">/{serviceStatus.total}</span>
           </span>
           <span class="svcmini__cap">{t('服务运行正常', 'services operational')}</span>
         </div>
         {serviceStatus.badCount > 0 ? (
           <ul class="svcmini__issues">
-            {serviceStatus.badItems.slice(0, 4).map((item) => (
+            {serviceStatus.badItems.slice(0, 3).map((item) => (
               <li class="svcmini__issue">
                 <span class="svcmini__name">{item.name}</span>
                 <span class={`tag ${item.tone === 'bad' ? 'tag--leak' : 'tag--warn'}`}>{item.tagText}</span>
