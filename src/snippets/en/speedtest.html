@@ -1,0 +1,178 @@
+<section class="hero">
+  <h1 class="hero__title">Lightweight Speed Test</h1>
+  <p class="hero__lede">Browser-side test directly against Cloudflare edge nodes measuring download, upload, idle latency, loaded latency (bufferbloat) and jitter.</p>
+</section>
+
+<div class="probe spd"
+     id="speedtest"
+     data-down="https://speed.cloudflare.com/__down"
+     data-up="https://speed.cloudflare.com/__up">
+
+  <section class="spd-stage" aria-label="Speed test panel">
+    <div class="spd-stage__top">
+      <div class="spd-status">
+        <span class="spd-status__dot" data-spd-dot aria-hidden="true"></span>
+        <span class="spd-status__text" data-spd-phase>Ready · Click Start to run the test</span>
+      </div>
+      <div class="spd-actions">
+        <button type="button" class="query__submit spd-btn" data-spd-start>Start test</button>
+        <button type="button" class="spd-btn-ghost" data-spd-stop hidden>Stop</button>
+        <button type="button" class="spd-btn-ghost" data-spd-copy hidden>Copy report</button>
+      </div>
+    </div>
+
+    <div class="spd-progress" aria-hidden="true">
+      <svg class="spd-progress__svg" viewBox="0 0 100 4" preserveAspectRatio="none">
+        <rect class="spd-progress__track" x="0" y="0" width="100" height="4" rx="2"></rect>
+        <rect class="spd-progress__fill" x="0" y="0" width="0" height="4" rx="2" data-spd-bar></rect>
+      </svg>
+    </div>
+
+    <div class="spd-kpis">
+      <article class="spd-kpi spd-kpi--primary">
+        <span class="spd-kpi__label">Download</span>
+        <div class="spd-kpi__num mono">
+          <span data-spd-down>--</span>
+          <span class="spd-kpi__unit">Mbps</span>
+        </div>
+        <span class="spd-kpi__sub mono" data-spd-down-sub>Not tested</span>
+      </article>
+
+      <article class="spd-kpi spd-kpi--primary">
+        <span class="spd-kpi__label">Upload</span>
+        <div class="spd-kpi__num mono">
+          <span data-spd-up>--</span>
+          <span class="spd-kpi__unit">Mbps</span>
+        </div>
+        <span class="spd-kpi__sub mono" data-spd-up-sub>Not tested</span>
+      </article>
+
+      <article class="spd-kpi">
+        <span class="spd-kpi__label">Idle Latency</span>
+        <div class="spd-kpi__num mono">
+          <span data-spd-ping>--</span>
+          <span class="spd-kpi__unit">ms</span>
+        </div>
+        <span class="spd-kpi__sub mono" data-spd-jitter>Jitter -- ms</span>
+      </article>
+
+      <article class="spd-kpi">
+        <span class="spd-kpi__label">Loaded Latency</span>
+        <div class="spd-kpi__num mono">
+          <span data-spd-loaded>--</span>
+          <span class="spd-kpi__unit">ms</span>
+        </div>
+        <span class="spd-kpi__sub mono" data-spd-loaded-sub>Down -- / Up --</span>
+      </article>
+    </div>
+
+    <div class="spd-chart-wrap" data-spd-chart-wrap>
+      <div class="spd-chart-head">
+        <span class="spd-chart-head__title">Throughput Timeline</span>
+        <span class="spd-chart-head__legend">
+          <span class="spd-legend spd-legend--down">Download</span>
+          <span class="spd-legend spd-legend--up">Upload</span>
+        </span>
+      </div>
+      <svg class="spd-chart" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Download and upload throughput chart" data-spd-chart>
+        <line class="spd-chart__grid" x1="0" y1="30" x2="600" y2="30"></line>
+        <line class="spd-chart__grid" x1="0" y1="60" x2="600" y2="60"></line>
+        <line class="spd-chart__grid" x1="0" y1="90" x2="600" y2="90"></line>
+        <polyline class="spd-chart__line spd-chart__line--down" points="" data-spd-line-down></polyline>
+        <polyline class="spd-chart__line spd-chart__line--up" points="" data-spd-line-up></polyline>
+      </svg>
+    </div>
+
+    <p class="notice spd-error" role="alert" data-spd-error hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7.5v5.2M12 16.3v.2"></path>
+      </svg>
+      <span data-spd-error-text></span>
+    </p>
+  </section>
+
+  <div class="verdict" data-spd-verdict hidden>
+    <span class="verdict__dot" aria-hidden="true"></span>
+    <div class="verdict__body">
+      <p class="verdict__title" data-spd-verdict-title></p>
+      <p class="verdict__note" data-spd-verdict-note></p>
+    </div>
+  </div>
+
+  <div class="groups">
+    <section class="group">
+      <h2 class="group__title">Use-Case Suitability</h2>
+      <div class="spd-fit-grid" data-spd-fit>
+        <div class="spd-fit-card" data-fit-key="browse">
+          <div class="spd-fit-card__head">
+            <span class="spd-fit-card__name">Web Browsing & Daily Work</span>
+            <span class="tag tag--muted" data-fit-badge>Pending</span>
+          </div>
+          <p class="spd-fit-card__desc" data-fit-note>Evaluated once throughput and latency measurements finish.</p>
+        </div>
+        <div class="spd-fit-card" data-fit-key="stream">
+          <div class="spd-fit-card__head">
+            <span class="spd-fit-card__name">4K Video Streaming</span>
+            <span class="tag tag--muted" data-fit-badge>Pending</span>
+          </div>
+          <p class="spd-fit-card__desc" data-fit-note>Based on sustained download speed (4K typically needs ≥ 25 Mbps).</p>
+        </div>
+        <div class="spd-fit-card" data-fit-key="call">
+          <div class="spd-fit-card__head">
+            <span class="spd-fit-card__name">Video Calls & Remote Work</span>
+            <span class="tag tag--muted" data-fit-badge>Pending</span>
+          </div>
+          <p class="spd-fit-card__desc" data-fit-note>Based on upload throughput, idle RTT and jitter stability.</p>
+        </div>
+        <div class="spd-fit-card" data-fit-key="game">
+          <div class="spd-fit-card__head">
+            <span class="spd-fit-card__name">Online Gaming & Real-Time</span>
+            <span class="tag tag--muted" data-fit-badge>Pending</span>
+          </div>
+          <p class="spd-fit-card__desc" data-fit-note>Focuses on idle latency, jitter and latency increase under load.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">Edge Node & Details</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">Cloudflare Edge Colo</div>
+          <div class="row__value mono" data-spd-colo><span class="dim">Waiting for test</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Observed IP / ASN</div>
+          <div class="row__value mono" data-spd-net><span class="dim">Waiting for test</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Latency Breakdown (Idle / Down Load / Up Load)</div>
+          <div class="row__value mono" data-spd-lat-detail><span class="dim">Waiting for test</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">Data Transferred & Duration</div>
+          <div class="row__value mono" data-spd-transfer><span class="dim">Waiting for test</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">Methodology & Caveats</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">Endpoints</div>
+          <div class="row__value">Your browser connects directly to <span class="mono">speed.cloudflare.com</span> (<span class="mono">__down</span> / <span class="mono">__up</span>). No test payload passes through JudgeIP servers.</div>
+        </div>
+        <div class="row">
+          <div class="row__label">What It Measures</div>
+          <div class="row__value">Throughput reflects the path from your browser (including any active proxy/VPN) to the nearest Cloudflare Anycast colo. Detours or proxy throttling may report lower speeds than your ISP plan.</div>
+        </div>
+        <div class="row">
+          <div class="row__label">Loaded Latency</div>
+          <div class="row__value">Small RTT probes run concurrently during download and upload bursts to reveal bufferbloat. Large spikes under load indicate queueing delay that affects voice calls and gaming.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

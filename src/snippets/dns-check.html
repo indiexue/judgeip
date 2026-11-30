@@ -1,0 +1,160 @@
+<section class="hero">
+  <h1 class="hero__title">DNS 污染与域名封锁检测</h1>
+  <p class="hero__lede">并行拉取 Cloudflare / Google DoH 干净基线与 Globalping 多地区实测节点（中国大陆及海外），比对解析结果是否出现保留地址、已知投毒 IP 或跨网段异常，并可选验证 HTTPS 握手可达性。</p>
+</section>
+
+<div class="probe dnsc"
+     id="dns-check"
+     data-gp="https://api.globalping.io/v1/measurements"
+     data-cf-doh="https://cloudflare-dns.com/dns-query"
+     data-gg-doh="https://dns.google/resolve">
+
+  <form class="query" data-dnsc-form autocomplete="off">
+    <input class="query__input"
+           type="text"
+           name="domain"
+           data-dnsc-input
+           placeholder="输入域名，例如 github.com、openai.com、google.com"
+           aria-label="待检测域名"
+           spellcheck="false">
+    <select class="dnsc-select" name="qtype" data-dnsc-qtype aria-label="记录类型">
+      <option value="A" selected>A (IPv4)</option>
+      <option value="AAAA">AAAA (IPv6)</option>
+    </select>
+    <button type="submit" class="query__submit" data-dnsc-submit>开始检测</button>
+  </form>
+
+  <div class="dnsc-controls">
+    <div class="dnsc-presets" role="group" aria-label="常用示例域名">
+      <span class="dnsc-presets__label">快捷示例：</span>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="github.com">github.com</button>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="openai.com">openai.com</button>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="google.com">google.com</button>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="cloudflare.com">cloudflare.com</button>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="wikipedia.org">wikipedia.org</button>
+    </div>
+
+    <label class="dnsc-toggle">
+      <input type="checkbox" data-dnsc-http checked>
+      <span>同步检测 HTTPS 可达性（SNI / 连接阻断辅助判断）</span>
+    </label>
+  </div>
+
+  <p class="notice dnsc-error" role="alert" data-dnsc-error hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M12 7.5v5.2M12 16.3v.2"></path>
+    </svg>
+    <span data-dnsc-error-text></span>
+  </p>
+
+  <div class="dnsc-status" data-dnsc-status hidden>
+    <span class="dnsc-status__dot" aria-hidden="true"></span>
+    <span class="dnsc-status__text" data-dnsc-status-text></span>
+  </div>
+
+  <div class="dnsc-results" data-dnsc-results hidden>
+    <div class="dnsc-toolbar">
+      <span class="dnsc-toolbar__target mono" data-dnsc-target-label></span>
+      <button type="button" class="dnsc-btn-ghost" data-dnsc-copy>复制检测报告</button>
+    </div>
+
+    <div class="verdict" data-dnsc-verdict hidden>
+      <span class="verdict__dot" aria-hidden="true"></span>
+      <div class="verdict__body">
+        <p class="verdict__title" data-dnsc-verdict-title></p>
+        <p class="verdict__note" data-dnsc-verdict-note></p>
+      </div>
+    </div>
+
+    <div class="dnsc-kpis">
+      <article class="dnsc-kpi">
+        <span class="dnsc-kpi__label">干净 DoH 基线</span>
+        <span class="dnsc-kpi__val mono" data-dnsc-kpi-base>--</span>
+        <span class="dnsc-kpi__sub" data-dnsc-kpi-base-sub>Cloudflare / Google</span>
+      </article>
+      <article class="dnsc-kpi">
+        <span class="dnsc-kpi__label">中国大陆节点异常</span>
+        <span class="dnsc-kpi__val mono" data-dnsc-kpi-cn>--</span>
+        <span class="dnsc-kpi__sub" data-dnsc-kpi-cn-sub>等待测量</span>
+      </article>
+      <article class="dnsc-kpi">
+        <span class="dnsc-kpi__label">海外参考节点</span>
+        <span class="dnsc-kpi__val mono" data-dnsc-kpi-global>--</span>
+        <span class="dnsc-kpi__sub" data-dnsc-kpi-global-sub>等待测量</span>
+      </article>
+      <article class="dnsc-kpi">
+        <span class="dnsc-kpi__label">HTTPS 可达性</span>
+        <span class="dnsc-kpi__val mono" data-dnsc-kpi-http>--</span>
+        <span class="dnsc-kpi__sub" data-dnsc-kpi-http-sub>大陆 vs 海外</span>
+      </article>
+    </div>
+
+    <div class="groups">
+      <section class="group">
+        <h2 class="group__title">干净 DoH 基准解析（海外直连）</h2>
+        <div class="rows" data-dnsc-baseline-rows></div>
+      </section>
+
+      <section class="group">
+        <h2 class="group__title">Globalping 多地区 DNS 实测对比</h2>
+        <div class="dnsc-table-wrap">
+          <table class="dnsc-table">
+            <thead>
+              <tr>
+                <th>探针位置 / 运营商</th>
+                <th>解析结果（IP）</th>
+                <th>耗时</th>
+                <th>比对判定</th>
+              </tr>
+            </thead>
+            <tbody data-dnsc-probe-body></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="group" data-dnsc-http-group hidden>
+        <h2 class="group__title">HTTPS 可达性抽检（辅助区分 DNS 污染与 SNI/IP 阻断）</h2>
+        <div class="dnsc-table-wrap">
+          <table class="dnsc-table">
+            <thead>
+              <tr>
+                <th>探针位置</th>
+                <th>连接目标 IP</th>
+                <th>状态 / 耗时</th>
+                <th>结论</th>
+              </tr>
+            </thead>
+            <tbody data-dnsc-http-body></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="groups dnsc-guide">
+    <section class="group">
+      <h2 class="group__title">判定逻辑与相关工具</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">如何区分 CDN 与污染</div>
+          <div class="row__value">大型站点（如 Cloudflare、GitHub、CDN 域名）在不同地区返回不同公网 IP 属于正常 GeoDNS。本工具优先标记<strong>私网/保留地址（0.0.0.0、127.x、10.x 等）</strong>、<strong>历史高频投毒 IP</strong>、以及<strong>全网段偏离且同区域 HTTPS 连接超时/重置</strong>的情况，避免将正常 CDN 误报为污染。</div>
+        </div>
+        <div class="row">
+          <div class="row__label">公共探针限制</div>
+          <div class="row__value">探针由 Globalping 社区节点实时提供，中国大陆在线节点数量会随时间波动；匿名模式下存在全局频率限制，短时间高频触发 429 时请稍候再试。</div>
+        </div>
+        <div class="row">
+          <div class="row__label">延伸排查</div>
+          <div class="row__value">
+            <a class="dnsc-link" href="/dns-tools">DNS 记录查询（A/AAAA/MX/TXT）</a>
+            <span class="dim"> · </span>
+            <a class="dnsc-link" href="/dnsleak">本机 DNS 泄露检测</a>
+            <span class="dim"> · </span>
+            <a class="dnsc-link" href="/mtr">全球路由追踪 MTR</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

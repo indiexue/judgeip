@@ -20,6 +20,8 @@
 
     { path: '/split', group: 'net', zh: '网站分流测试', en: 'Split Routing Test', zhDesc: '检测国内外与 AI 网站各自看到的实际出口 IP，支持自定义站点', enDesc: 'Check egress IP seen by China, global & AI sites + custom domains', kw: 'split routing proxy clash rule 分流 代理 规则 节点' },
     { path: '/mtr', group: 'net', zh: '全球 MTR / 路由追踪', en: 'Global MTR / Traceroute', zhDesc: '从全球多地区并发 Traceroute，逐跳看 IP、ASN 与 CN2/9929/CMIN2 线路', enDesc: 'Multi-region MTR with per-hop IP, rDNS, ASN & carrier route hints', kw: 'mtr traceroute trace route hop cn2 gia 9929 cmin2 路由 追踪 线路 跳点' },
+    { path: '/speedtest', group: 'net', zh: '轻量网络测速', en: 'Lightweight Speed Test', zhDesc: '直连 Cloudflare 边缘测下载/上传吞吐、空载与负载延迟及抖动', enDesc: 'Cloudflare edge download/upload throughput, idle & loaded latency, jitter', kw: 'speedtest speed bandwidth throughput download upload bufferbloat 测速 带宽 下载 上传 抖动' },
+    { path: '/dns-check', group: 'net', zh: 'DNS 污染与封锁检测', en: 'DNS Poisoning & Block Check', zhDesc: 'DoH 干净基线对比大陆与海外多节点 DNS 解析及 HTTPS 可达性', enDesc: 'Compare DoH baselines vs China/global DNS probes & HTTPS reachability', kw: 'dns check poison hijack block gfw doh 污染 劫持 封锁 阻断 域名' },
     { path: '/ping', group: 'net', zh: '全球 Ping 测试', en: 'Global Ping', zhDesc: '从 13 个地区探针并发 Ping 目标 IP 或域名', enDesc: 'Concurrent ping from 13 global regions with RTT & packet loss', kw: 'ping latency rtt delay 延迟 丢包 全球' },
     { path: '/connectivity', group: 'net', zh: '网络连通性', en: 'Connectivity', zhDesc: '国内外 44 个常用网站与 AI 服务的连通性和延迟', enDesc: 'Reachability & latency across 44 China and global sites', kw: 'connectivity reachability speed 连通性 可用性 测速' },
     { path: '/cloudflare', group: 'net', zh: 'Cloudflare 节点检测', en: 'Cloudflare Edge', zhDesc: '命中机房、Turnstile、HTTP/3 与 WARP 状态', enDesc: 'Cloudflare colo, Turnstile, HTTP/3 & WARP status', kw: 'cloudflare cf colo warp turnstile h3 边缘 机房' },
@@ -39,6 +41,7 @@
     { path: '/dns-tools', group: 'lookup', zh: 'DNS 解析与黑名单 (DNSBL)', en: 'DNS & Blocklists (DNSBL)', zhDesc: 'A/AAAA/MX/TXT/NS/PTR 解析与常见垃圾邮件黑名单', enDesc: 'DoH DNS records, PTR & spam blocklist checks', kw: 'dns dnsbl ptr mx txt spf spam 黑名单 反查 解析' },
     { path: '/ip-calc', group: 'lookup', zh: 'IP / CIDR 子网计算器', en: 'IP / CIDR Calculator', zhDesc: '计算 IPv4/IPv6 子网掩码、反掩码与可用地址范围', enDesc: 'Calculate IPv4/IPv6 netmask, wildcard & usable range', kw: 'cidr subnet calc mask netmask ipv4 ipv6 子网 掩码 计算器' },
     { path: '/card', group: 'lookup', zh: 'IP 信息分享卡片', en: 'IP Share Card', zhDesc: '生成可打码的 SVG / PNG / Markdown IP 签名卡', enDesc: 'Generate maskable SVG / PNG / Markdown IP card', kw: 'card badge svg png markdown 卡片 签名 分享' },
+    { path: '/video-check', group: 'lookup', zh: '本地视频参数验真', en: 'Local Video Spec Check', zhDesc: '零上传本地解析 MP4 / WebM 分辨率、帧率、码率、BPP 与编解码器', enDesc: 'Zero-upload local MP4/WebM resolution, FPS, bitrate, BPP & codec check', kw: 'video mp4 webm mov mkv codec bitrate fps resolution bpp 视频 参数 验真 分辨率 码率 帧率' },
     { path: '/tools', group: 'lookup', zh: '全部工具目录', en: 'All Tools Directory', zhDesc: '浏览 JudgeIP 所有网络检测、隐私与查询工具', enDesc: 'Browse the complete directory of JudgeIP tools', kw: 'tools directory all 工具 目录 全部' },
 
     { path: '/api-docs', group: 'docs', zh: 'CLI / API / MCP 文档', en: 'CLI / API / MCP Docs', zhDesc: '免密钥 curl 终端查询、JSON API 与 MCP 接入指南', enDesc: 'Keyless curl CLI, JSON API & MCP server documentation', kw: 'api cli curl json mcp docs 接口 文档 终端' },
@@ -241,6 +244,13 @@
               desc: tLocal('从 13 个地区并发测延迟与丢包', 'Ping this domain from 13 global regions'),
               meta: 'Ping',
               href: pLocal('/ping') + '#host=' + encodeURIComponent(domain)
+            });
+            results.push({
+              group: 'direct',
+              title: tLocal('DNS 污染检测：' + domain, 'DNS Poisoning Check: ' + domain),
+              desc: tLocal('对比 DoH 干净基线与大陆/海外多节点解析结果', 'Compare DoH baselines against China & overseas DNS probes'),
+              meta: 'DNS',
+              href: pLocal('/dns-check') + '?domain=' + encodeURIComponent(domain)
             });
             results.push({
               group: 'direct',

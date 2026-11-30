@@ -1,0 +1,22 @@
+---
+import IpcxLayout from "../layouts/IpcxLayout.astro";
+import zhHtml from "../snippets/speedtest.html?raw";
+import enHtml from "../snippets/en/speedtest.html?raw";
+import { getLang, pick } from "../lib/i18n";
+
+const lang = getLang(Astro.locals);
+const html = pick(lang, zhHtml, enHtml);
+---
+
+<IpcxLayout
+  title={pick(lang, '轻量网络测速 — 下载、上传、负载延迟与抖动测试 · JudgeIP', 'Lightweight Speed Test — Download, Upload, Loaded Latency & Jitter · JudgeIP')}
+  description={pick(lang, '直连 Cloudflare 边缘节点进行浏览器端测速，实测下载速度、上传速度、空闲延迟、负载延迟与抖动，并按浏览/视频会议/4K 播放/游戏给出可用性评级。', 'Browser-side speed test via Cloudflare edge nodes measuring download, upload, idle latency, loaded latency and jitter with browsing, streaming, video call and gaming verdicts.')}
+  canonicalPath="/speedtest"
+  bodyClass="page-speedtest"
+  currentLabel={pick(lang, '轻量测速', 'Speed Test')}
+  activeNav="/speedtest"
+  extraCss={["/assets/css/speedtest.css"]}
+  extraJs={["/assets/js/probe.js", "/assets/js/speedtest.js"]}
+>
+  <Fragment set:html={html} />
+</IpcxLayout>

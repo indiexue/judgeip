@@ -1,0 +1,178 @@
+<section class="hero">
+  <h1 class="hero__title">轻量网络测速</h1>
+  <p class="hero__lede">由浏览器直连 Cloudflare 边缘节点实测当前线路的下载带宽、上传带宽、空闲延迟、下载/上传负载延迟（Bufferbloat）与抖动。</p>
+</section>
+
+<div class="probe spd"
+     id="speedtest"
+     data-down="https://speed.cloudflare.com/__down"
+     data-up="https://speed.cloudflare.com/__up">
+
+  <section class="spd-stage" aria-label="测速主面板">
+    <div class="spd-stage__top">
+      <div class="spd-status">
+        <span class="spd-status__dot" data-spd-dot aria-hidden="true"></span>
+        <span class="spd-status__text" data-spd-phase>准备就绪 · 点击开始测速</span>
+      </div>
+      <div class="spd-actions">
+        <button type="button" class="query__submit spd-btn" data-spd-start>开始测速</button>
+        <button type="button" class="spd-btn-ghost" data-spd-stop hidden>停止</button>
+        <button type="button" class="spd-btn-ghost" data-spd-copy hidden>复制测速报告</button>
+      </div>
+    </div>
+
+    <div class="spd-progress" aria-hidden="true">
+      <svg class="spd-progress__svg" viewBox="0 0 100 4" preserveAspectRatio="none">
+        <rect class="spd-progress__track" x="0" y="0" width="100" height="4" rx="2"></rect>
+        <rect class="spd-progress__fill" x="0" y="0" width="0" height="4" rx="2" data-spd-bar></rect>
+      </svg>
+    </div>
+
+    <div class="spd-kpis">
+      <article class="spd-kpi spd-kpi--primary">
+        <span class="spd-kpi__label">下载速度</span>
+        <div class="spd-kpi__num mono">
+          <span data-spd-down>--</span>
+          <span class="spd-kpi__unit">Mbps</span>
+        </div>
+        <span class="spd-kpi__sub mono" data-spd-down-sub>等待测试</span>
+      </article>
+
+      <article class="spd-kpi spd-kpi--primary">
+        <span class="spd-kpi__label">上传速度</span>
+        <div class="spd-kpi__num mono">
+          <span data-spd-up>--</span>
+          <span class="spd-kpi__unit">Mbps</span>
+        </div>
+        <span class="spd-kpi__sub mono" data-spd-up-sub>等待测试</span>
+      </article>
+
+      <article class="spd-kpi">
+        <span class="spd-kpi__label">空闲延迟</span>
+        <div class="spd-kpi__num mono">
+          <span data-spd-ping>--</span>
+          <span class="spd-kpi__unit">ms</span>
+        </div>
+        <span class="spd-kpi__sub mono" data-spd-jitter>抖动 -- ms</span>
+      </article>
+
+      <article class="spd-kpi">
+        <span class="spd-kpi__label">负载延迟</span>
+        <div class="spd-kpi__num mono">
+          <span data-spd-loaded>--</span>
+          <span class="spd-kpi__unit">ms</span>
+        </div>
+        <span class="spd-kpi__sub mono" data-spd-loaded-sub>下载 -- / 上传 --</span>
+      </article>
+    </div>
+
+    <div class="spd-chart-wrap" data-spd-chart-wrap>
+      <div class="spd-chart-head">
+        <span class="spd-chart-head__title">实时速率曲线</span>
+        <span class="spd-chart-head__legend">
+          <span class="spd-legend spd-legend--down">下载</span>
+          <span class="spd-legend spd-legend--up">上传</span>
+        </span>
+      </div>
+      <svg class="spd-chart" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="下载与上传速率采样曲线" data-spd-chart>
+        <line class="spd-chart__grid" x1="0" y1="30" x2="600" y2="30"></line>
+        <line class="spd-chart__grid" x1="0" y1="60" x2="600" y2="60"></line>
+        <line class="spd-chart__grid" x1="0" y1="90" x2="600" y2="90"></line>
+        <polyline class="spd-chart__line spd-chart__line--down" points="" data-spd-line-down></polyline>
+        <polyline class="spd-chart__line spd-chart__line--up" points="" data-spd-line-up></polyline>
+      </svg>
+    </div>
+
+    <p class="notice spd-error" role="alert" data-spd-error hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7.5v5.2M12 16.3v.2"></path>
+      </svg>
+      <span data-spd-error-text></span>
+    </p>
+  </section>
+
+  <div class="verdict" data-spd-verdict hidden>
+    <span class="verdict__dot" aria-hidden="true"></span>
+    <div class="verdict__body">
+      <p class="verdict__title" data-spd-verdict-title></p>
+      <p class="verdict__note" data-spd-verdict-note></p>
+    </div>
+  </div>
+
+  <div class="groups">
+    <section class="group">
+      <h2 class="group__title">场景适配评估</h2>
+      <div class="spd-fit-grid" data-spd-fit>
+        <div class="spd-fit-card" data-fit-key="browse">
+          <div class="spd-fit-card__head">
+            <span class="spd-fit-card__name">网页浏览与日常办公</span>
+            <span class="tag tag--muted" data-fit-badge>待测</span>
+          </div>
+          <p class="spd-fit-card__desc" data-fit-note>测速完成后根据带宽与延迟综合判断。</p>
+        </div>
+        <div class="spd-fit-card" data-fit-key="stream">
+          <div class="spd-fit-card__head">
+            <span class="spd-fit-card__name">4K 流媒体播放</span>
+            <span class="tag tag--muted" data-fit-badge>待测</span>
+          </div>
+          <p class="spd-fit-card__desc" data-fit-note>参考持续下载带宽（通常 4K 需要 ≥ 25 Mbps）。</p>
+        </div>
+        <div class="spd-fit-card" data-fit-key="call">
+          <div class="spd-fit-card__head">
+            <span class="spd-fit-card__name">视频会议与远程协作</span>
+            <span class="tag tag--muted" data-fit-badge>待测</span>
+          </div>
+          <p class="spd-fit-card__desc" data-fit-note>参考上传带宽、空闲延迟与抖动稳定性。</p>
+        </div>
+        <div class="spd-fit-card" data-fit-key="game">
+          <div class="spd-fit-card__head">
+            <span class="spd-fit-card__name">在线游戏与低延迟交互</span>
+            <span class="tag tag--muted" data-fit-badge>待测</span>
+          </div>
+          <p class="spd-fit-card__desc" data-fit-note>重点观察空闲延迟、抖动与负载延迟膨胀。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">测速节点与明细</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">命中边缘机房</div>
+          <div class="row__value mono" data-spd-colo><span class="dim">等待测试</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">出口 IP / ASN</div>
+          <div class="row__value mono" data-spd-net><span class="dim">等待测试</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">延迟明细（空闲 / 下载负载 / 上传负载）</div>
+          <div class="row__value mono" data-spd-lat-detail><span class="dim">等待测试</span></div>
+        </div>
+        <div class="row">
+          <div class="row__label">本次传输流量与耗时</div>
+          <div class="row__value mono" data-spd-transfer><span class="dim">等待测试</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 class="group__title">测速方法与误差说明</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">数据来源</div>
+          <div class="row__value">浏览器直接请求 <span class="mono">speed.cloudflare.com</span>（<span class="mono">__down</span> / <span class="mono">__up</span>），流量不经 JudgeIP 服务器中转，测速数据仅保留在本地页面。</div>
+        </div>
+        <div class="row">
+          <div class="row__label">结果代表什么</div>
+          <div class="row__value">结果反映你当前设备（含已开启的代理/VPN）到最近 Cloudflare Anycast 机房的端到端速度；若代理节点绕路或 Cloudflare 边缘限速，数值可能低于宽带签约带宽。</div>
+        </div>
+        <div class="row">
+          <div class="row__label">关于负载延迟</div>
+          <div class="row__value">在满载下载或上传的同时并发探测小包 RTT，用来观测路由器或线路的缓冲膨胀（Bufferbloat）。负载延迟远高于空闲延迟时，语音通话或游戏容易出现卡顿。</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

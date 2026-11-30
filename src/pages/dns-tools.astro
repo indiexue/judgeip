@@ -217,6 +217,9 @@ if (queryTarget) {
           Lookups are made from the server through Cloudflare's <span class="mono">1.1.1.1</span> DNS-over-HTTPS API, so the results aren't affected by your local ISP's DNS cache or tampering.
           For an IPv4 address, besides the <span class="mono">in-addr.arpa</span> reverse lookup, the address is checked against common spam and botnet blocklists (DNSBL) in parallel. A mail server or static residential proxy listed on any of them is more likely to have mail land in spam and to hit CAPTCHAs on sign-in.
         </p>
+        <p>
+          Need to verify whether a domain is poisoned or blocked in specific regions? Open <a href={mode === 'domain' ? lp(`/dns-check?domain=${encodeURIComponent(queryTarget)}`) : lp('/dns-check')}>DNS poisoning &amp; domain block check</a> to compare live mainland China and overseas resolvers against clean DoH baselines.
+        </p>
       </>
     ) : (
       <>
@@ -224,6 +227,9 @@ if (queryTarget) {
         <p>
           查询由服务端通过 Cloudflare <span class="mono">1.1.1.1</span> 的 DNS-over-HTTPS 接口发出，不受你本地运营商 DNS 缓存或劫持的影响。
           输入 IPv4 地址时，除了查 <span class="mono">in-addr.arpa</span> 反向解析，还会同时检查常用的垃圾邮件与僵尸网络黑名单（DNSBL）。发信服务器或静态住宅代理只要被其中一个收录，邮件就更容易进垃圾箱，登录时也更容易遇到验证码。
+        </p>
+        <p>
+          想对比该域名在中国大陆与海外多地是否遭遇 DNS 污染或区域阻断，可以前往 <a href={mode === 'domain' ? lp(`/dns-check?domain=${encodeURIComponent(queryTarget)}`) : lp('/dns-check')}>DNS 污染与域名封锁检测</a>，与干净 DoH 基线及 HTTPS 实测结果对照。
         </p>
       </>
     )}

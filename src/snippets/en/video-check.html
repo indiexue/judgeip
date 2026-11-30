@@ -1,0 +1,135 @@
+<section class="hero">
+  <h1 class="hero__title">Local Video Spec Inspector</h1>
+  <p class="hero__lede">Inspect MP4, MOV and WebM container headers and track metadata directly in your browser to verify resolution, duration, bitrate, frame rate and codecs. Zero file upload.</p>
+</section>
+
+<div class="probe vc" id="video-check">
+  <section class="vc-drop" data-vc-drop tabindex="0" role="button" aria-label="Select or drop a local video file">
+    <input class="vc-drop__input" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm,.mkv" data-vc-input>
+    <div class="vc-drop__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+        <polygon points="10 9.5 15.5 12 10 14.5 10 9.5"></polygon>
+      </svg>
+    </div>
+    <p class="vc-drop__title">Drop a video file here, or click to pick a local file</p>
+    <p class="vc-drop__sub">Supports MP4, MOV, M4V, WebM, MKV · Reads headers only (instant even for large files) · 100% local</p>
+    <div class="vc-drop__file mono" data-vc-filename hidden></div>
+  </section>
+
+  <p class="notice vc-disclaimer">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M12 8v4.5M12 16v.2"></path>
+    </svg>
+    <span><strong>Scope &amp; Limitations:</strong> This tool inspects objective container and stream parameters only (resolution, duration, bitrate, frame rate, codec and muxer tags). It <strong>cannot</strong> detect AI upscaling, frame interpolation, AI authorship or judge subjective visual quality.</span>
+  </p>
+
+  <p class="notice vc-error" role="alert" data-vc-error hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M12 7.5v5.2M12 16.3v.2"></path>
+    </svg>
+    <span data-vc-error-text></span>
+  </p>
+
+  <div class="vc-results" data-vc-results hidden>
+    <div class="vc-toolbar">
+      <div class="vc-toolbar__meta">
+        <span class="tag tag--ok" data-vc-privacy-tag>Parsed Locally · Zero Upload</span>
+        <span class="vc-toolbar__hint mono" data-vc-summary-line></span>
+      </div>
+      <div class="vc-toolbar__actions">
+        <button type="button" class="vc-btn-ghost" data-vc-copy>Copy spec report</button>
+        <button type="button" class="vc-btn-ghost" data-vc-clear>Clear</button>
+      </div>
+    </div>
+
+    <div class="verdict" data-vc-verdict hidden>
+      <span class="verdict__dot" aria-hidden="true"></span>
+      <div class="verdict__body">
+        <p class="verdict__title" data-vc-verdict-title></p>
+        <p class="verdict__note" data-vc-verdict-note></p>
+      </div>
+    </div>
+
+    <div class="vc-kpis">
+      <article class="vc-kpi">
+        <span class="vc-kpi__label">Resolution</span>
+        <span class="vc-kpi__val mono" data-vc-res>--</span>
+        <span class="vc-kpi__sub mono" data-vc-res-sub>--</span>
+      </article>
+      <article class="vc-kpi">
+        <span class="vc-kpi__label">Frame Rate</span>
+        <span class="vc-kpi__val mono" data-vc-fps>--</span>
+        <span class="vc-kpi__sub mono" data-vc-fps-sub>--</span>
+      </article>
+      <article class="vc-kpi">
+        <span class="vc-kpi__label">Average Bitrate</span>
+        <span class="vc-kpi__val mono" data-vc-bitrate>--</span>
+        <span class="vc-kpi__sub mono" data-vc-bitrate-sub>--</span>
+      </article>
+      <article class="vc-kpi">
+        <span class="vc-kpi__label">Duration &amp; Size</span>
+        <span class="vc-kpi__val mono" data-vc-duration>--</span>
+        <span class="vc-kpi__sub mono" data-vc-size>--</span>
+      </article>
+    </div>
+
+    <div class="groups">
+      <section class="group">
+        <h2 class="group__title">Stream &amp; Container Details</h2>
+        <div class="rows">
+          <div class="row">
+            <div class="row__label">File Name / MIME</div>
+            <div class="row__value mono" data-vc-file-meta>--</div>
+          </div>
+          <div class="row">
+            <div class="row__label">Container</div>
+            <div class="row__value mono" data-vc-container>--</div>
+          </div>
+          <div class="row">
+            <div class="row__label">Video Codec</div>
+            <div class="row__value mono" data-vc-vcodec>--</div>
+          </div>
+          <div class="row">
+            <div class="row__label">Video Bitrate / BPP Density</div>
+            <div class="row__value mono" data-vc-vbitrate>--</div>
+          </div>
+          <div class="row">
+            <div class="row__label">Audio Track</div>
+            <div class="row__value mono" data-vc-audio>--</div>
+          </div>
+          <div class="row">
+            <div class="row__label">Layout &amp; Muxer Tag</div>
+            <div class="row__value mono" data-vc-encoder>--</div>
+          </div>
+          <div class="row">
+            <div class="row__label">Browser Decoder Cross-Check</div>
+            <div class="row__value mono" data-vc-browser-check>--</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="groups vc-guide">
+    <section class="group">
+      <h2 class="group__title">When This Tool Helps</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">Verifying AI Video Exports</div>
+          <div class="row__value">Confirm whether exported clips actually match advertised 1080p / 4K dimensions, 24/30/60 fps cadence and duration, or were silently downscaled, starved of bitrate or stripped of audio.</div>
+        </div>
+        <div class="row">
+          <div class="row__label">Bits Per Pixel (BPP)</div>
+          <div class="row__value">Bitrate density per pixel-frame highlights over-compressed files: a nominal 4K clip under 3 Mbps usually signals aggressive re-encoding or low-res source upscaling.</div>
+        </div>
+        <div class="row">
+          <div class="row__label">Local-Only Privacy</div>
+          <div class="row__value">Uses <span class="mono">File.slice()</span> to inspect <span class="mono">ftyp / moov / EBML</span> header bytes directly in memory. No file data is ever sent over the network.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

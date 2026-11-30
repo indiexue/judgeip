@@ -59,8 +59,8 @@ const search = Astro.url.search || '';
 const switchHref = (en ? basePath : localePath(basePath, 'en')) + search;
 
 const isLeakActive = ['/webrtc', '/dnsleak', '/fingerprint', '/headers'].includes(activeNav);
-const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping', '/mtr'].includes(activeNav);
-const isToolsActive = ['/tools', '/platforms', '/compare', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
+const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping', '/mtr', '/speedtest', '/dns-check'].includes(activeNav);
+const isToolsActive = ['/tools', '/platforms', '/compare', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
 
 const topNav = [
   { path: '/', label: t('首页', 'Home') },
@@ -84,6 +84,8 @@ const navGroups = [
       { path: '/cdn', label: t('CDN 命中节点', 'CDN Nodes'), desc: t('主流 CDN 命中的边缘机房', 'Hit nodes across major CDNs') },
       { path: '/ping', label: t('全球 Ping 测试', 'Global Ping'), desc: t('多地区节点延迟与抖动', 'Multi-region HTTP/TCP RTT') },
       { path: '/mtr', label: t('全球 MTR 路由', 'Global MTR'), desc: t('多地区逐跳路由与 CN2/9929 识别', 'Multi-region hops & carrier hints') },
+      { path: '/speedtest', label: t('轻量网络测速', 'Speed Test'), desc: t('下载/上传带宽与负载延迟', 'Download/upload & loaded latency') },
+      { path: '/dns-check', label: t('DNS 污染检测', 'DNS Poisoning'), desc: t('DoH 基线对比多地解析与封锁', 'DoH baseline vs multi-region DNS') },
     ],
   },
   {
@@ -114,6 +116,7 @@ const navGroups = [
       { path: '/dns-tools', label: t('DNS 与黑名单', 'DNS & DNSBL'), desc: t('多记录解析与垃圾邮件黑名单', 'DoH records & spam blocklists') },
       { path: '/ip-calc', label: t('IP 子网计算器', 'CIDR Calculator'), desc: t('IPv4 / IPv6 掩码与地址范围', 'IPv4 / IPv6 netmask & range') },
       { path: '/card', label: t('IP 信息卡', 'IP Share Card'), desc: t('生成可嵌入 SVG / PNG 签名卡片', 'Downloadable SVG & PNG card') },
+      { path: '/video-check', label: t('视频参数验真', 'Video Spec Check'), desc: t('本地解析 MP4/WebM 分辨率与码率', 'Local MP4/WebM resolution & bitrate') },
       { path: '/api-docs', label: t('CLI / API / MCP', 'CLI / API / MCP'), desc: t('免密钥终端报告与 MCP 接入', 'Keyless curl, JSON & MCP server') },
       { path: '/scoring', label: t('评分规则', 'Scoring Rules'), desc: t('公开每一项加减分与判定依据', 'Published points & raw evidence') },
       { path: '/tools', label: t('查看全部工具 ›', 'Browse all tools ›'), desc: t('完整工具目录与数据说明', 'Full directory & data notes') },
@@ -161,6 +164,9 @@ const footCols = [
       { path: '/ip-calc', label: t('IP 计算器', 'CIDR Calculator') },
       { path: '/ping', label: t('全球 Ping', 'Global Ping') },
       { path: '/mtr', label: t('全球 MTR', 'Global MTR') },
+      { path: '/speedtest', label: t('轻量测速', 'Speed Test') },
+      { path: '/dns-check', label: t('DNS 污染检测', 'DNS Poisoning') },
+      { path: '/video-check', label: t('视频参数验真', 'Video Spec') },
       { path: '/card', label: t('IP 信息卡', 'IP Card') },
     ],
   },

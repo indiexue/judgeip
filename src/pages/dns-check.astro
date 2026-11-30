@@ -1,0 +1,22 @@
+---
+import IpcxLayout from "../layouts/IpcxLayout.astro";
+import zhHtml from "../snippets/dns-check.html?raw";
+import enHtml from "../snippets/en/dns-check.html?raw";
+import { getLang, pick } from "../lib/i18n";
+
+const lang = getLang(Astro.locals);
+const html = pick(lang, zhHtml, enHtml);
+---
+
+<IpcxLayout
+  title={pick(lang, 'DNS 污染与域名封锁检测 — 多地区解析比对 · JudgeIP', 'DNS Poisoning & Domain Block Check — Multi-Region Compare · JudgeIP')}
+  description={pick(lang, '通过 Cloudflare / Google DoH 干净基线对比 Globalping 中国大陆与海外多节点实时 DNS 解析及 HTTPS 可达性，快速判断域名是否遭遇 DNS 污染、劫持或区域阻断。', 'Compare Globalping mainland China and international DNS probes against clean Cloudflare/Google DoH baselines plus HTTPS reachability to spot DNS poisoning or domain blocking.')}
+  canonicalPath="/dns-check"
+  bodyClass="page-dns-check"
+  currentLabel={pick(lang, 'DNS 污染检测', 'DNS Poisoning')}
+  activeNav="/dns-check"
+  extraCss={["/assets/css/dns-check.css"]}
+  extraJs={["/assets/js/probe.js", "/assets/js/dns-check.js"]}
+>
+  <Fragment set:html={html} />
+</IpcxLayout>

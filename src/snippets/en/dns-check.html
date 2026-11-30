@@ -1,0 +1,160 @@
+<section class="hero">
+  <h1 class="hero__title">DNS Poisoning &amp; Domain Block Check</h1>
+  <p class="hero__lede">Compare clean overseas DoH baselines (Cloudflare &amp; Google) against live Globalping probes across mainland China and global regions to detect bogon/poisoned DNS answers and HTTPS reachability blocks.</p>
+</section>
+
+<div class="probe dnsc"
+     id="dns-check"
+     data-gp="https://api.globalping.io/v1/measurements"
+     data-cf-doh="https://cloudflare-dns.com/dns-query"
+     data-gg-doh="https://dns.google/resolve">
+
+  <form class="query" data-dnsc-form autocomplete="off">
+    <input class="query__input"
+           type="text"
+           name="domain"
+           data-dnsc-input
+           placeholder="Enter a domain, e.g. github.com, openai.com, google.com"
+           aria-label="Domain to check"
+           spellcheck="false">
+    <select class="dnsc-select" name="qtype" data-dnsc-qtype aria-label="Record type">
+      <option value="A" selected>A (IPv4)</option>
+      <option value="AAAA">AAAA (IPv6)</option>
+    </select>
+    <button type="submit" class="query__submit" data-dnsc-submit>Run check</button>
+  </form>
+
+  <div class="dnsc-controls">
+    <div class="dnsc-presets" role="group" aria-label="Example domains">
+      <span class="dnsc-presets__label">Examples:</span>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="github.com">github.com</button>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="openai.com">openai.com</button>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="google.com">google.com</button>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="cloudflare.com">cloudflare.com</button>
+      <button type="button" class="dnsc-chip" data-dnsc-preset="wikipedia.org">wikipedia.org</button>
+    </div>
+
+    <label class="dnsc-toggle">
+      <input type="checkbox" data-dnsc-http checked>
+      <span>Also test HTTPS reachability (distinguish DNS poisoning from SNI/IP blocks)</span>
+    </label>
+  </div>
+
+  <p class="notice dnsc-error" role="alert" data-dnsc-error hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M12 7.5v5.2M12 16.3v.2"></path>
+    </svg>
+    <span data-dnsc-error-text></span>
+  </p>
+
+  <div class="dnsc-status" data-dnsc-status hidden>
+    <span class="dnsc-status__dot" aria-hidden="true"></span>
+    <span class="dnsc-status__text" data-dnsc-status-text></span>
+  </div>
+
+  <div class="dnsc-results" data-dnsc-results hidden>
+    <div class="dnsc-toolbar">
+      <span class="dnsc-toolbar__target mono" data-dnsc-target-label></span>
+      <button type="button" class="dnsc-btn-ghost" data-dnsc-copy>Copy report</button>
+    </div>
+
+    <div class="verdict" data-dnsc-verdict hidden>
+      <span class="verdict__dot" aria-hidden="true"></span>
+      <div class="verdict__body">
+        <p class="verdict__title" data-dnsc-verdict-title></p>
+        <p class="verdict__note" data-dnsc-verdict-note></p>
+      </div>
+    </div>
+
+    <div class="dnsc-kpis">
+      <article class="dnsc-kpi">
+        <span class="dnsc-kpi__label">Clean DoH Baseline</span>
+        <span class="dnsc-kpi__val mono" data-dnsc-kpi-base>--</span>
+        <span class="dnsc-kpi__sub" data-dnsc-kpi-base-sub>Cloudflare / Google</span>
+      </article>
+      <article class="dnsc-kpi">
+        <span class="dnsc-kpi__label">Mainland CN Anomalies</span>
+        <span class="dnsc-kpi__val mono" data-dnsc-kpi-cn>--</span>
+        <span class="dnsc-kpi__sub" data-dnsc-kpi-cn-sub>Waiting</span>
+      </article>
+      <article class="dnsc-kpi">
+        <span class="dnsc-kpi__label">Global Reference Probes</span>
+        <span class="dnsc-kpi__val mono" data-dnsc-kpi-global>--</span>
+        <span class="dnsc-kpi__sub" data-dnsc-kpi-global-sub>Waiting</span>
+      </article>
+      <article class="dnsc-kpi">
+        <span class="dnsc-kpi__label">HTTPS Reachability</span>
+        <span class="dnsc-kpi__val mono" data-dnsc-kpi-http>--</span>
+        <span class="dnsc-kpi__sub" data-dnsc-kpi-http-sub>CN vs Global</span>
+      </article>
+    </div>
+
+    <div class="groups">
+      <section class="group">
+        <h2 class="group__title">Clean DoH Baseline Resolvers</h2>
+        <div class="rows" data-dnsc-baseline-rows></div>
+      </section>
+
+      <section class="group">
+        <h2 class="group__title">Globalping Multi-Region DNS Comparison</h2>
+        <div class="dnsc-table-wrap">
+          <table class="dnsc-table">
+            <thead>
+              <tr>
+                <th>Probe Location / Network</th>
+                <th>Resolved IP(s)</th>
+                <th>RTT</th>
+                <th>Verdict</th>
+              </tr>
+            </thead>
+            <tbody data-dnsc-probe-body></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="group" data-dnsc-http-group hidden>
+        <h2 class="group__title">HTTPS Reachability Spot-Check (DNS vs SNI/IP Block)</h2>
+        <div class="dnsc-table-wrap">
+          <table class="dnsc-table">
+            <thead>
+              <tr>
+                <th>Probe Location</th>
+                <th>Resolved IP</th>
+                <th>Status / RTT</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody data-dnsc-http-body></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="groups dnsc-guide">
+    <section class="group">
+      <h2 class="group__title">How Verdicts Work &amp; Related Tools</h2>
+      <div class="rows">
+        <div class="row">
+          <div class="row__label">GeoDNS vs Poisoning</div>
+          <div class="row__value">CDN-backed domains legitimately return different public IPs per region. We flag <strong>private/bogon IPs (0.0.0.0, 127.x, 10.x)</strong>, <strong>known forged IPs</strong>, and <strong>prefix mismatches paired with regional HTTPS failure</strong> rather than treating every GeoDNS difference as poisoning.</div>
+        </div>
+        <div class="row">
+          <div class="row__label">Community Probe Limits</div>
+          <div class="row__value">Measurements run on live Globalping community probes; available mainland China probe count varies over time, and unauthenticated requests are rate-limited (HTTP 429).</div>
+        </div>
+        <div class="row">
+          <div class="row__label">Related Diagnostics</div>
+          <div class="row__value">
+            <a class="dnsc-link" href="/en/dns-tools">DNS Record Lookup</a>
+            <span class="dim"> · </span>
+            <a class="dnsc-link" href="/en/dnsleak">Local DNS Leak Test</a>
+            <span class="dim"> · </span>
+            <a class="dnsc-link" href="/en/mtr">Global MTR Trace</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

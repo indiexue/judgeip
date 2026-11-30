@@ -1,0 +1,22 @@
+---
+import IpcxLayout from "../layouts/IpcxLayout.astro";
+import zhHtml from "../snippets/video-check.html?raw";
+import enHtml from "../snippets/en/video-check.html?raw";
+import { getLang, pick } from "../lib/i18n";
+
+const lang = getLang(Astro.locals);
+const html = pick(lang, zhHtml, enHtml);
+---
+
+<IpcxLayout
+  title={pick(lang, '本地视频参数验真 — 分辨率、帧率、码率与编码检测 · JudgeIP', 'Local Video Spec Inspector — Resolution, FPS, Bitrate & Codec · JudgeIP')}
+  description={pick(lang, '纯浏览器本地解析 MP4、MOV、WebM 视频容器元数据（零上传），快速核验真实分辨率、时长、码率、帧率、音视频编码与封装信息，适合核对 AI 生成视频规格。', 'Pure client-side MP4, MOV and WebM container inspection with zero upload. Verify real resolution, duration, bitrate, frame rate, codecs and container metadata locally.')}
+  canonicalPath="/video-check"
+  bodyClass="page-video-check"
+  currentLabel={pick(lang, '视频参数验真', 'Video Spec Check')}
+  activeNav="/video-check"
+  extraCss={["/assets/css/video-check.css"]}
+  extraJs={["/assets/js/video-check.js"]}
+>
+  <Fragment set:html={html} />
+</IpcxLayout>

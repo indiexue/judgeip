@@ -1,0 +1,262 @@
+/* JudgeIP — DNS 污染与域名封锁检测页样式（独立样式表，CSP 安全、明暗主题与窄屏自适应） */
+
+.dnsc-select {
+  padding: 0 12px;
+  min-block-size: 42px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  cursor: pointer;
+}
+
+.dnsc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-block: 10px var(--size-4);
+}
+
+.dnsc-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dnsc-presets__label {
+  font-size: 12.5px;
+  color: var(--text-mute);
+}
+
+.dnsc-chip {
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.dnsc-chip:hover {
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.dnsc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+}
+
+.dnsc-toggle input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.dnsc-error,
+.dnsc-status {
+  margin-block: 0 var(--size-4);
+}
+
+.dnsc-error[hidden],
+.dnsc-status[hidden],
+.dnsc-results[hidden] {
+  display: none;
+}
+
+.dnsc-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  font-size: 13px;
+  color: var(--text);
+}
+
+.dnsc-status__dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  flex: 0 0 auto;
+}
+
+.dnsc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block-end: 12px;
+}
+
+.dnsc-toolbar__target {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dnsc-btn-ghost {
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.dnsc-btn-ghost:hover {
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.dnsc-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-block-end: var(--size-4);
+}
+
+.dnsc-kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+  padding: 13px 14px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dnsc-kpi__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-mute);
+}
+
+.dnsc-kpi__val {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dnsc-kpi__sub {
+  font-size: 12px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dnsc-table-wrap {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
+}
+
+.dnsc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.dnsc-table th,
+.dnsc-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.dnsc-table th {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-mute);
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+
+.dnsc-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dnsc-probe-net {
+  display: block;
+  margin-block-start: 2px;
+  font-size: 11.5px;
+  color: var(--text-mute);
+}
+
+.dnsc-ips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  word-break: break-all;
+}
+
+.dnsc-note-sm {
+  display: block;
+  margin-block-start: 4px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.dnsc-guide {
+  margin-block-start: var(--size-4);
+}
+
+.dnsc-link {
+  color: var(--accent-text);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.dnsc-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 780px) {
+  .dnsc-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dnsc-select {
+    inline-size: 100%;
+  }
+
+  .dnsc-table th,
+  .dnsc-table td {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+}
