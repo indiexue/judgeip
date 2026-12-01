@@ -35,3 +35,18 @@
     metas[i].setAttribute('content', metas[i].getAttribute('data-dark'));
   }
 })();
+
+/* Google Tag：整站是无刷新 SPA，站内切换页面不会重新加载文档，
+   因此在每次换页完成后手动补发一条 page_view。
+   after-swap 派发时地址栏与 document.title 均已更新到新页面，直接读取即可。 */
+(function () {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  document.addEventListener('judgeip:after-swap', function () {
+    if (!window.dataLayer) return;
+    window.dataLayer.push({
+      event: 'page_view',
+      page_location: window.location.href,
+      page_title: document.title
+    });
+  });
+})();
