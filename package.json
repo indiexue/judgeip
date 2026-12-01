@@ -6,7 +6,7 @@
   "description": "JudgeIP.com — IP 归属、网络类型、威胁与代理情报、泄露与分流检测工具箱",
   "scripts": {
     "dev": "astro dev",
-    "build": "node --experimental-strip-types scripts/build-reputation.ts && astro build",
+    "build": "node scripts/subset-open-props.mjs && node --experimental-strip-types scripts/build-reputation.ts && astro build",
     "preview": "wrangler dev",
     "deploy": "pnpm build && wrangler deploy",
     "check": "astro check",
@@ -20,6 +20,7 @@
     "@astrojs/check": "^0.9.12",
     "@cloudflare/workers-types": "^5.20261119.1",
     "@types/node": "^24.19.2",
+    "css-tree": "3.2.1",
     "miniflare": "5.20261118.0-beta",
     "typescript": "^6.0.3",
     "wrangler": "^4.165.0"

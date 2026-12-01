@@ -230,15 +230,54 @@ const footCols = [
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
-    <link rel="stylesheet" href="/assets/vendor/open-props.min.css" />
+    <link rel="stylesheet" href="/assets/vendor/open-props.subset.css" />
     <link rel="stylesheet" href="/assets/vendor/normalize.min.css" />
     <link rel="stylesheet" href="/assets/css/app.css" />
-    <link rel="stylesheet" href="/assets/css/cmdk.css" />
+    <!-- 首屏仅保留入口样式，面板的完整样式与脚本首次使用时才请求。 -->
+    <style is:global>
+      .cmdk-trigger { display: none; }
+      :root.has-js .cmdk-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 30px;
+        padding: 0 8px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-dim);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        cursor: pointer;
+        transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+      }
+      :root.has-js .cmdk-trigger:hover {
+        color: var(--text);
+        background: var(--surface-2);
+        border-color: var(--border-strong);
+      }
+      .cmdk-trigger__icon { width: 14px; height: 14px; flex-shrink: 0; opacity: 0.85; }
+      .cmdk-trigger__kbd {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 1;
+        padding: 2px 4px;
+        border-radius: 4px;
+        color: var(--text-mute);
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+      }
+      @media (max-width: 640px) {
+        .cmdk-trigger__kbd { display: none; }
+        :root.has-js .cmdk-trigger { width: 32px; height: 32px; padding: 0; justify-content: center; }
+      }
+    </style>
     {extraCss.map((cssHref) => <link rel="stylesheet" href={cssHref} />)}
     <script is:inline src="/assets/js/boot.js"></script>
     <script is:inline src="/assets/js/app.js" defer></script>
     <script is:inline src="/assets/js/spa.js" defer></script>
-    <script is:inline src="/assets/js/cmdk.js" defer></script>
+    <script is:inline src="/assets/js/cmdk-lazy.js" data-cmdk-js="/assets/js/cmdk.js" data-cmdk-css="/assets/css/cmdk.css" defer></script>
     {extraJs.map((src) => <script is:inline src={src} defer></script>)}
     <script
       type="application/ld+json"

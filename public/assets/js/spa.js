@@ -75,6 +75,7 @@
 
   /* 这些页面渲染时会向多个上游查询 IP，悬停预加载会白白消耗免费额度，只在点击时请求 */
   var LOOKUP_ROUTE = /^(?:\/en)?(?:\/(?:ip\/.*|platforms|card|native-ip|residential-ip|tiktok-ip)?)?\/?$/;
+  var LIVE_STATUS_ROUTE = /^(?:\/en)?\/status\/?$/;
 
   function shouldInterceptLink(anchor) {
     if (!anchor || anchor.nodeName !== 'A') return false;
@@ -144,7 +145,7 @@
     } catch (e) {
       return;
     }
-    if (LOOKUP_ROUTE.test(urlObj.pathname)) return;
+    if (LOOKUP_ROUTE.test(urlObj.pathname) || LIVE_STATUS_ROUTE.test(urlObj.pathname)) return;
     var key = normalizeKey(urlObj);
     if (key === normalizeKey(window.location)) return;
     if (getCached(key) || inflightPrefetch.has(key)) return;
@@ -540,7 +541,8 @@
     try { dest = new URL(anchor.href, window.location.href); } catch (e) { return; }
     if (dest.pathname === window.location.pathname && dest.search === window.location.search && !dest.hash) {
       event.preventDefault();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
       return;
     }
 

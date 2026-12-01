@@ -1,13 +1,23 @@
 ---
 import IpcxLayout from '../layouts/IpcxLayout.astro';
 import { getLiveServiceStatuses } from '../lib/status-agg';
-import { getLang } from '../lib/i18n';
+import { getLang, localePath } from '../lib/i18n';
 
 const lang = getLang(Astro.locals);
 const en = lang === 'en';
 const t = (zh: string, en: string) => (lang === 'en' ? en : zh);
-const snap = await getLiveServiceStatuses(lang);
+const snap = await getLiveServiceStatuses(lang, Astro.url.searchParams.get('refresh') === '1');
 const hasIssues = snap.badCount > 0;
+const hasMaintenance = snap.maintCount > 0;
+const noData = snap.mutedCount === snap.total;
+const verdictClass = hasIssues || hasMaintenance ? 'is-warn' : noData ? 'is-muted' : 'is-good';
+const verdictTitle = hasIssues
+  ? t(`${snap.badCount} 个服务存在故障或异常`, `${snap.badCount} services have issues`)
+  : hasMaintenance
+    ? t(`${snap.maintCount} 个服务正在维护`, `${snap.maintCount} services under maintenance`)
+    : noData
+      ? t('暂未取得可读状态数据', 'No readable status data')
+      : t('可读取的状态页未报告故障', 'No outages on readable status pages');
 ---
 
 <IpcxLayout
@@ -25,12 +35,10 @@ const hasIssues = snap.badCount > 0;
   </section>
 
   <div class="status" id="status">
-    <div class={`verdict ${hasIssues ? 'is-warn' : 'is-good'}`}>
+    <div class={`verdict ${verdictClass}`}>
       <span class="verdict__dot" aria-hidden="true"></span>
       <div class="verdict__body">
-        <p class="verdict__title">
-          {hasIssues ? (en ? `${snap.badCount} services have issues` : `${snap.badCount} 个服务存在故障或异常`) : (en ? 'No reported issues' : '没有服务报告故障')}
-        </p>
+        <p class="verdict__title">{verdictTitle}</p>
         <p class="verdict__note">
           {hasIssues ? (
             <>
@@ -40,11 +48,16 @@ const hasIssues = snap.badCount > 0;
                   <a class="status__jump" href={`#${b.id}`}>{b.name}</a>{t('（', ' (')}{b.tagText}{t('）', ')')}
                 </>
               ))}
-              {en ? `; ${snap.okCount} others operational. While a service is down, switching networks or proxy nodes won't help; wait for it to recover.` : `；其余 ${snap.okCount} 个运行正常。对方故障时换网络、换节点都没用，只能等它恢复。`}
+              {t('。服务端故障可能影响连接，具体范围和进展请查看官方说明。', '. Service incidents may affect connections; check the official notice for scope and updates.')}
             </>
+          ) : noData ? (
+            t('本次没有读取到官方状态数据，请打开下方链接核实。', 'No official status data could be read this time. Open the links below to check.')
+          ) : hasMaintenance ? (
+            t('有服务报告计划维护，可读取的状态页未报告其他故障。', 'Some services report scheduled maintenance; no other outages are reported on readable status pages.')
           ) : (
-            en ? `None of the ${snap.total} services report an outage on their official status pages${snap.mutedCount ? ` (${snap.mutedCount} could not be read)` : ''}.` : `${snap.total} 个服务的官方状态页都没有报告故障${snap.mutedCount ? `（其中 ${snap.mutedCount} 个没能读取）` : ''}。`
+            t('官方状态不能覆盖所有地区或个人连接问题。', 'Official status may not reflect every region or individual connection issue.')
           )}
+          {!noData && t(` ${snap.okCount} 个正常，${snap.maintCount} 个维护中，${snap.mutedCount} 个暂无数据。`, ` ${snap.okCount} operational, ${snap.maintCount} under maintenance, ${snap.mutedCount} without data.`)}
         </p>
       </div>
     </div>
@@ -67,9 +80,13 @@ const hasIssues = snap.badCount > 0;
         <dd class="stsum__num mono">{snap.mutedCount}</dd>
       </div>
     </dl>
-    <p class="stsum__time">
-      {t('数据取自各服务商官方状态页（缓存 5 分钟）· 点击服务名打开官方状态页', 'Data from each provider\'s official status page (cached 5 minutes) · Click a name to open its status page')}
-    </p>
+    <div class="stsum__time">
+      <span>{t('数据更新时间', 'Last updated')}: <time datetime={snap.checkedAt}>{new Date(snap.checkedAt).toLocaleString(lang === 'en' ? 'en' : 'zh-CN')}</time> · {t('服务端缓存最长 5 分钟', 'server cache up to 5 minutes')}</span>
+      <form method="get" action={localePath('/status', lang)}>
+        <button class="status__refresh" type="submit" name="refresh" value="1">{t('刷新状态', 'Refresh status')}</button>
+      </form>
+    </div>
+    <p class="status__source-note">{t('数据取自各服务商官方状态页 · 点击服务名打开官方状态页', 'Data from each provider\'s official status page · Click a name to open its status page')}</p>
 
     <div class="groups">
       {snap.groups.map((grp) => (

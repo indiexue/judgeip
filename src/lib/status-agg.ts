@@ -69,6 +69,8 @@ const SERVICE_GROUPS: ServiceGroupConfig[] = [
 ];
 
 let cachedSnapshot: { exp: number; data: Awaited<ReturnType<typeof loadLiveStatusesUncached>> } | null = null;
+let inflightSnapshot: Promise<Awaited<ReturnType<typeof loadLiveStatusesUncached>>> | null = null;
+let lastForcedRefreshAt = 0;
 
 async function checkOneService(cfg: ServiceItemConfig): Promise<LiveServiceStatus> {
   /* 没有公开接口、或这一次没读到的，如实标「暂无数据」，不替对方报正常 */
@@ -166,18 +168,25 @@ async function loadLiveStatusesUncached() {
     badItems,
     maintCount,
     mutedCount,
+    checkedAt: new Date().toISOString(),
   };
 }
 
 type Snapshot = Awaited<ReturnType<typeof loadLiveStatusesUncached>>;
 
-export async function getLiveServiceStatuses(lang: 'zh' | 'en' = 'zh'): Promise<Snapshot> {
+export async function getLiveServiceStatuses(lang: 'zh' | 'en' = 'zh', forceRefresh = false): Promise<Snapshot> {
   let data: Snapshot;
-  if (cachedSnapshot && cachedSnapshot.exp > Date.now()) {
+  const now = Date.now();
+  const refreshAllowed = forceRefresh && now - lastForcedRefreshAt >= 60_000;
+  if (cachedSnapshot && cachedSnapshot.exp > now && !refreshAllowed) {
     data = cachedSnapshot.data;
   } else {
-    data = await loadLiveStatusesUncached();
+    if (!inflightSnapshot) {
+      inflightSnapshot = loadLiveStatusesUncached().finally(() => { inflightSnapshot = null; });
+    }
+    data = await inflightSnapshot;
     cachedSnapshot = { exp: Date.now() + 5 * 60 * 1000, data };
+    if (refreshAllowed) lastForcedRefreshAt = Date.now();
   }
   return lang === 'en' ? localizeSnapshot(data) : data;
 }

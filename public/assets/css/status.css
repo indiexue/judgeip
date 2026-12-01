@@ -76,11 +76,36 @@
 }
 
 .stsum__time {
-  margin: 0 0 var(--size-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 4px;
   padding-inline: 2px;
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--text-dim);
+}
+
+.stsum__time form { margin: 0; }
+
+.status__refresh {
+  min-height: 30px;
+  padding-inline: 10px;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.status__source-note {
+  margin: 0 0 var(--size-5);
+  padding-inline: 2px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-mute);
+}
+
+@media (max-width: 520px) {
+  .stsum__time { align-items: flex-start; }
 }
 
 /* 分组标题后的服务数，和标题同一行、压暗 */
@@ -298,20 +323,8 @@ a.svc__event-name:hover {
 
 /* ---------------------------------------------------------------- 窄屏 */
 
-@media (max-width: 480px) {
-  .stsum__item {
-    padding: var(--size-2) 4px;
-  }
-
-  .stsum__num {
-    font-size: 20px;
-  }
-
-  .stsum__label {
-    font-size: 11.5px;
-  }
-
-  /* 三列放不下：名字与等级占第一行，说明和事件依次排在下面，全部左对齐 */
+@media (max-width: 640px) {
+  /* 名称与状态留在首行；说明和事件换到下一行，避免中等宽度三列互相挤压。 */
   .svc {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -329,6 +342,20 @@ a.svc__event-name:hover {
   .svc__events {
     margin-block-start: 2px;
     padding-inline-start: 38px;
+  }
+}
+
+@media (max-width: 480px) {
+  .stsum__item {
+    padding: var(--size-2) 4px;
+  }
+
+  .stsum__num {
+    font-size: 20px;
+  }
+
+  .stsum__label {
+    font-size: 11.5px;
   }
 
   /* 正常的服务在手机上只留一行：绿色标签已经是结论，「N 个组件全部正常」再占一行只是把页面拉长一倍。

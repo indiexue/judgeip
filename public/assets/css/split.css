@@ -353,7 +353,7 @@
 }
 
 /* 测的是哪个域名：给想自己复核的人看的，压一档。
-   域名整段不折行——从中间断开的「necaptcha.nosdn.127.ne / t」比溢出一点更难认；附注另起一行。
+   宽屏单行省略，窄屏允许折行展示全文，不依赖触屏上不易访问的 title；附注另起一行。
    备用域名单独一行写出来：它同样会被请求，页面上列出的必须是本页可能联系的全部域名 */
 .splitrow__how,
 .splitrow__fallback,
@@ -364,7 +364,7 @@
 }
 
 /* 备用域名不截断：截成「perfops.cloudflareperf.c…」就等于没列出来。
-   视图在每个「.」后面放了 <wbr>，格子窄时只在域名的分段处折行（perfops. / cloudflareperf.com），不会从单词中间断开 */
+   视图在每个「.」后面放了 <wbr>，优先沿域名分段折行（perfops. / cloudflareperf.com）；窄屏遇到超长段时再允许段内折行 */
 .splitrow__fallback .mono {
   font-size: 1em;
 }
@@ -541,23 +541,25 @@
 
 /* ---------------------------------------------------------------- 窄屏
 
-   五列在手机上每列只剩三四个字，改成两行：上一行「网站 ······ 状态」，下一行「IP · 国家 · 节点」。
+   五列在窄屏上每列只剩三四个字，改成两行：上一行「网站 ······ 状态」，下一行「IP · 国家 · 节点」。
    表头在这个布局下对不上列，整行藏掉——每一格的内容本身已经足够自明。 */
-@media (max-width: 480px) {
-  .splitmask {
-    margin-inline-start: 0;
+@media (max-width: 640px) {
+  /* 自定义站名也可能是长域名，不能把状态或移除按钮推出行外。 */
+  .splitrow__name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
-  .splitcustom__form {
-    flex-direction: column;
+  .splitrow__how {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 
-  .splitsum {
-    padding-inline: var(--size-3);
-  }
-
-  .splitchip {
-    padding-inline: 8px;
+  .splitrow__how,
+  .splitrow__fallback,
+  .splitrow__note {
+    overflow-wrap: anywhere;
   }
 
   /* 三列按比例定宽而不是 auto：auto 会让上一行的长站名把右边的状态列挤没 */
@@ -591,6 +593,24 @@
   .splitrow__geo   { grid-area: geo; }
   .splitrow__colo  { grid-area: colo; justify-self: end; text-align: right; }
   .splitrow__state { grid-area: state; align-self: start; }
+}
+
+@media (max-width: 480px) {
+  .splitmask {
+    margin-inline-start: 0;
+  }
+
+  .splitcustom__form {
+    flex-direction: column;
+  }
+
+  .splitsum {
+    padding-inline: var(--size-3);
+  }
+
+  .splitchip {
+    padding-inline: 8px;
+  }
 
   .splitrow__ip,
   .splitrow__geo,

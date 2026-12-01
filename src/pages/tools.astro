@@ -17,7 +17,7 @@ const html = pick(lang, zhHtml, enHtml);
   currentLabel={pick(lang, '全部工具', 'All tools')}
   activeNav="/tools"
   extraCss={[]}
-  extraJs={[]}
+  extraJs={['/assets/js/tools-filter.js']}
 >
   <Fragment set:html={html} />
 </IpcxLayout>

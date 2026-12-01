@@ -1,12 +1,15 @@
 /* JudgeIP — 首页出口延迟速览。
-   从访客浏览器向少量高频服务的轻量端点各发一次 no-cors 探测，取耗时中位数，快速回答
+   从访客浏览器向少量高频服务的轻量端点各发三次 no-cors 探测，取耗时中位数，快速回答
    「我这个出口访问常用网站大概什么水平」。完整版在 /connectivity，这里只做一屏速览。
    探测全部是公开 favicon/204/trace 端点，不产生任何账号相关请求。 */
 (function () {
   'use strict';
 
   var root = document.querySelector('[data-exitlat]');
-  if (!root || !window.IpcxProbe) return;
+  if (!root || !window.IpcxProbe || root.getAttribute('data-exitlat-ready') === '1') return;
+  root.setAttribute('data-exitlat-ready', '1');
+  var active = true;
+  var controller = window.AbortController ? new AbortController() : null;
   var P = window.IpcxProbe;
   var grid = root.querySelector('[data-exitlat-grid]');
   var hint = root.querySelector('[data-exitlat-hint]');
@@ -29,14 +32,23 @@
     return ms <= 200 ? 'good' : ms <= 450 ? 'ok' : 'slow';
   }
 
+  function cleanup() {
+    active = false;
+    if (controller) controller.abort();
+    root.removeAttribute('data-exitlat-ready');
+    document.removeEventListener('judgeip:before-swap', cleanup);
+  }
+
   function probeOne(target, lane) {
     var samples = [];
     var chain = Promise.resolve();
     for (var r = 0; r < ROUNDS; r++) {
       (function () {
         chain = chain.then(function () {
+          if (!active || !root.isConnected) return;
           return lane.add(function () {
-            return P.timing(target.url, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }, TIMEOUT)
+            if (!active || !root.isConnected) return;
+            return P.timing(target.url, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: controller ? controller.signal : undefined }, TIMEOUT)
               .then(function (result) {
                 if (result && result.ok && typeof result.ms === 'number') samples.push(result.ms);
               })
@@ -51,7 +63,7 @@
   }
 
   function render(results) {
-    if (!grid) return;
+    if (!active || !root.isConnected || !grid) return;
     grid.textContent = '';
     var done = 0;
     results.forEach(function (res) {
@@ -93,6 +105,7 @@
     return;
   }
 
+  document.addEventListener('judgeip:before-swap', cleanup);
   var lane = P.queue(3);
   Promise.all(TARGETS.map(function (target) { return probeOne(target, lane); })).then(render);
 })();

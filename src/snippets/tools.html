@@ -3,7 +3,23 @@
   <p class="hero__lede">JudgeIP 的全部 IP 查询、泄露检测、路由与网络诊断工具，按用途分组。</p>
 </section>
 
-<div class="groups">
+<div class="tools-filter" data-tools-filter hidden role="search">
+  <label class="sr-only" for="tools-query">搜索工具</label>
+  <input id="tools-query" class="tools-filter__input" type="search" data-tools-query placeholder="搜索工具名称或用途" autocomplete="off" />
+  <span class="tools-filter__count" data-tools-count aria-live="polite"></span>
+  <div class="tools-filter__categories" role="group" aria-label="按用途筛选">
+    <button type="button" data-tools-category="all" aria-pressed="true">全部</button>
+    <button type="button" data-tools-category="ip" aria-pressed="false">IP 查询</button>
+    <button type="button" data-tools-category="net" aria-pressed="false">网络诊断</button>
+    <button type="button" data-tools-category="leak" aria-pressed="false">泄露与隐私</button>
+    <button type="button" data-tools-category="ai" aria-pressed="false">AI 服务</button>
+    <button type="button" data-tools-category="docs" aria-pressed="false">说明与接口</button>
+  </div>
+  <button class="tools-filter__reset" type="button" data-tools-reset hidden>清除筛选</button>
+  <p class="tools-filter__empty" data-tools-empty hidden>没有匹配的工具，试试其他关键词或清除筛选。</p>
+</div>
+
+<div class="groups" data-tools-list>
   <section class="group" id="ip">
     <h2 class="group__title">IP 查询</h2>
     <div class="rows toollist">

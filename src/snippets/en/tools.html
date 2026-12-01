@@ -3,7 +3,23 @@
   <p class="hero__lede">Every JudgeIP tool for IP lookup, leak testing, routing and network diagnostics, grouped by purpose.</p>
 </section>
 
-<div class="groups">
+<div class="tools-filter" data-tools-filter hidden role="search">
+  <label class="sr-only" for="tools-query">Search tools</label>
+  <input id="tools-query" class="tools-filter__input" type="search" data-tools-query placeholder="Search tools and capabilities" autocomplete="off" />
+  <span class="tools-filter__count" data-tools-count aria-live="polite"></span>
+  <div class="tools-filter__categories" role="group" aria-label="Filter by purpose">
+    <button type="button" data-tools-category="all" aria-pressed="true">All</button>
+    <button type="button" data-tools-category="ip" aria-pressed="false">IP lookup</button>
+    <button type="button" data-tools-category="net" aria-pressed="false">Network</button>
+    <button type="button" data-tools-category="leak" aria-pressed="false">Leaks &amp; privacy</button>
+    <button type="button" data-tools-category="ai" aria-pressed="false">AI services</button>
+    <button type="button" data-tools-category="docs" aria-pressed="false">Docs &amp; API</button>
+  </div>
+  <button class="tools-filter__reset" type="button" data-tools-reset hidden>Clear filters</button>
+  <p class="tools-filter__empty" data-tools-empty hidden>No matching tools. Try another keyword or clear the filters.</p>
+</div>
+
+<div class="groups" data-tools-list>
   <section class="group" id="ip">
     <h2 class="group__title">IP lookup</h2>
     <div class="rows toollist">

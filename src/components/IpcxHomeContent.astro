@@ -4,7 +4,6 @@ import { getLang, localePath } from '../lib/i18n';
 import { formatDelta } from '../lib/score-rules';
 import { limitedNotice } from '../lib/lookup-en';
 import SiteStatsBar from './SiteStatsBar.astro';
-import { getLiveServiceStatuses } from '../lib/status-agg';
 
 const lang = getLang(Astro.locals);
 const t = (zh: string, en: string) => (lang === 'en' ? en : zh);
@@ -18,8 +17,6 @@ interface Props {
 }
 
 const { info, isSelf, queryValue = '', errorMsg: queryError = '' } = Astro.props;
-// 服务状态快照有 5 分钟服务端缓存，叠加进首页成本极低
-const serviceStatus = isSelf ? await getLiveServiceStatuses(lang) : null;
 const errorMsg = queryError || limitedNotice(info, lang);
 const encodedIp = encodeURIComponent(info.ip);
 
@@ -58,7 +55,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
 <!-- Section Jump Bar + Compact Search (ipfinal style) -->
 <div class="secnav">
   <div class="secnav__links" role="navigation" aria-label={t('本页模块导航', 'Section jump links')}>
-    <a class="secnav__link is-active" href="#ip-hero">
+    <a class="secnav__link" href="#ip-hero">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.2"></circle><path d="M8 7.2v4M8 4.9v.2" stroke-linecap="round"></path></svg>
       <span>{t('IP 信息', 'IP Info')}</span>
     </a>
@@ -571,13 +568,13 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
         </span>
       </div>
       <div class="exitlat" data-exitlat>
-        <p class="exitlat__hint" data-exitlat-hint>{t('正在探测你的出口到常用服务的延迟…', 'Probing latency from your exit to common services…')}</p>
+        <p class="exitlat__hint" data-exitlat-hint>{t('接近此面板时探测出口延迟，需要 JavaScript。', 'Exit latency is probed when this panel is nearby. JavaScript is required.')}</p>
         <ul class="exitlat__grid" data-exitlat-grid></ul>
       </div>
     </section>
   )}
 
-  {serviceStatus && (
+  {isSelf && (
     <section class="panel" id="service-status-mini" data-self-only>
       <div class="panel__head">
         <h2 class="panel__title">
@@ -588,25 +585,20 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
           <a href={lp('/status')}>{t('全部服务 ›', 'All services ›')}</a>
         </span>
       </div>
-      <div class="svcmini">
+      <div class="svcmini" data-service-status aria-live="polite" aria-busy="false">
         <div class="svcmini__numbers">
-          <span class={`svcmini__big mono ${serviceStatus.badCount > 0 ? 'is-warn' : 'is-good'}`}>
-            {serviceStatus.okCount}<span class="svcmini__total">/{serviceStatus.total}</span>
-          </span>
-          <span class="svcmini__cap">{t('服务运行正常', 'services operational')}</span>
+          <span class="svcmini__big mono is-muted" data-status-count>—<span class="svcmini__total">/—</span></span>
+          <span class="svcmini__cap" data-status-summary>{t('接近此面板时读取官方状态，或打开全部服务。', 'Official status loads when this panel is nearby, or open All services.')}</span>
         </div>
-        {serviceStatus.badCount > 0 ? (
-          <ul class="svcmini__issues">
-            {serviceStatus.badItems.slice(0, 3).map((item) => (
-              <li class="svcmini__issue">
-                <span class="svcmini__name">{item.name}</span>
-                <span class={`tag ${item.tone === 'bad' ? 'tag--leak' : 'tag--warn'}`}>{item.tagText}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p class="svcmini__allclear">{t('各服务官方状态页均未报告故障', 'No service reports an outage on its official status page')}</p>
-        )}
+        <ul class="svcmini__issues" data-status-issues hidden></ul>
+        <p class="svcmini__allclear" data-status-allclear hidden></p>
+        <p class="svcmini__error" data-status-error hidden>{t('暂时无法读取状态，稍后重试或打开完整状态页。', 'Status is temporarily unavailable. Try again or open the full status page.')}</p>
+        <div class="svcmini__foot">
+          <span class="svcmini__updated" data-status-updated>{t('等待更新', 'Waiting for update')}</span>
+          <button class="svcmini__refresh" type="button" data-status-refresh hidden aria-label={t('刷新服务状态', 'Refresh service status')} title={t('刷新服务状态', 'Refresh service status')}>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.3 8A6.5 6.5 0 0 0 5 4.2L3.5 6"></path><path d="M3.5 2.8V6H6.7M3.7 12A6.5 6.5 0 0 0 15 15.8l1.5-1.8"></path><path d="M16.5 17.2V14h-3.2"></path></svg>
+          </button>
+        </div>
       </div>
     </section>
   )}

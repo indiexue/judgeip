@@ -71,6 +71,14 @@
   backdrop-filter: blur(4px);
 }
 
+@media (max-width: 760px), (prefers-reduced-transparency: reduce) {
+  .cmdk-backdrop {
+    background: rgba(0, 0, 0, 0.72);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 .cmdk-backdrop[hidden] {
   display: none;
 }

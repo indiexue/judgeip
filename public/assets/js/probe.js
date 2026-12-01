@@ -53,7 +53,7 @@
   /* ------------------------------------------------------------ 请求
 
      限时 fetch。成功 resolve({response, ms})；失败 reject({kind, ms})：
-       kind = 'timeout' 超时 | 'csp' 被本页 CSP 拦下 | 'error' 其余网络错误（DNS、重置、证书、跨域被拒）。
+       kind = 'timeout' 超时 | 'cancelled' 调用方取消 | 'csp' 被本页 CSP 拦下 | 'error' 其余网络错误（DNS、重置、证书、跨域被拒）。
      凭据一律不带（credentials:'omit'）：既不把访客在这些站点上的 Cookie 送出去，
      也让对方的 Access-Control-Allow-Origin: * 生效（带凭据的请求不认通配）。
      不带任何自定义请求头：一加就会触发 CORS 预检，不少站点的 OPTIONS 直接 404，探测就白做了。 */
@@ -66,6 +66,7 @@
     if (!opts.referrerPolicy) opts.referrerPolicy = 'no-referrer';
 
     var limit = timeoutMs || 6000;
+    var signal = opts.signal;
     var controller = window.AbortController ? new AbortController() : null;
     if (controller) opts.signal = controller.signal;
 
@@ -73,23 +74,37 @@
 
     return new Promise(function (resolve, reject) {
       var settled = false;
+      var timer = null;
 
-      var timer = window.setTimeout(function () {
-        if (settled) return;
-        settled = true;
-        if (controller) controller.abort();
-        reject({ kind: 'timeout', ms: Math.round(P.now() - started) });
-      }, limit);
-
-      window.fetch(url, opts).then(function (response) {
-        if (settled) return;
-        settled = true;
+      function cleanup() {
         window.clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', cancel);
+      }
+      function fail(kind) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (controller) controller.abort();
+        reject({ kind: kind, ms: Math.round(P.now() - started) });
+      }
+      function cancel() { fail('cancelled'); }
+
+      /* 调用方的离页取消与本次请求的超时都生效，不覆盖外部 signal。 */
+      if (signal && signal.aborted) { cancel(); return; }
+      if (signal) signal.addEventListener('abort', cancel);
+      timer = window.setTimeout(function () { fail('timeout'); }, limit);
+
+      Promise.resolve().then(function () {
+        if (!settled) return window.fetch(url, opts);
+      }).then(function (response) {
+        if (settled) return;
+        settled = true;
+        cleanup();
         resolve({ response: response, ms: Math.round(P.now() - started) });
       }, function () {
         if (settled) return;
         settled = true;
-        window.clearTimeout(timer);
+        cleanup();
         var ms = Math.round(P.now() - started);
         /* violation 事件与 fetch 的拒绝谁先到不确定，等一拍再查 */
         window.setTimeout(function () {

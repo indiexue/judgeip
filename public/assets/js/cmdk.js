@@ -5,6 +5,9 @@
 (function () {
   'use strict';
 
+  /* 超时后的旧请求可能晚于重试执行，不能覆盖已挂载的 API 或重复绑定。 */
+  if (window.JudgeCmdk && typeof window.JudgeCmdk.open === 'function') return;
+
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
   /* 全站页面与工具目录（中英文标题、说明、搜索关键词与分组） */
