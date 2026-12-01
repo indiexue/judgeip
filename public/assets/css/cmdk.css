@@ -213,6 +213,9 @@
 
 .cmdk-item__meta {
   flex-shrink: 0;
+  max-width: 50%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-mute);
