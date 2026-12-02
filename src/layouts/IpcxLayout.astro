@@ -60,7 +60,7 @@ const switchHref = (en ? basePath : localePath(basePath, 'en')) + search;
 
 const isLeakActive = ['/webrtc', '/dnsleak', '/fingerprint', '/headers'].includes(activeNav);
 const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping', '/mtr', '/speedtest', '/dns-check'].includes(activeNav);
-const isToolsActive = ['/tools', '/platforms', '/compare', '/gemini', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
+const isToolsActive = ['/tools', '/platforms', '/compare', '/batch', '/gemini', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
 
 const topNav = [
   { path: '/', label: t('首页', 'Home') },
@@ -107,6 +107,7 @@ const navGroups = [
     wide: true,
     items: [
       { path: '/compare', label: t('多 IP 对比', 'Compare IPs'), desc: t('最多 6 个 IP 并排对比加减分', 'Side-by-side score & factor diff') },
+      { path: '/batch', label: t('批量 IP 筛查', 'Batch Screen'), desc: t('一次检测 20 条 IP 并导出 CSV', 'Screen up to 20 IPs & export CSV') },
       { path: '/gemini', label: t('Gemini · AI Studio', 'Gemini · AI Studio'), desc: t('Gemini 网页、AI Studio、API 与 NotebookLM', 'Gemini Web, AI Studio, API & NotebookLM') },
       { path: '/ai', label: t('AI 解锁检测', 'AI Access'), desc: t('ChatGPT / Claude / Gemini 可用性', 'AI service egress & region check') },
       { path: '/pricing', label: t('AI 价格对比', 'AI Pricing'), desc: t('哪个区订阅最便宜', 'Cheapest regions for AI subscriptions') },

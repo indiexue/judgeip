@@ -198,11 +198,17 @@ const markdownSnippet = `[![JudgeIP ${info.ip}](${imageUrl})](${shareReportUrl})
       }
 
       if (maskBtn && svgIp) {
-        maskBtn.addEventListener('click', function () {
-          masked = !masked;
+        function applyMask(state) {
+          masked = state;
           svgIp.textContent = masked ? maskIp(fullIp) : fullIp;
           maskBtn.textContent = masked ? T('显示完整 IP', 'Show full IP') : T('隐藏部分 IP', 'Mask IP');
+        }
+        maskBtn.addEventListener('click', function () {
+          applyMask(!masked);
         });
+        if (new URLSearchParams(window.location.search).get('mask') === '1') {
+          applyMask(true);
+        }
       }
 
       if (dlBtn && svgEl) {

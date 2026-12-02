@@ -467,6 +467,20 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     if (!info.isBogon && !isSelfMode) {
       refreshMultiGeo(info.ip);
     }
+
+    var shareUrlBtn = document.getElementById('copy-share-link');
+    if (shareUrlBtn) {
+      var shareUrl = window.location.origin + lp('/?ip=' + encodeURIComponent(info.ip));
+      shareUrlBtn.setAttribute('data-copy', shareUrl);
+    }
+    var maskedCardLink = document.getElementById('share-card-masked-link');
+    if (maskedCardLink) {
+      maskedCardLink.setAttribute('href', lp('/card?ip=' + encodeURIComponent(info.ip) + '&mask=1'));
+    }
+
+    try {
+      window.dispatchEvent(new CustomEvent('judgeip:report', { detail: { info: info, isSelf: isSelfMode } }));
+    } catch (e) {}
   }
 
   function enterLoading() {

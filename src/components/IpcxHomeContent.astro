@@ -500,6 +500,18 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.8"></rect><path d="M4.8 6.5h4M4.8 9.2h6.4" stroke-linecap="round"></path></svg>
         <span>{t('截图分享卡', 'Share Card')}</span>
       </a>
+      <a class="foot-act" id="share-card-masked-link" href={lp(`/card?ip=${encodedIp}&mask=1`)} title={t('生成隐藏末段 IP 的脱敏分享卡片', 'Generate a masked IP share card')}>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.8"></rect><path d="M5 8h6M3 3l10 10" stroke-linecap="round"></path></svg>
+        <span>{t('脱敏卡片', 'Masked Card')}</span>
+      </a>
+      <button class="foot-act copy" id="copy-share-link" type="button" data-copy={`https://judgeip.com${lp(`/?ip=${encodedIp}`)}`} data-copy-done={t('已复制链接', 'Link Copied')} title={t('复制可分享的报告直达链接', 'Copy canonical shareable report URL')}>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l1.8-1.8a3 3 0 1 0-4.2-4.2L7.5 4.3M9.2 6.8a3 3 0 0 0-4.2 0L3.2 8.6a3 3 0 1 0 4.2 4.2l1.1-1.1" stroke-linecap="round"></path></svg>
+        <span class="copy__label">{t('复制报告链接', 'Share Link')}</span>
+      </button>
+      <a class="foot-act" href={lp('/batch')} title={t('一次批量筛查多条 IP 并导出 CSV', 'Batch screen multiple IPs & export CSV')}>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7M11.5 10.5v3M10 12h3" stroke-linecap="round"></path></svg>
+        <span>{t('批量筛查', 'Batch')}</span>
+      </a>
       <button class="foot-act" type="button" data-ip-refresh title={t('绕过缓存重新聚合全部数据源', 'Bypass cache and re-query all sources')}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.5-3.8M13.5 2.8v3h-3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         <span>{t('重新聚合', 'Re-query')}</span>
@@ -527,6 +539,63 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
 
 <!-- Main Stacked & Bento Sections -->
 <div class="groups groups--bento">
+  <!-- 本机环境一致性体检（仅自检时显示，纯前端探测） -->
+  <section class="panel group--span2" id="env-consistency" hidden>
+    <div class="panel__head">
+      <h2 class="panel__title">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.8l5 2.2v3.7c0 3.1-2.1 5.5-5 6.3-2.9-.8-5-3.2-5-6.3V4l5-2.2z"></path><path d="m5.8 8 1.6 1.6 3-3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        {t('本机环境一致性体检', 'Environment Consistency Check')}
+      </h2>
+      <span class="panel__sub">
+        {t('纯浏览器端实时比对 · ', 'Live browser-side check · ')}
+        <a href={lp('/dns')}>{t('DNS 泄露检测 ›', 'DNS leak test ›')}</a>
+        {' · '}
+        <a href={lp('/webrtc')}>{t('WebRTC 详情 ›', 'WebRTC details ›')}</a>
+      </span>
+    </div>
+    <div class="env-grid">
+      <div class="env-item">
+        <span class="env-item__k">{t('WebRTC 真实 IP', 'WebRTC IP')}</span>
+        <span class="env-item__v" data-env-webrtc><span class="geo__note">{t('等待检测…', 'Waiting…')}</span></span>
+      </div>
+      <div class="env-item">
+        <span class="env-item__k">{t('浏览器时区 vs IP', 'Timezone vs IP')}</span>
+        <span class="env-item__v" data-env-tz><span class="geo__note">{t('等待检测…', 'Waiting…')}</span></span>
+      </div>
+      <div class="env-item">
+        <span class="env-item__k">{t('浏览器语言 vs 国家', 'Language vs Country')}</span>
+        <span class="env-item__v" data-env-lang><span class="geo__note">{t('等待检测…', 'Waiting…')}</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 场景化异常修复建议（命中风控/代理/黑名单/环境不一致时自动展开条目） -->
+  <section class="panel group--span2" id="fix-guides-panel" hidden>
+    <div class="panel__head">
+      <h2 class="panel__title">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10.5 2.5a3 3 0 0 0-3.8 3.8L2.5 10.5a1.4 1.4 0 1 0 2 2l4.2-4.2a3 3 0 0 0 3.8-3.8l-1.7 1.7-1.5-1.5 1.2-2.2z" stroke-linejoin="round"></path></svg>
+        {t('针对当前异常的修复建议', 'Actionable Fix Guides')}
+      </h2>
+      <span class="panel__sub">{t('仅在检测到风险或环境不一致时显示，点击展开排障步骤', 'Shown when risks or mismatches are detected · click to expand')}</span>
+    </div>
+    <div class="fix-guides" data-fix-guides-list></div>
+  </section>
+
+  <!-- 本地查询历史 + 备注标签 + 多节点对比（仅存于本机 localStorage） -->
+  <section class="panel group--span2" id="ip-history-panel" hidden>
+    <div class="panel__head">
+      <h2 class="panel__title">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.8V8l2.2 1.6" stroke-linecap="round"></path></svg>
+        {t('最近查询记录（本机）', 'Recent Lookups (Local)')}
+      </h2>
+      <div class="ip-hist__actions">
+        <button type="button" class="foot-act is-accent" data-ip-history-compare disabled>{t('勾选 2~6 条对比', 'Select 2–6 to compare')}</button>
+        <button type="button" class="foot-act" data-ip-history-clear>{t('清空记录', 'Clear')}</button>
+      </div>
+    </div>
+    <div class="ip-hist__list" data-ip-history-list></div>
+  </section>
+
   <!-- Full-Width Box: 场景适配 (ipfinal circular ring cards) -->
   <section class="panel group--span2" id="scene-fit" data-public-panel hidden={info.isBogon}>
     <div class="panel__head">
