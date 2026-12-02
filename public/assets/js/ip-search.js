@@ -384,11 +384,15 @@
     }
     setFieldText('protoVersion', 'IPv' + info.version);
     var cliEl = document.querySelector('[data-field="cliCmd"]');
+    var rawCli = 'curl -sL judgeip.com/' + info.ip;
     if (cliEl) {
-      var rawCli = 'curl -sL judgeip.com/' + info.ip;
       cliEl.setAttribute('data-mask-kind', 'text');
       cliEl.setAttribute('data-mask-raw', rawCli);
       cliEl.textContent = rawCli;
+    }
+    var cliCopyBtn = document.getElementById('copy-cli-cmd');
+    if (cliCopyBtn) {
+      cliCopyBtn.setAttribute('data-copy', rawCli);
     }
     setFieldText('eyebrowTag', isSelfMode ? T('当前出口', 'Your Egress') : T('指定查询', 'Queried IP'));
     var backLink = document.querySelector('[data-field="backMyIp"]');
@@ -548,12 +552,21 @@
     }
 
     var scoreSpectrum = document.querySelector('[data-field="scoreSpectrum"]');
-    if (scoreSpectrum) scoreSpectrum.hidden = info.hasThreat === null;
+    var hasScore = typeof info.score === 'number';
+    var isPartialSpectrum = hasScore && info.hasThreat === null;
+    if (scoreSpectrum) {
+      scoreSpectrum.hidden = !hasScore;
+      scoreSpectrum.classList.toggle('is-partial', isPartialSpectrum);
+    }
+    var spectrumNote = document.querySelector('[data-field="spectrumNote"]');
+    if (spectrumNote) {
+      spectrumNote.hidden = !isPartialSpectrum;
+    }
     var specEl = document.querySelector('[data-field="spectrumThumb"]');
     if (specEl) {
       var oldThumb = specEl.querySelector('.spectrum__thumb');
       if (oldThumb) oldThumb.remove();
-      if (typeof info.score === 'number') {
+      if (hasScore) {
         var thumb = document.createElement('span');
         thumb.className = 'spectrum__thumb is-' + tier.cls;
         thumb.style.left = Math.max(2, Math.min(98, Number(info.score))) + '%';

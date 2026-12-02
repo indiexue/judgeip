@@ -11,6 +11,7 @@
     '/assets/js/boot.js': true,
     '/assets/js/app.js': true,
     '/assets/js/spa.js': true,
+    '/assets/js/stats.js': true,
     '/assets/js/cmdk.js': true,
     '/assets/js/probe.js': true,
     '/assets/js/history.js': true,

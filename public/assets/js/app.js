@@ -1149,7 +1149,55 @@
       }
     };
     scanFavicons();
+
+    /* Hero bottom action bar "More" dropdown menu ([data-hero-more]) */
+    var closeHeroMore = function (except) {
+      var boxes = document.querySelectorAll('[data-hero-more]');
+      for (var i = 0; i < boxes.length; i++) {
+        if (boxes[i] === except) continue;
+        boxes[i].classList.remove('is-open');
+        var t = boxes[i].querySelector('[data-hero-more-toggle]');
+        var m = boxes[i].querySelector('.foot-more__menu');
+        if (t) t.setAttribute('aria-expanded', 'false');
+        if (m) m.hidden = true;
+      }
+    };
+
+    document.addEventListener('click', function (event) {
+      var toggle = event.target.closest && event.target.closest('[data-hero-more-toggle]');
+      if (toggle) {
+        var box = toggle.closest('[data-hero-more]');
+        var menu = box && box.querySelector('.foot-more__menu');
+        if (!box || !menu) return;
+        event.preventDefault();
+        var willOpen = menu.hidden;
+        closeHeroMore(box);
+        menu.hidden = !willOpen;
+        box.classList.toggle('is-open', willOpen);
+        toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        return;
+      }
+      var item = event.target.closest && event.target.closest('[data-hero-more] .foot-more__item');
+      if (item) {
+        closeHeroMore(null);
+        return;
+      }
+      if (!event.target.closest || !event.target.closest('[data-hero-more]')) {
+        closeHeroMore(null);
+      }
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      var openBox = document.querySelector('[data-hero-more].is-open');
+      if (!openBox) return;
+      var t = openBox.querySelector('[data-hero-more-toggle]');
+      closeHeroMore(null);
+      if (t) t.focus();
+    });
+
     document.addEventListener('judgeip:after-swap', function (event) {
+      closeHeroMore(null);
       if (event.detail && event.detail.langChanged) {
         initNavbarControls();
         initNavGroups();

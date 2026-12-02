@@ -3,7 +3,6 @@ import { STREAM_SOURCES, type HomeIpLookupResult } from '../lib/ipcx-lookup';
 import { getLang, localePath } from '../lib/i18n';
 import { formatDelta } from '../lib/score-rules';
 import { limitedNotice } from '../lib/lookup-en';
-import SiteStatsBar from './SiteStatsBar.astro';
 
 const lang = getLang(Astro.locals);
 const t = (zh: string, en: string) => (lang === 'en' ? en : zh);
@@ -131,8 +130,6 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
   <span data-search-error-text>{errorMsg}</span>
 </p>
 
-<SiteStatsBar />
-
 <!-- Unified Hero Inspection Box (ipfinal style) -->
 <section class:list={['hero-box', 'current', { 'is-boot-loading': bootLoading }]} id="ip-hero" data-current-card data-is-self={isSelf ? '1' : '0'} data-initial-version={String(info.version)}>
   <!-- Top IP Strip -->
@@ -256,7 +253,12 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
       <div class="hero-score__skel" aria-hidden="true"></div>
 
       <!-- 6-Segment Spectrum Bar (0-30-50-68-80-90-99) -->
-      <div class="spectrum" data-field="scoreSpectrum" aria-hidden="true" hidden={info.hasThreat === null}>
+      <div
+        class:list={['spectrum', { 'is-partial': info.score !== null && info.hasThreat === null }]}
+        data-field="scoreSpectrum"
+        aria-hidden="true"
+        hidden={info.score === null}
+      >
         <div class="spectrum__bar" data-field="spectrumThumb">
           <span class="spectrum__seg spectrum__seg--1"></span>
           <span class="spectrum__seg spectrum__seg--2"></span>
@@ -285,6 +287,9 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
           <span>{t('良好', 'Good')}</span>
           <span>{t('优', 'Excellent')}</span>
         </div>
+        <p class="spectrum__note" data-field="spectrumNote" hidden={info.score === null || info.hasThreat !== null}>
+          {t('基于当前已返回来源', 'Based on currently returned sources')}
+        </p>
       </div>
 
       <!-- Concise Deduction / Signal Bullets -->
@@ -617,10 +622,6 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect><path d="M3.5 10.5h-.5A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5"></path></svg>
         <span class="copy__label">{t('复制 IP', 'Copy IP')}</span>
       </button>
-      <a class="foot-act" id="share-card-link" href={lp(`/card?ip=${encodedIp}`)}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.8"></rect><path d="M4.8 6.5h4M4.8 9.2h6.4" stroke-linecap="round"></path></svg>
-        <span>{t('截图分享卡', 'Share Card')}</span>
-      </a>
       <a class="foot-act" id="share-card-masked-link" href={lp(`/card?ip=${encodedIp}&mask=1`)} title={t('生成隐藏末段 IP 的脱敏分享卡片', 'Generate a masked IP share card')}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.8"></rect><path d="M5 8h6M3 3l10 10" stroke-linecap="round"></path></svg>
         <span>{t('脱敏卡片', 'Masked Card')}</span>
@@ -629,32 +630,64 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l1.8-1.8a3 3 0 1 0-4.2-4.2L7.5 4.3M9.2 6.8a3 3 0 0 0-4.2 0L3.2 8.6a3 3 0 1 0 4.2 4.2l1.1-1.1" stroke-linecap="round"></path></svg>
         <span class="copy__label">{t('复制报告链接', 'Share Link')}</span>
       </button>
-      <a class="foot-act" href={lp('/batch')} title={t('一次批量筛查多条 IP 并导出 CSV', 'Batch screen multiple IPs & export CSV')}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7M11.5 10.5v3M10 12h3" stroke-linecap="round"></path></svg>
-        <span>{t('批量筛查', 'Batch')}</span>
-      </a>
       <button class="foot-act" type="button" data-ip-refresh title={t('绕过缓存重新聚合全部数据源', 'Bypass cache and re-query all sources')}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.5-3.8M13.5 2.8v3h-3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         <span>{t('重新聚合', 'Re-query')}</span>
       </button>
-      <a class="foot-act" id="platforms-check-link" href={lp(`/platforms?ip=${encodedIp}`)}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2.5" width="5" height="5" rx="1"></rect><rect x="9" y="2.5" width="5" height="5" rx="1"></rect><rect x="2" y="9" width="5" height="5" rx="1"></rect><rect x="9" y="9" width="5" height="5" rx="1"></rect></svg>
-        <span>{t('24 平台判定', '24 Platforms')}</span>
-      </a>
-      <a class="foot-act" id="compare-ips-link" href={lp(`/compare?ips=${encodedIp},8.8.8.8,1.1.1.1`)}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 2.5v11M11 2.5v11M2 6h12M2 10h12" stroke-linecap="round"></path></svg>
-        <span>{t('多 IP 对比', 'Compare')}</span>
-      </a>
-      {isSelf && (
-        <a class="foot-act" href={lp('/check')}>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.8l5 2.2v3.7c0 3.1-2.1 5.5-5 6.3-2.9-.8-5-3.2-5-6.3V4l5-2.2z"></path><path d="m5.8 8 1.6 1.6 3-3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-          <span>{t('6 项环境体检', 'Env Checkup')}</span>
-        </a>
-      )}
+
+      <div class="foot-more" data-hero-more>
+        <button
+          class="foot-act foot-more__toggle"
+          type="button"
+          data-hero-more-toggle
+          aria-expanded="false"
+          aria-haspopup="menu"
+          aria-controls="hero-more-menu"
+        >
+          <span>{t('更多', 'More')}</span>
+          <svg class="foot-more__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </button>
+        <div class="foot-more__menu" id="hero-more-menu" role="menu" hidden>
+          <a class="foot-more__item" id="share-card-link" role="menuitem" href={lp(`/card?ip=${encodedIp}`)}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.8"></rect><path d="M4.8 6.5h4M4.8 9.2h6.4" stroke-linecap="round"></path></svg>
+            <span>{t('截图分享卡', 'Share Card')}</span>
+          </a>
+          <a class="foot-more__item" role="menuitem" href={lp('/batch')} title={t('一次批量筛查多条 IP 并导出 CSV', 'Batch screen multiple IPs & export CSV')}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7M11.5 10.5v3M10 12h3" stroke-linecap="round"></path></svg>
+            <span>{t('批量筛查', 'Batch Screen')}</span>
+          </a>
+          <a class="foot-more__item" id="platforms-check-link" role="menuitem" href={lp(`/platforms?ip=${encodedIp}`)}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2.5" width="5" height="5" rx="1"></rect><rect x="9" y="2.5" width="5" height="5" rx="1"></rect><rect x="2" y="9" width="5" height="5" rx="1"></rect><rect x="9" y="9" width="5" height="5" rx="1"></rect></svg>
+            <span>{t('24 平台判定', '24 Platforms')}</span>
+          </a>
+          <a class="foot-more__item" id="compare-ips-link" role="menuitem" href={lp(`/compare?ips=${encodedIp},8.8.8.8,1.1.1.1`)}>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 2.5v11M11 2.5v11M2 6h12M2 10h12" stroke-linecap="round"></path></svg>
+            <span>{t('多 IP 对比', 'Compare IPs')}</span>
+          </a>
+          {isSelf && (
+            <a class="foot-more__item" role="menuitem" href={lp('/check')}>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.8l5 2.2v3.7c0 3.1-2.1 5.5-5 6.3-2.9-.8-5-3.2-5-6.3V4l5-2.2z"></path><path d="m5.8 8 1.6 1.6 3-3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              <span>{t('6 项环境体检', 'Env Checkup')}</span>
+            </a>
+          )}
+        </div>
+      </div>
     </div>
-    <span class="hero-box__stamp mono" data-field="cliCmd" data-mask-kind="text">
-      curl -sL judgeip.com/{info.ip}
-    </span>
+    <button
+      class="hero-box__cli copy"
+      id="copy-cli-cmd"
+      type="button"
+      data-copy={`curl -sL judgeip.com/${info.ip}`}
+      data-copy-done={t('已复制', 'Copied')}
+      title={t('复制终端查询命令', 'Copy CLI curl command')}
+    >
+      <span class="hero-box__cli-prompt mono" aria-hidden="true">$</span>
+      <span class="hero-box__cli-cmd mono" data-field="cliCmd" data-mask-kind="text">curl -sL judgeip.com/{info.ip}</span>
+      <span class="hero-box__cli-action">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect><path d="M3.5 10.5h-.5A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5"></path></svg>
+        <span class="copy__label">{t('复制', 'Copy')}</span>
+      </span>
+    </button>
   </div>
 </section>
 

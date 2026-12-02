@@ -1,5 +1,6 @@
 ---
 import { getLang, localePath, splitLocale, type Lang } from '../lib/i18n';
+import SiteStatsBar from '../components/SiteStatsBar.astro';
 
 interface Props {
   title: string;
@@ -58,17 +59,14 @@ const canonicalUrl = en ? enUrl : zhUrl;
 const search = Astro.url.search || '';
 const switchHref = (en ? basePath : localePath(basePath, 'en')) + search;
 
-const isLeakActive = ['/webrtc', '/dnsleak', '/fingerprint', '/headers'].includes(activeNav);
+const isLeakActive = ['/check', '/webrtc', '/dnsleak', '/fingerprint', '/headers'].includes(activeNav);
 const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping', '/mtr', '/speedtest', '/dns-check'].includes(activeNav);
-const isToolsActive = ['/tools', '/platforms', '/compare', '/batch', '/gemini', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
+const isToolsActive = ['/tools', '/platforms', '/compare', '/batch', '/claude', '/gpt', '/gemini', '/ai', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
 
 const topNav = [
   { path: '/', label: t('首页', 'Home') },
   { path: '/egress', label: t('我的出口', 'My Egress') },
   { path: '/platforms', label: t('平台检测', 'Platforms') },
-  { path: '/claude', label: t('Claude 检测', 'Claude') },
-  { path: '/gpt', label: t('GPT 检测', 'GPT') },
-  { path: '/check', label: t('环境体检', 'Checkup') },
 ];
 
 const navGroups = [
@@ -90,10 +88,11 @@ const navGroups = [
   },
   {
     label: t('泄漏与指纹', 'Leaks'),
-    path: '/webrtc',
+    path: '/check',
     active: isLeakActive,
     wide: false,
     items: [
+      { path: '/check', label: t('环境体检', 'Env Checkup'), desc: t('6 项隐私、分流与泄露一站核验', '6-point leak, routing & browser checkup') },
       { path: '/webrtc', label: t('WebRTC 泄漏', 'WebRTC Leak'), desc: t('STUN 候选公网与内网地址', 'STUN candidate public & local IPs') },
       { path: '/dnsleak', label: t('DNS 泄漏检测', 'DNS Leak'), desc: t('递归解析器归属与跨区检查', 'Resolver ownership & region check') },
       { path: '/fingerprint', label: t('浏览器指纹', 'Fingerprint'), desc: t('Canvas / WebGL / TLS 一致性', 'Canvas, WebGL & TLS signals') },
@@ -106,10 +105,12 @@ const navGroups = [
     active: isToolsActive && activeNav !== '/platforms',
     wide: true,
     items: [
-      { path: '/compare', label: t('多 IP 对比', 'Compare IPs'), desc: t('最多 6 个 IP 并排对比加减分', 'Side-by-side score & factor diff') },
-      { path: '/batch', label: t('批量 IP 筛查', 'Batch Screen'), desc: t('一次检测 20 条 IP 并导出 CSV', 'Screen up to 20 IPs & export CSV') },
+      { path: '/claude', label: t('Claude 检测', 'Claude Check'), desc: t('浏览器时区、语言与送中风控信号', 'Browser locale & region-flag risk check') },
+      { path: '/gpt', label: t('GPT · Codex 检测', 'GPT · Codex'), desc: t('ChatGPT 网页、登录与 API 分出口检查', 'Separate ChatGPT web, auth & API exits') },
       { path: '/gemini', label: t('Gemini · AI Studio', 'Gemini · AI Studio'), desc: t('Gemini 网页、AI Studio、API 与 NotebookLM', 'Gemini Web, AI Studio, API & NotebookLM') },
       { path: '/ai', label: t('AI 解锁检测', 'AI Access'), desc: t('ChatGPT / Claude / Gemini 可用性', 'AI service egress & region check') },
+      { path: '/compare', label: t('多 IP 对比', 'Compare IPs'), desc: t('最多 6 个 IP 并排对比加减分', 'Side-by-side score & factor diff') },
+      { path: '/batch', label: t('批量 IP 筛查', 'Batch Screen'), desc: t('一次检测 20 条 IP 并导出 CSV', 'Screen up to 20 IPs & export CSV') },
       { path: '/pricing', label: t('AI 价格对比', 'AI Pricing'), desc: t('哪个区订阅最便宜', 'Cheapest regions for AI subscriptions') },
       { path: '/asn', label: t('ASN 目录', 'ASN Directory'), desc: t('240+ 住宅/机房/VPN 自治系统检索', 'Search 240+ ISP, hosting & VPN ASNs') },
       { path: '/native-ip', label: t('原生 IP 检测', 'Native IP'), desc: t('RIR 注册国与定位国对比打分', 'Registry vs geolocation country') },
@@ -286,6 +287,7 @@ const footCols = [
     <script is:inline src="/assets/js/boot.js"></script>
     <script is:inline src="/assets/js/app.js" defer></script>
     <script is:inline src="/assets/js/spa.js" defer></script>
+    <script is:inline src="/assets/js/stats.js" defer></script>
     <script is:inline src="/assets/js/cmdk-lazy.js" data-cmdk-js="/assets/js/cmdk.js" data-cmdk-css="/assets/css/cmdk.css" defer></script>
     {extraJs.map((src) => <script is:inline src={src} defer></script>)}
     <script
@@ -448,6 +450,7 @@ const footCols = [
             <p class="foot__about">{t('打开即测、无需注册，查清 IP 纯净度、原始证据、分流与泄露。', 'Instant IP purity, raw evidence, routing and leak checks — no sign-up.')}</p>
             <div class="foot__meta">
               <span class="foot__cli"><span class="dim">$</span> <span class="mono">curl -sL judgeip.com</span></span>
+              <SiteStatsBar />
               <div class="foot__contact-card">
                 <a class="foot__contact-mail" href="mailto:hi@judgeip.com" title={t('发送邮件给 hi@judgeip.com', 'Email hi@judgeip.com')}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -326,17 +326,29 @@
     }
     setFieldText('protoVersion', 'IPv4');
     var cliEl = document.querySelector('[data-field="cliCmd"]');
+    var rawCli = 'curl -sL judgeip.com/' + v4;
     if (cliEl) {
-      var rawCli = 'curl -sL judgeip.com/' + v4;
       cliEl.setAttribute('data-mask-kind', 'text');
       cliEl.setAttribute('data-mask-raw', rawCli);
       cliEl.textContent = rawCli;
+    }
+    var cliCopyBtn = document.getElementById('copy-cli-cmd');
+    if (cliCopyBtn) {
+      cliCopyBtn.setAttribute('data-copy', rawCli);
     }
     var cardLink = document.getElementById('share-card-link');
     if (cardLink) {
       var rawCardHref = lp('/card') + '?ip=' + encodeURIComponent(v4);
       cardLink.setAttribute('data-raw-href', rawCardHref);
       cardLink.href = rawCardHref;
+    }
+    var maskedCardLink = document.getElementById('share-card-masked-link');
+    if (maskedCardLink) {
+      maskedCardLink.setAttribute('href', lp('/card') + '?ip=' + encodeURIComponent(v4) + '&mask=1');
+    }
+    var shareUrlBtn = document.getElementById('copy-share-link');
+    if (shareUrlBtn) {
+      shareUrlBtn.setAttribute('data-copy', window.location.origin + lp('/?ip=' + encodeURIComponent(v4)));
     }
     var pfLink = document.getElementById('platforms-check-link');
     if (pfLink) pfLink.href = lp('/platforms') + '?ip=' + encodeURIComponent(v4);
@@ -427,12 +439,21 @@
           gradeEl.textContent = typeof info.score === 'number' ? T('等级 ', 'Grade ') + info.grade + ' · ' + confText : T('数据源不可达', 'Unavailable');
         }
         var scoreSpectrum = document.querySelector('[data-field="scoreSpectrum"]');
-        if (scoreSpectrum) scoreSpectrum.hidden = info.hasThreat === null;
+        var hasScore = typeof info.score === 'number';
+        var isPartialSpectrum = hasScore && info.hasThreat === null;
+        if (scoreSpectrum) {
+          scoreSpectrum.hidden = !hasScore;
+          scoreSpectrum.classList.toggle('is-partial', isPartialSpectrum);
+        }
+        var spectrumNote = document.querySelector('[data-field="spectrumNote"]');
+        if (spectrumNote) {
+          spectrumNote.hidden = !isPartialSpectrum;
+        }
         var specEl = document.querySelector('[data-field="spectrumThumb"]');
         if (specEl) {
           var oldThumb = specEl.querySelector('.spectrum__thumb');
           if (oldThumb) oldThumb.remove();
-          if (typeof info.score === 'number') {
+          if (hasScore) {
             var thumb = document.createElement('span');
             thumb.className = 'spectrum__thumb is-' + tier.cls;
             thumb.style.left = Math.max(2, Math.min(98, Number(info.score))) + '%';

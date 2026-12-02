@@ -1,6 +1,5 @@
 ---
 import IpcxLayout from "../layouts/IpcxLayout.astro";
-import SiteStatsBar from "../components/SiteStatsBar.astro";
 import zhHtml from "../snippets/gemini.html?raw";
 import enHtml from "../snippets/en/gemini.html?raw";
 import { getLang, pick } from "../lib/i18n";
@@ -31,9 +30,8 @@ const description = pick(
   currentLabel={pick(lang, 'Gemini 检测', 'Gemini check')}
   activeNav="/gemini"
   extraCss={["/assets/css/ai.css"]}
-  extraJs={["/assets/js/probe.js", "/assets/js/history.js", "/assets/js/stats.js", "/assets/js/gemini.js"]}
+  extraJs={["/assets/js/probe.js", "/assets/js/history.js", "/assets/js/gemini.js"]}
 >
-  <SiteStatsBar />
   <Fragment set:html={html} />
   <script type="application/ld+json" set:html={JSON.stringify({
     '@context': 'https://schema.org',
