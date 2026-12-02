@@ -71,6 +71,76 @@
   var queryGeneration = 0;
   var finishTimer = null;
 
+  /* 浏览器后退专属结果缓存（按页签存 sessionStorage，最多保留 8 条，有效期 30 分钟）。
+     仅在 spa.js 确认本次导航为浏览器“后退”时读取并瞬间恢复 DOM，
+     正常点击、前进、刷新、表单提交、点击「重新聚合」均照常发起流式查询。 */
+  var BACK_CACHE_KEY = 'judgeip_back_report_cache_v1';
+  var BACK_CACHE_TTL_MS = 30 * 60 * 1000;
+  var BACK_CACHE_MAX = 8;
+
+  function buildBackCacheKey(rawTarget, isSelfMode) {
+    var langKey = isEn ? 'en' : 'zh';
+    var normalized = isSelfMode ? 'me' : String(rawTarget || '').trim().toLowerCase();
+    return langKey + '|' + normalized;
+  }
+
+  function readBackCacheMap() {
+    try {
+      var raw = window.sessionStorage.getItem(BACK_CACHE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeBackCacheMap(map) {
+    try {
+      window.sessionStorage.setItem(BACK_CACHE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function saveBackSnapshot(rawTarget, isSelfMode, info) {
+    if (!info || !info.ip || info.lookupStatus === 'limited') return;
+    var map = readBackCacheMap();
+    var now = Date.now();
+    var key = buildBackCacheKey(rawTarget, isSelfMode);
+    map[key] = { info: info, isSelfMode: !!isSelfMode, savedAt: now };
+
+    /* 清理过期项并限制条目上限，避免占满 sessionStorage */
+    var keys = Object.keys(map).filter(function (k) {
+      var entry = map[k];
+      return entry && entry.info && typeof entry.savedAt === 'number' && (now - entry.savedAt) < BACK_CACHE_TTL_MS;
+    });
+    keys.sort(function (a, b) { return (map[b].savedAt || 0) - (map[a].savedAt || 0); });
+    var trimmedMap = {};
+    for (var i = 0; i < Math.min(keys.length, BACK_CACHE_MAX); i++) {
+      trimmedMap[keys[i]] = map[keys[i]];
+    }
+    writeBackCacheMap(trimmedMap);
+  }
+
+  function loadBackSnapshot(rawTarget, isSelfMode) {
+    var map = readBackCacheMap();
+    var entry = map[buildBackCacheKey(rawTarget, isSelfMode)];
+    if (!entry || !entry.info) return null;
+    if (Date.now() - (entry.savedAt || 0) >= BACK_CACHE_TTL_MS) return null;
+    return entry;
+  }
+
+  function restoreFromBackSnapshot(entry, rawTarget) {
+    if (!entry || !entry.info || !heroBox.isConnected) return false;
+    var isSelfMode = !!entry.isSelfMode;
+    heroBox.setAttribute('data-is-self', isSelfMode ? '1' : '0');
+    applyReportToDom(entry.info, isSelfMode);
+    if (searchInput) {
+      searchInput.value = isSelfMode ? '' : (rawTarget && rawTarget !== 'me' ? rawTarget : entry.info.ip);
+    }
+    exitLoading();
+    return true;
+  }
+
   function startElapsedTicker(startedAt) {
     elapsedStartedAt = startedAt;
     if (aggElapsed) aggElapsed.textContent = '0.0s';
@@ -481,6 +551,7 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     try {
       window.dispatchEvent(new CustomEvent('judgeip:report', { detail: { info: info, isSelf: isSelfMode } }));
     } catch (e) {}
+    window.__judgeipLastReport = { info: info, isSelf: isSelfMode, url: window.location.pathname + window.location.search };
   }
 
   function enterLoading() {
@@ -666,12 +737,18 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
       });
     }).then(function (info) {
       if (generation !== queryGeneration || !heroBox.isConnected) return;
+      heroBox.setAttribute('data-is-self', isSelfMode ? '1' : '0');
       applyReportToDom(info, isSelfMode);
+      saveBackSnapshot(isSelfMode ? 'me' : info.ip, isSelfMode, info);
       if (searchInput && !isSelfMode) searchInput.value = info.ip;
       if (!opts.skipHistory && window.history && window.history.pushState) {
         var nextUrl = isSelfMode ? lp('/') : lp('/?ip=' + encodeURIComponent(info.ip));
         if (window.location.pathname + window.location.search !== nextUrl) {
-          window.history.pushState({ ip: isSelfMode ? '' : info.ip }, '', nextUrl);
+          if (window.JudgeSpa && typeof window.JudgeSpa.pushState === 'function') {
+            window.JudgeSpa.pushState({ ip: isSelfMode ? '' : info.ip }, nextUrl);
+          } else {
+            window.history.pushState({ ip: isSelfMode ? '' : info.ip }, '', nextUrl);
+          }
         }
       }
       exitLoading();
@@ -713,7 +790,7 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
 
   var onPopState = function (event) {
     if (!heroBox.isConnected) return;
-    /* 只有回到首页路径（/ 或 /en）才由 ip-search.js 就地流式更新；跨路由后退交给 spa.js */
+    /* 只有回到首页路径（/ 或 /en）才由 ip-search.js 就地更新；跨路由后退交给 spa.js */
     var path = window.location.pathname;
     if (path !== '/' && path !== '/en' && path !== '/en/') return;
     var params = new URLSearchParams(window.location.search);
@@ -721,6 +798,13 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
       ? event.state.ip
       : (params.get('ip') || params.get('q') || '').trim();
     if (searchInput) searchInput.value = q;
+    var isBack = !!(window.JudgeSpa && typeof window.JudgeSpa.consumeBackRestore === 'function' && window.JudgeSpa.consumeBackRestore());
+    if (isBack) {
+      var cached = loadBackSnapshot(q || 'me', !q);
+      if (cached && restoreFromBackSnapshot(cached, q || 'me')) {
+        return;
+      }
+    }
     runStreamQuery(q || 'me', { fresh: false, skipHistory: true });
   };
   window.addEventListener('popstate', onPopState);
@@ -744,13 +828,21 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
   };
   document.addEventListener('judgeip:before-swap', onBeforeSwap);
 
-  /* 首屏不再等待服务端完整聚合；HTML 到达后立即在浏览器中流式补全报告。 */
+  /* 首屏不再等待服务端完整聚合；HTML 到达后立即在浏览器中流式补全报告。
+     但当本次进入明确来自“浏览器后退”且命中有缓存快照时，直接原地恢复上次结果，不再重复触发查询。 */
   var initialParams = new URLSearchParams(window.location.search);
   var initialQuery = (initialParams.get('ip') || initialParams.get('q') || '').trim();
   if (!initialQuery) {
     var pathMatch = window.location.pathname.match(/^\/(?:en\/)?ip\/([^/]+)\/?$/);
     if (pathMatch) {
       try { initialQuery = decodeURIComponent(pathMatch[1]); } catch (e) { initialQuery = pathMatch[1]; }
+    }
+  }
+  var initialIsBack = !!(window.JudgeSpa && typeof window.JudgeSpa.consumeBackRestore === 'function' && window.JudgeSpa.consumeBackRestore());
+  if (initialIsBack) {
+    var cachedEntry = loadBackSnapshot(initialQuery || 'me', !initialQuery);
+    if (cachedEntry && restoreFromBackSnapshot(cachedEntry, initialQuery || 'me')) {
+      return;
     }
   }
   runStreamQuery(initialQuery || 'me', { fresh: false, skipHistory: true, initial: true });

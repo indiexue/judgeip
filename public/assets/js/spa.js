@@ -30,6 +30,79 @@
   var activeNavController = null;
   var navGeneration = 0;
 
+  /* 历史栈单调序号：区分“浏览器后退”与“前进 / 正常点击 / 刷新”。
+     按页签存在 sessionStorage，即使中途发生整页跳转再后退，也能准确判断 idx 变小。 */
+  var HIST_SEQ_KEY = 'judgeip_spa_hist_seq_v1';
+  var HIST_IDX_KEY = 'judgeip_spa_hist_idx_v1';
+
+  function readSessionInt(key, fallback) {
+    try {
+      var raw = window.sessionStorage.getItem(key);
+      if (raw === null || raw === '') return fallback;
+      var n = parseInt(raw, 10);
+      return isNaN(n) ? fallback : n;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeSessionInt(key, value) {
+    try {
+      window.sessionStorage.setItem(key, String(value));
+    } catch (e) {}
+  }
+
+  function nextHistoryIndex() {
+    var base = typeof currentHistoryIndex === 'number' && !isNaN(currentHistoryIndex) ? currentHistoryIndex : 0;
+    var next = Math.max(readSessionInt(HIST_SEQ_KEY, 0), base) + 1;
+    writeSessionInt(HIST_SEQ_KEY, next);
+    return next;
+  }
+
+  function isBrowserBackLoad() {
+    try {
+      var navs = window.performance && window.performance.getEntriesByType
+        ? window.performance.getEntriesByType('navigation')
+        : null;
+      if (navs && navs[0] && navs[0].type === 'back_forward') return true;
+      if (window.performance && window.performance.navigation && window.performance.navigation.type === 2) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  var initialState = window.history.state || {};
+  var prevPersistedIdx = readSessionInt(HIST_IDX_KEY, -1);
+  var initialIdx = typeof initialState._jidx === 'number' ? initialState._jidx : nextHistoryIndex();
+  var currentHistoryIndex = initialIdx;
+  var lastNavigationKind = 'normal';
+
+  if (isBrowserBackLoad() && typeof initialState._jidx === 'number' && prevPersistedIdx > initialState._jidx) {
+    lastNavigationKind = 'back';
+  }
+  writeSessionInt(HIST_IDX_KEY, currentHistoryIndex);
+
+  /* 记录单次浏览器后退标记，供目标页脚本（如 ip-search.js）一次性消费；
+     正常点击、前进、刷新都不会置位。 */
+  var pendingBackRestore = lastNavigationKind === 'back';
+
+  function consumeBackRestore() {
+    if (!pendingBackRestore) return false;
+    pendingBackRestore = false;
+    return true;
+  }
+
+  function buildHistoryState(extra, idx) {
+    return Object.assign({}, extra || {}, { _jidx: idx });
+  }
+
+  function pushHistoryWithIndex(extra, url) {
+    var nextIdx = nextHistoryIndex();
+    currentHistoryIndex = nextIdx;
+    writeSessionInt(HIST_IDX_KEY, currentHistoryIndex);
+    window.history.pushState(buildHistoryState(extra, nextIdx), '', url);
+    return nextIdx;
+  }
+
   /* ---------------------------------------------------------------- 顶部轻量进度条 */
   var bar = document.createElement('div');
   bar.className = 'spa-progress';
@@ -486,9 +559,16 @@
         try { finalObj = new URL(res.finalUrl || targetUrl.href, window.location.href); } catch (e) { finalObj = targetUrl; }
         var pushTarget = finalObj.pathname + finalObj.search + (targetUrl.hash || '');
         if (!opts.skipHistory) {
-          if (opts.replace) window.history.replaceState({ spa: true, url: pushTarget }, '', pushTarget);
-          else window.history.pushState({ spa: true, url: pushTarget }, '', pushTarget);
+          if (opts.replace) {
+            window.history.replaceState(buildHistoryState({ spa: true, url: pushTarget }, currentHistoryIndex), '', pushTarget);
+          } else {
+            pushHistoryWithIndex({ spa: true, url: pushTarget }, pushTarget);
+          }
         }
+
+        /* 只有本次导航明确来自浏览器后退，才允许目标页脚本消费缓存快照 */
+        pendingBackRestore = opts.navKind === 'back';
+        lastNavigationKind = opts.navKind || 'normal';
 
         /* 滚动到顶部或锚点 */
         if (targetUrl.hash) {
@@ -579,17 +659,34 @@
 
   /* 浏览器前进 / 后退 */
   window.addEventListener('popstate', function (event) {
-    /* 首页 ip-search.js 的同页 IP 查询历史由 ip-search.js 自行处理（state.ip 存在且仍在首页） */
-    if (event.state && event.state.ip !== undefined && document.getElementById('ip-hero')) {
+    var st = event.state || {};
+    var targetIdx = typeof st._jidx === 'number' ? st._jidx : -1;
+    var isBack = targetIdx !== -1 && targetIdx < currentHistoryIndex;
+    if (targetIdx !== -1) {
+      currentHistoryIndex = targetIdx;
+      writeSessionInt(HIST_IDX_KEY, currentHistoryIndex);
+    }
+    var navKind = isBack ? 'back' : 'forward';
+    lastNavigationKind = navKind;
+
+    /* 首页 ip-search.js 的同页 IP 查询历史由 ip-search.js 自行处理（仍在首页且目标是 / 或 /en） */
+    var curPath = window.location.pathname;
+    var onHomePath = curPath === '/' || curPath === '/en' || curPath === '/en/';
+    if (onHomePath && document.getElementById('ip-hero') && (st.ip !== undefined || st.spa)) {
+      pendingBackRestore = isBack;
       return;
     }
-    navigate(window.location.href, { skipHistory: true });
+    pendingBackRestore = false;
+    navigate(window.location.href, { skipHistory: true, navKind: navKind });
   });
 
   /* 把当前首屏页面也顺手记进缓存，切换出去再点回首页时能瞬间恢复 */
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
     window.history.replaceState(
-      Object.assign({}, window.history.state || {}, { spa: true, url: window.location.pathname + window.location.search + window.location.hash }),
+      buildHistoryState(
+        Object.assign({}, window.history.state || {}, { spa: true, url: window.location.pathname + window.location.search + window.location.hash }),
+        currentHistoryIndex
+      ),
       ''
     );
   }
@@ -598,6 +695,9 @@
   window.JudgeSpa = {
     navigate: navigate,
     prefetch: prefetch,
-    clearCache: function () { htmlCache.clear(); }
+    clearCache: function () { htmlCache.clear(); },
+    pushState: pushHistoryWithIndex,
+    consumeBackRestore: consumeBackRestore,
+    getLastNavigationKind: function () { return lastNavigationKind; }
   };
 })();

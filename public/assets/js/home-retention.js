@@ -370,10 +370,23 @@
   bindHistoryEvents();
   renderHistoryPanel();
 
-  window.addEventListener('judgeip:report', function (ev) {
+  var onReport = function (ev) {
     var detail = ev && ev.detail;
     if (!detail || !detail.info) return;
     recordLookup(detail.info);
     renderEnvCheck(detail.info, !!detail.isSelf);
-  });
+  };
+  window.addEventListener('judgeip:report', onReport);
+
+  var onBeforeSwap = function () {
+    window.removeEventListener('judgeip:report', onReport);
+    document.removeEventListener('judgeip:before-swap', onBeforeSwap);
+  };
+  document.addEventListener('judgeip:before-swap', onBeforeSwap);
+
+  /* 若 ip-search.js 在本脚本执行前已通过浏览器后退同步恢复了结果，立即补刷历史、体检与修复建议 */
+  if (window.__judgeipLastReport && window.__judgeipLastReport.info &&
+      window.__judgeipLastReport.url === (window.location.pathname + window.location.search)) {
+    renderEnvCheck(window.__judgeipLastReport.info, !!window.__judgeipLastReport.isSelf);
+  }
 })();
