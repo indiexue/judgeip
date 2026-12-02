@@ -453,6 +453,21 @@
 
     setFieldText('isp', info.isp);
     setFieldText('org', info.org);
+    var ispNorm = String(info.isp || '').trim().replace(/\s+/g, ' ');
+    var orgNorm = String(info.org || '').trim().replace(/\s+/g, ' ');
+    var sameIspOrg = !!(ispNorm && orgNorm && ispNorm !== '—' && orgNorm !== '—' && ispNorm.toLowerCase() === orgNorm.toLowerCase());
+    var ispLabelEl = document.querySelector('[data-isp-label]');
+    if (ispLabelEl) {
+      ispLabelEl.textContent = sameIspOrg ? T('运营商 (ISP)/所属机构', 'ISP / Organization') : T('运营商 (ISP)', 'ISP');
+    }
+    var orgRowEl = document.querySelector('[data-org-row]');
+    if (orgRowEl) orgRowEl.hidden = sameIspOrg;
+    var dcBadgeHtml = info.isDatacenter ? '<span class="badge badge--danger">' + T('机房 / IDC', 'IDC / Hosting') + '</span>' : '';
+    var dcMergedEl = document.querySelector('[data-field="datacenterMerged"]');
+    if (dcMergedEl) {
+      dcMergedEl.hidden = !(sameIspOrg && info.isDatacenter);
+      dcMergedEl.innerHTML = sameIspOrg && info.isDatacenter ? ' ' + dcBadgeHtml : '';
+    }
     if (info.asn) {
       setFieldHtml(
         'asn',
@@ -478,32 +493,31 @@
         : '');
     setFieldHtml('rirPrefix', rirPrefixHtml);
 
-    setFieldHtml('datacenter', info.isDatacenter ? '<span class="badge badge--danger">' + T('机房 / IDC', 'IDC / Hosting') + '</span>' : '');
+    setFieldHtml('datacenter', !sameIspOrg ? dcBadgeHtml : '');
     setFieldHtml('threat', '<span class="badge badge--' + (info.hasThreat === null ? 'gray' : info.hasThreat ? 'danger' : 'green') + '">' + esc(info.threatLabel) + '</span>');
     setFieldHtml('proxy', '<span class="badge badge--' + (info.isProxy === null ? 'gray' : info.isProxy ? 'amber' : 'green') + '">' + esc(info.proxyLabel) + '</span>');
 
     var sharingRow = document.querySelector('[data-sharing-row]');
-    if (sharingRow) {
-      var hasSharing = !!(info.deviceSharing || (typeof info.subnetNeighbors === 'number' && info.subnetCidr));
-      sharingRow.hidden = !hasSharing;
-      var shHtml = '';
-      if (info.deviceSharing) {
-        var ds = info.deviceSharing;
-        var dsBadge = ds.tone === 'ok' ? 'green' : ds.tone === 'warn' ? 'amber' : ds.tone === 'leak' ? 'danger' : 'gray';
-        shHtml += '<span class="badge badge--' + dsBadge + '" title="' + esc(isEn ? ds.noteEn : ds.note) + '">' +
-          esc(isEn ? ds.labelEn : ds.label) +
-          (ds.tier === 'unobserved' ? '<span class="micro-badge micro-badge--uncertain">?</span>' : '') +
-          '</span>';
-      }
-      if (typeof info.subnetNeighbors === 'number' && info.subnetCidr) {
-        var nb = info.subnetNeighbors;
-        var nbBadge = nb >= 10 ? 'danger' : nb >= 3 ? 'amber' : nb > 0 ? 'gray' : 'green';
-        shHtml += '<span class="badge badge--' + nbBadge + '" data-mask-kind="text" title="' + esc(T('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')) + '">' +
-          esc(T(info.subnetCidr + ' 同段命中 ' + nb, info.subnetCidr + ' · ' + nb + ' /24 hits')) +
-          '</span>';
-      }
-      setFieldHtml('sharingSubnet', shHtml);
+    var shHtml = '';
+    if (info.deviceSharing) {
+      var ds = info.deviceSharing;
+      var dsBadge = ds.tone === 'ok' ? 'green' : ds.tone === 'warn' ? 'amber' : ds.tone === 'leak' ? 'danger' : 'gray';
+      shHtml += '<span class="badge badge--' + dsBadge + '" title="' + esc(isEn ? ds.noteEn : ds.note) + '">' +
+        esc(isEn ? ds.labelEn : ds.label) +
+        (ds.tier === 'unobserved' ? '<span class="micro-badge micro-badge--uncertain">?</span>' : '') +
+        '</span>';
     }
+    if (typeof info.subnetNeighbors === 'number' && info.subnetCidr) {
+      var nb = info.subnetNeighbors;
+      var nbBadge = nb >= 10 ? 'danger' : nb >= 3 ? 'amber' : nb > 0 ? 'gray' : 'green';
+      shHtml += '<span class="badge badge--' + nbBadge + '" data-mask-kind="text" title="' + esc(T('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')) + '">' +
+        esc(T(info.subnetCidr + ' 同段命中 ' + nb, info.subnetCidr + ' · ' + nb + ' /24 hits')) +
+        '</span>';
+    }
+    if (sharingRow) {
+      sharingRow.hidden = !shHtml;
+    }
+    setFieldHtml('sharingSubnet', shHtml);
 
     setFieldHtml('heroPtr', ptrCell(info, 'current__host mono'));
     renderLookupDetails(info);
@@ -584,12 +598,12 @@
       setFieldHtml('botShare', share
         ? '<span class="botshare"><span class="botshare__human" style="flex: ' + Number(share.human) + ' 1 0">' + T('人类', 'Human') + ' ' + esc(share.human) + '%</span>'
           + '<span class="botshare__bot" style="flex: ' + Number(share.bot) + ' 1 0">' + T('机器', 'Bot') + ' ' + esc(share.bot) + '%</span></span>'
-          + '<span class="geo__note botshare-note">' + esc(T('AS' + share.asn + ' 整体流量 · Cloudflare Radar 近 7 天', 'All AS' + share.asn + ' traffic · Cloudflare Radar, last 7 days')) + '</span>'
+          + '<span class="geo__note botshare-note" title="' + esc(T('AS' + share.asn + ' 整体流量 · Cloudflare Radar 近 7 天', 'All AS' + share.asn + ' traffic · Cloudflare Radar, last 7 days')) + '">' + esc('AS' + share.asn + ' · Radar 7d') + '</span>'
         : '');
     }
     setFieldHtml('postalCode', info.postalCode && info.postalCode !== '—'
       ? '<span class="mono">' + esc(info.postalCode) + '</span>'
-      : '<span class="geo__note">' + T('来源未提供', 'Not provided') + '</span>');
+      : '<span class="geo__note">' + T('无邮编', 'No postcode') + '</span>');
     setFieldHtml('coords', '<span class="mono">' + (info.latitude !== null && info.longitude !== null ? esc(info.latitude + ', ' + info.longitude) : '—') + '</span>');
     setFieldHtml('timezone', '<span class="mono">' + esc(info.timezone) + '</span>' + (info.localTimeHm ? '<span class="dim"> · </span><span class="mono">' + esc(info.localTimeHm) + '</span>' : ''));
     setFieldText('continent', info.continentZh);

@@ -55,6 +55,15 @@ const tier = info.score !== null && info.reputationCoverage !== 'complete' && in
 const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'clamp');
 const sourceDetails = info.sourceDetails ?? [];
 const sourceOkCount = sourceDetails.filter((s) => s.status === 'ok').length;
+
+function isSameIspAndOrg(isp?: string | null, org?: string | null): boolean {
+  const a = String(isp ?? '').trim().replace(/\s+/g, ' ');
+  const b = String(org ?? '').trim().replace(/\s+/g, ' ');
+  if (!a || !b || a === '—' || b === '—') return false;
+  return a.toLowerCase() === b.toLowerCase();
+}
+const sameIspOrg = isSameIspAndOrg(info.isp, info.org);
+const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
 ---
 
 <!-- Section Jump Bar + Compact Search (ipfinal style) -->
@@ -422,19 +431,29 @@ const sourceOkCount = sourceDetails.filter((s) => s.status === 'ok').length;
         </span>
       </div>
 
-      <div class="hero-meta__row">
-        <span class="hero-meta__label">{t('运营商 (ISP)', 'ISP')}</span>
+      <div class="hero-meta__row" data-isp-row>
+        <span class="hero-meta__label" data-isp-label>
+          {sameIspOrg ? t('运营商 (ISP)/所属机构', 'ISP / Organization') : t('运营商 (ISP)', 'ISP')}
+        </span>
         <span class="hero-meta__val">
           <span data-field="isp">{info.isp}</span>
+          <span data-field="datacenterMerged" hidden={!sameIspOrg || !info.isDatacenter}>
+            {sameIspOrg && info.isDatacenter && (
+              <>
+                {' '}
+                <span class="badge badge--danger">{t('机房 / IDC', 'IDC / Hosting')}</span>
+              </>
+            )}
+          </span>
         </span>
       </div>
 
-      <div class="hero-meta__row">
+      <div class="hero-meta__row" data-org-row hidden={sameIspOrg}>
         <span class="hero-meta__label">{t('所属机构', 'Organization')}</span>
         <span class="hero-meta__val">
           <span data-field="org">{info.org}</span>{' '}
           <span data-field="datacenter">
-            {info.isDatacenter && <span class="badge badge--danger">{t('机房 / IDC', 'IDC / Hosting')}</span>}
+            {!sameIspOrg && info.isDatacenter && <span class="badge badge--danger">{t('机房 / IDC', 'IDC / Hosting')}</span>}
           </span>
         </span>
       </div>
@@ -454,7 +473,7 @@ const sourceOkCount = sourceDetails.filter((s) => s.status === 'ok').length;
       </div>
 
       <div class="hero-meta__row">
-        <span class="hero-meta__label">{t('代理与威胁', 'Proxy & Risk')}</span>
+        <span class="hero-meta__label">{t('风险与共享', 'Risk & Sharing')}</span>
         <span class="hero-meta__val tags">
           <span data-field="proxy">
             <span class={`badge badge--${info.isProxy === null ? 'gray' : info.isProxy ? 'amber' : 'green'}`}>{info.proxyLabel}</span>
@@ -462,30 +481,26 @@ const sourceOkCount = sourceDetails.filter((s) => s.status === 'ok').length;
           <span data-field="threat">
             <span class={`badge badge--${info.hasThreat === null ? 'gray' : info.hasThreat ? 'danger' : 'green'}`}>{info.threatLabel}</span>
           </span>
-        </span>
-      </div>
-
-      <div class="hero-meta__row" data-sharing-row hidden={!info.deviceSharing && info.subnetNeighbors === null}>
-        <span class="hero-meta__label">{t('共享与同段', 'Sharing & /24')}</span>
-        <span class="hero-meta__val tags" data-field="sharingSubnet">
-          {info.deviceSharing && (
-            <span
-              class={`badge badge--${info.deviceSharing.tone === 'ok' ? 'green' : info.deviceSharing.tone === 'warn' ? 'amber' : info.deviceSharing.tone === 'leak' ? 'danger' : 'gray'}`}
-              title={lang === 'en' ? info.deviceSharing.noteEn : info.deviceSharing.note}
-            >
-              {lang === 'en' ? info.deviceSharing.labelEn : info.deviceSharing.label}
-              {info.deviceSharing.tier === 'unobserved' && <span class="micro-badge micro-badge--uncertain">?</span>}
-            </span>
-          )}
-          {typeof info.subnetNeighbors === 'number' && info.subnetCidr && (
-            <span
-              class={`badge badge--${info.subnetNeighbors >= 10 ? 'danger' : info.subnetNeighbors >= 3 ? 'amber' : info.subnetNeighbors > 0 ? 'gray' : 'green'}`}
-              data-mask-kind="text"
-              title={t('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')}
-            >
-              {t(`${info.subnetCidr} 同段命中 ${info.subnetNeighbors}`, `${info.subnetCidr} · ${info.subnetNeighbors} /24 hits`)}
-            </span>
-          )}
+          <span class="hero-meta__subtags" data-field="sharingSubnet">
+            {info.deviceSharing && (
+              <span
+                class={`badge badge--${info.deviceSharing.tone === 'ok' ? 'green' : info.deviceSharing.tone === 'warn' ? 'amber' : info.deviceSharing.tone === 'leak' ? 'danger' : 'gray'}`}
+                title={lang === 'en' ? info.deviceSharing.noteEn : info.deviceSharing.note}
+              >
+                {lang === 'en' ? info.deviceSharing.labelEn : info.deviceSharing.label}
+                {info.deviceSharing.tier === 'unobserved' && <span class="micro-badge micro-badge--uncertain">?</span>}
+              </span>
+            )}
+            {typeof info.subnetNeighbors === 'number' && info.subnetCidr && (
+              <span
+                class={`badge badge--${info.subnetNeighbors >= 10 ? 'danger' : info.subnetNeighbors >= 3 ? 'amber' : info.subnetNeighbors > 0 ? 'gray' : 'green'}`}
+                data-mask-kind="text"
+                title={t('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')}
+              >
+                {t(`${info.subnetCidr} 同段命中 ${info.subnetNeighbors}`, `${info.subnetCidr} · ${info.subnetNeighbors} /24 hits`)}
+              </span>
+            )}
+          </span>
         </span>
       </div>
 
@@ -511,34 +526,41 @@ const sourceOkCount = sourceDetails.filter((s) => s.status === 'ok').length;
 
       <div class="hero-meta__row" data-botshare-row hidden={!info.asnTraffic}>
         <span class="hero-meta__label">{t('人机比例', 'Human / bot')}</span>
-        <span class="hero-meta__val" data-field="botShare">
+        <span class="hero-meta__val hero-meta__val--bot" data-field="botShare">
           {info.asnTraffic && (
             <>
               <span class="botshare">
                 <span class="botshare__human" style={`flex: ${info.asnTraffic.human} 1 0`}>{t('人类', 'Human')} {info.asnTraffic.human}%</span>
                 <span class="botshare__bot" style={`flex: ${info.asnTraffic.bot} 1 0`}>{t('机器', 'Bot')} {info.asnTraffic.bot}%</span>
               </span>
-              <span class="geo__note botshare-note">{t(`AS${info.asnTraffic.asn} 整体流量 · Cloudflare Radar 近 7 天`, `All AS${info.asnTraffic.asn} traffic · Cloudflare Radar, last 7 days`)}</span>
+              <span
+                class="geo__note botshare-note"
+                title={t(`AS${info.asnTraffic.asn} 整体流量 · Cloudflare Radar 近 7 天`, `All AS${info.asnTraffic.asn} traffic · Cloudflare Radar, last 7 days`)}
+              >
+                {t(`AS${info.asnTraffic.asn} · Radar 7d`, `AS${info.asnTraffic.asn} · Radar 7d`)}
+              </span>
             </>
           )}
         </span>
       </div>
 
       <div class="hero-meta__row">
-        <span class="hero-meta__label">{t('邮编', 'Postcode')}</span>
-        <span class="hero-meta__val" data-field="postalCode">
-          {info.postalCode && info.postalCode !== '—'
-            ? <span class="mono">{info.postalCode}</span>
-            : <span class="geo__note">{t('来源未提供', 'Not provided')}</span>}
-        </span>
-      </div>
-
-      <div class="hero-meta__row">
-        <span class="hero-meta__label">PTR</span>
-        <span class="hero-meta__val" data-field="heroPtr">
-          {info.ptrStatus === 'found'
-            ? <span class="current__host mono" data-mask-kind="ptr">{info.ptrRecord}</span>
-            : <span class="geo__note">{info.ptrStatus === 'none' ? t('未设置', 'Not set') : t('查询失败', 'Lookup failed')}</span>}
+        <span class="hero-meta__label">{t('邮编 / PTR', 'Postcode / PTR')}</span>
+        <span class="hero-meta__val hero-meta__pair">
+          <span data-field="postalCode">
+            {hasPostal
+              ? <span class="mono">{info.postalCode}</span>
+              : <span class="geo__note">{t('无邮编', 'No postcode')}</span>}
+          </span>
+          <span class="dim" aria-hidden="true"> · </span>
+          <span class="hero-meta__pair-item">
+            <span class="dim mono hero-meta__subkey">PTR</span>{' '}
+            <span data-field="heroPtr">
+              {info.ptrStatus === 'found'
+                ? <span class="current__host mono" data-mask-kind="ptr">{info.ptrRecord}</span>
+                : <span class="geo__note">{info.ptrStatus === 'none' ? t('未设置', 'Not set') : t('查询失败', 'Lookup failed')}</span>}
+            </span>
+          </span>
         </span>
       </div>
       </div>

@@ -371,6 +371,21 @@
         );
         setFieldText('isp', info.isp);
         setFieldText('org', info.org);
+        var ispNorm = String(info.isp || '').trim().replace(/\s+/g, ' ');
+        var orgNorm = String(info.org || '').trim().replace(/\s+/g, ' ');
+        var sameIspOrg = !!(ispNorm && orgNorm && ispNorm !== '—' && orgNorm !== '—' && ispNorm.toLowerCase() === orgNorm.toLowerCase());
+        var ispLabelEl = document.querySelector('[data-isp-label]');
+        if (ispLabelEl) {
+          ispLabelEl.textContent = sameIspOrg ? T('运营商 (ISP)/所属机构', 'ISP / Organization') : T('运营商 (ISP)', 'ISP');
+        }
+        var orgRowEl = document.querySelector('[data-org-row]');
+        if (orgRowEl) orgRowEl.hidden = sameIspOrg;
+        var dcBadgeHtml = info.isDatacenter ? '<span class="badge badge--danger">' + T('机房 / IDC', 'IDC / Hosting') + '</span>' : '';
+        var dcMergedEl = document.querySelector('[data-field="datacenterMerged"]');
+        if (dcMergedEl) {
+          dcMergedEl.hidden = !(sameIspOrg && info.isDatacenter);
+          dcMergedEl.innerHTML = sameIspOrg && info.isDatacenter ? ' ' + dcBadgeHtml : '';
+        }
         if (info.asn) {
           setFieldHtml(
             'asn',
@@ -386,7 +401,7 @@
           domEl.hidden = !info.domain || info.domain === '—';
         }
         setFieldText('rirName', info.rirName);
-        setFieldHtml('datacenter', info.isDatacenter ? '<span class="badge badge--danger">' + T('机房 / IDC', 'IDC / Hosting') + '</span>' : '');
+        setFieldHtml('datacenter', !sameIspOrg ? dcBadgeHtml : '');
         setFieldHtml('threat', '<span class="badge badge--' + (info.hasThreat === null ? 'gray' : info.hasThreat ? 'danger' : 'green') + '">' + esc(info.threatLabel) + '</span>');
         setFieldHtml('proxy', '<span class="badge badge--' + (info.isProxy === null ? 'gray' : info.isProxy ? 'amber' : 'green') + '">' + esc(info.proxyLabel) + '</span>');
 
