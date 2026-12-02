@@ -86,12 +86,23 @@ export function renderTextReport(info: HomeIpLookupResult, lang: Lang): string {
     add(t('说明', 'Note'), info.bogonReason || info.org);
   } else {
     add(t('评分', 'Score'), scoreText(info, t));
-    add(t('网络类型', 'Network type'), info.isDualIsp ? `${info.ipTypeLabel} · ${t('双 ISP', 'Dual ISP')}` : info.ipTypeLabel);
+    const typeParts = [info.ipTypeLabel];
+    if (info.isDualIsp) typeParts.push(t('双 ISP', 'Dual ISP'));
+    if (info.asnConflict) typeParts.push(t('! ASN 自声明冲突', '! ASN self-declaration conflict'));
+    if (info.asnTrust && info.asnTrust.relief > 0) typeParts.push(t(`高信誉 ASN 减免 ${Math.round(info.asnTrust.relief * 100)}%`, `Trusted ASN relief ${Math.round(info.asnTrust.relief * 100)}%`));
+    add(t('网络类型', 'Network type'), typeParts.join(' · '));
     add(t('运营商', 'Operator'), operatorText(info, t));
     add(t('位置', 'Location'), locationText(info, t));
     if (known(info.timezone)) add(t('时区', 'Time zone'), info.timezone);
     add(t('原生 IP', 'Native IP'), nativeText(info, t));
     add(t('代理', 'Proxy'), info.proxyLabel);
+    if (info.deviceSharing) {
+      add(t('共享活跃度', 'Device sharing'), `${info.deviceSharing.label} (${info.deviceSharing.note})`);
+    }
+    if (typeof info.subnetNeighbors === 'number' && info.subnetNeighbors > 0) {
+      const cidr = info.subnetCidr || '/24';
+      add(t('/24 邻域命中', '/24 neighbors'), t(`${cidr} 命中 ${info.subnetNeighbors} 个 IPsum 地址`, `${info.subnetNeighbors} IPsum hits in ${cidr}`));
+    }
     add(t('威胁记录', 'Threats'), info.threatLabel);
     if (known(info.bgpPrefix)) add(t('路由', 'Route'), `${info.bgpPrefix} · ${info.rpkiLabel}`);
     if (known(info.ptrRecord)) add('PTR', info.ptrRecord);

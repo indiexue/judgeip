@@ -8,17 +8,22 @@
     return window.T ? window.T(zh, en) : zh;
   };
 
-  /* 复制当前 IP */
+  /* 复制当前 IP 或直传文本（支持 data-copy-target 与 data-copy） */
   document.addEventListener('click', function (event) {
-    var button = event.target.closest('[data-copy-target]');
+    var button = event.target.closest('[data-copy-target], [data-copy]');
     if (!button) return;
 
-    var source = document.getElementById(button.getAttribute('data-copy-target'));
-    if (!source) return;
-
-    /* 遮罩打开时页面上是 8.8.*.*，但复制要给真值——
-       藏起来是为了不让旁边的人看见，不是为了让自己也拿不到。 */
-    var text = (source.getAttribute('data-copy-value') || source.textContent).trim();
+    var text = '';
+    var targetId = button.getAttribute('data-copy-target');
+    if (targetId) {
+      var source = document.getElementById(targetId);
+      if (!source) return;
+      /* 遮罩打开时页面上是 8.8.*.*，但复制优先读真值 data-copy-value / data-raw-value */
+      text = (source.getAttribute('data-copy-value') || source.getAttribute('data-raw-value') || source.textContent).trim();
+    } else {
+      text = (button.getAttribute('data-copy') || '').trim();
+    }
+    if (!text) return;
     var done = button.getAttribute('data-copy-done') || T('已复制', 'Copied');
 
     /* 按钮里还有一个图标，不能整段替换 textContent——只改文字那一节 */
@@ -64,20 +69,131 @@
     document.body.removeChild(scratch);
   });
 
-  /* 遮罩当前 IP：录屏、截图、投屏时把地址与主机名藏掉，再点一下还原。
+  /* 全局一致的 IP 脱敏遮罩：录屏、截图、投屏时联动隐藏整页 IP、PTR、BGP 前缀、/24 网段、
+     CLI 命令、工具提示、输入框、历史记录、WebRTC 与分享卡片链接，再点一下还原。
      纯显示层的开关，不落存储、不发请求——刷新即回到显示状态。 */
-  var MASK_LABEL = { on: T('隐藏 IP 地址', 'Hide IP address'), off: T('显示 IP 地址', 'Show IP address') };
-
-  /* IPv4 留前两段（8.8.8.8 → 8.8.*.*）；IPv6 留前两组，其余整体收成两个星号。
-     留两段是为了还能看出运营商的大致归属，又不至于定位到具体一户。 */
   function maskIp(value) {
-    if (value.indexOf(':') !== -1) {
-      return value.split(':').slice(0, 2).join(':') + ':*:*';
+    var v = String(value || '').trim();
+    if (!v) return '';
+    if (v.indexOf(':') !== -1) {
+      return v.split(':').slice(0, 2).join(':') + ':*:*';
     }
-
-    var octets = value.split('.');
+    var octets = v.split('.');
     return octets.length === 4 ? octets[0] + '.' + octets[1] + '.*.*' : '*.*.*.*';
   }
+
+  function maskCidr(value) {
+    var v = String(value || '').trim();
+    if (!v || v === '—') return v;
+    var slash = v.indexOf('/');
+    if (slash === -1) return maskIp(v);
+    return maskIp(v.slice(0, slash)) + v.slice(slash);
+  }
+
+  function maskPtr(value) {
+    var v = String(value || '').trim();
+    if (!v || v === '—') return v;
+    var parts = v.split('.');
+    if (parts.length <= 2) return '***.' + (parts[parts.length - 1] || '*');
+    return '***.' + parts.slice(-2).join('.');
+  }
+
+  function maskText(value) {
+    var s = String(value || '');
+    if (!s) return s;
+    /* 先处理 CIDR，再处理裸 IPv4，最后处理完整/压缩 IPv6 */
+    s = s.replace(/\b(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})\b/g, function (_, ip, p) {
+      return maskIp(ip) + '/' + p;
+    });
+    s = s.replace(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/g, function (_, ip) {
+      return maskIp(ip);
+    });
+    s = s.replace(/\b([0-9a-f]{1,4}:[0-9a-f]{0,4}:[0-9a-f:]{1,30})(\/\d{1,3})?\b/gi, function (_, ip, p) {
+      return maskIp(ip) + (p || '');
+    });
+    return s;
+  }
+
+  function isGlobalMasked() {
+    var btn = document.querySelector('[data-mask-toggle]');
+    return !!btn && btn.getAttribute('aria-pressed') === 'true';
+  }
+
+  function applyMaskToNode(el, kind, masked) {
+    if (!el) return;
+    if (masked) {
+      if (!el.hasAttribute('data-mask-raw')) {
+        el.setAttribute('data-mask-raw', el.textContent || '');
+      }
+      var raw = el.getAttribute('data-mask-raw') || '';
+      if (kind === 'ip') el.textContent = maskIp(raw.trim());
+      else if (kind === 'cidr') el.textContent = maskCidr(raw.trim());
+      else if (kind === 'ptr') el.textContent = maskPtr(raw.trim());
+      else el.textContent = maskText(raw);
+
+      if (el.hasAttribute('title')) {
+        if (!el.hasAttribute('data-mask-title-raw')) {
+          el.setAttribute('data-mask-title-raw', el.getAttribute('title') || '');
+        }
+        el.setAttribute('title', maskText(el.getAttribute('data-mask-title-raw') || ''));
+      }
+    } else {
+      if (el.hasAttribute('data-mask-raw')) {
+        el.textContent = el.getAttribute('data-mask-raw') || '';
+        el.removeAttribute('data-mask-raw');
+      }
+      if (el.hasAttribute('data-mask-title-raw')) {
+        el.setAttribute('title', el.getAttribute('data-mask-title-raw') || '');
+        el.removeAttribute('data-mask-title-raw');
+      }
+    }
+  }
+
+  function applyGlobalMask(masked) {
+    document.documentElement.classList.toggle('is-global-masked', !!masked);
+
+    var maskNodes = document.querySelectorAll('[data-mask-kind]');
+    for (var i = 0; i < maskNodes.length; i++) {
+      var node = maskNodes[i];
+      applyMaskToNode(node, node.getAttribute('data-mask-kind') || 'text', !!masked);
+    }
+
+    /* 分享卡片链接在脱敏开启时自动指向 &mask=1 版本，避免误分享明文卡片 */
+    var cardLink = document.getElementById('share-card-link');
+    if (cardLink) {
+      var rawHref = cardLink.getAttribute('data-raw-href') || cardLink.getAttribute('href') || '';
+      if (!cardLink.hasAttribute('data-raw-href') && rawHref) {
+        cardLink.setAttribute('data-raw-href', rawHref.replace(/&mask=1\b/g, ''));
+      }
+      var baseHref = cardLink.getAttribute('data-raw-href') || rawHref;
+      if (baseHref) {
+        cardLink.setAttribute('href', masked ? (baseHref + (baseHref.indexOf('?') !== -1 ? '&' : '?') + 'mask=1') : baseHref);
+      }
+    }
+
+    var query = document.querySelector('[data-mask-query]');
+    if (query) {
+      query.type = masked ? 'password' : 'text';
+      query.classList.toggle('is-masked-input', !!masked);
+      query.setAttribute('aria-label', masked
+        ? T('要查询的 IP 地址（已隐藏）', 'IP address to look up (hidden)')
+        : T('要查询的 IP 地址', 'IP address to look up'));
+    }
+
+    var card = document.querySelector('.current');
+    if (card) card.classList.toggle('is-masked', !!masked);
+  }
+
+  window.JudgeMask = {
+    isMasked: isGlobalMasked,
+    maskIp: maskIp,
+    maskCidr: maskCidr,
+    maskPtr: maskPtr,
+    maskText: maskText,
+    applyToDom: function (masked) {
+      applyGlobalMask(typeof masked === 'boolean' ? masked : isGlobalMasked());
+    }
+  };
 
   document.addEventListener('click', function (event) {
     var button = event.target.closest('[data-mask-toggle]');
@@ -98,18 +214,16 @@
       ip.removeAttribute('data-copy-value');
     }
 
-    var query = document.querySelector('[data-mask-query]');
-    if (query) {
-      query.type = masked ? 'password' : 'text';
-      query.setAttribute('aria-label', masked
-        ? T('要查询的 IP 地址（已隐藏）', 'IP address to look up (hidden)')
-        : T('要查询的 IP 地址', 'IP address to look up'));
-    }
-
-    card.classList.toggle('is-masked', masked);
     button.setAttribute('aria-pressed', masked ? 'true' : 'false');
-    button.setAttribute('aria-label', masked ? MASK_LABEL.off : MASK_LABEL.on);
-    button.setAttribute('title', masked ? MASK_LABEL.off : MASK_LABEL.on);
+    var labelText = masked ? T('显示 IP 地址', 'Show IP address') : T('隐藏 IP 地址', 'Hide IP address');
+    button.setAttribute('aria-label', labelText);
+    button.setAttribute('title', labelText);
+
+    applyGlobalMask(masked);
+
+    try {
+      window.dispatchEvent(new CustomEvent('judgeip:mask-change', { detail: { masked: masked } }));
+    } catch (e) {}
   });
 
   /* 导航折叠的断点，与 app.css 里「窄屏折叠」那段 media query 保持一致（改一处必须两边一起改）。
@@ -629,6 +743,16 @@
           if (item && item.status === 'ok') fillGeo(key, item, '');
           else fillGeo(key, null, reasonNote(item && item.reason));
         });
+        if (data.consensus) {
+          var consEl = geo.querySelector('[data-field="geoConsensus"]');
+          if (consEl && data.consensus.familiesTotal > 0) {
+            consEl.textContent = T(
+              '去重共识：' + data.consensus.country + ' (' + data.consensus.familiesAgreed + '/' + data.consensus.familiesTotal + ' 独立家族)',
+              'Deduped consensus: ' + data.consensus.country + ' (' + data.consensus.familiesAgreed + '/' + data.consensus.familiesTotal + ' families)'
+            );
+            consEl.hidden = false;
+          }
+        }
       }).catch(function (kind) {
         failAll(kind === 'timeout' ? T('查询超时', 'Lookup timed out') : T('查询失败', 'Lookup failed'));
       });

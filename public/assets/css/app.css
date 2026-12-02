@@ -4268,3 +4268,382 @@ main:focus {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   P0 / P1 / P2 Upgrades — Badges, Mix Pill, Quantified Scene Gauges,
+   Risk Tiles, Lookup Details, Per-Site Egress Split-Routing, Global Masking
+   ========================================================================== */
+
+.micro-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  margin-left: 4px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: help;
+}
+.micro-badge--conflict {
+  background: var(--badge-red-bg);
+  color: var(--badge-red-fg);
+  border: 1px solid color-mix(in srgb, var(--badge-red-fg) 35%, transparent);
+}
+.micro-badge--uncertain {
+  background: var(--badge-amber-bg);
+  color: var(--badge-amber-fg);
+  border: 1px solid color-mix(in srgb, var(--badge-amber-fg) 35%, transparent);
+}
+.badge--conflict {
+  border: 1px solid color-mix(in srgb, var(--badge-red-fg) 35%, transparent);
+}
+
+/* Proportional dual-color mixTag pill (Residential vs Datacenter) */
+.mix-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, #10b981 20%, var(--surface)) 0%,
+    color-mix(in srgb, #10b981 20%, var(--surface)) var(--mix-res, 50%),
+    color-mix(in srgb, #f59e0b 24%, var(--surface)) var(--mix-res, 50%),
+    color-mix(in srgb, #f59e0b 24%, var(--surface)) 100%
+  );
+  cursor: help;
+}
+.mix-pill__res {
+  color: var(--badge-green-fg);
+}
+.mix-pill__dc {
+  color: var(--badge-amber-fg);
+}
+.mix-pill__sep {
+  opacity: 0.45;
+}
+
+.tag--info {
+  background: color-mix(in srgb, #3b82f6 14%, var(--surface));
+  color: #2563eb;
+  border: 1px solid color-mix(in srgb, #3b82f6 28%, transparent);
+}
+[data-theme="dark"] .tag--info {
+  color: #60a5fa;
+}
+
+/* Collapsible Lookup Details table in hero-right */
+.lookup-details {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--surface-2) 50%, var(--surface));
+  overflow: hidden;
+}
+.lookup-details[hidden] {
+  display: none;
+}
+.lookup-details__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+.lookup-details__summary::-webkit-details-marker {
+  display: none;
+}
+.lookup-details__summary:hover {
+  color: var(--text);
+}
+.lookup-details__chev {
+  font-size: 11px;
+  transition: transform 0.16s ease;
+}
+.lookup-details[open] .lookup-details__chev {
+  transform: rotate(180deg);
+}
+.lookup-details__body {
+  border-top: 1px solid var(--border);
+  overflow-x: auto;
+}
+.lookup-details__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.lookup-details__table th,
+.lookup-details__table td {
+  padding: 5px 9px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-soft, var(--border));
+  vertical-align: middle;
+}
+.lookup-details__table tr:last-child td {
+  border-bottom: none;
+}
+.lookup-details__table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-mute);
+  background: var(--box-head, var(--surface-2));
+}
+.lookup-details__table .is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.ld-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.ld-badge--ok {
+  background: var(--badge-green-bg);
+  color: var(--badge-green-fg);
+}
+.ld-badge--skip {
+  background: var(--badge-gray-bg);
+  color: var(--badge-gray-fg);
+}
+.ld-badge--fail {
+  background: var(--badge-red-bg);
+  color: var(--badge-red-fg);
+}
+.ld-cache {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  color: var(--text-mute);
+  border: 1px solid var(--border);
+}
+
+/* Quantified #scene-fit cards with 0-100 Red->Yellow->Green horizontal gradient gauges */
+.scene-card.is-gated {
+  border-color: color-mix(in srgb, #ef4444 45%, var(--border));
+  background: color-mix(in srgb, #ef4444 4%, var(--surface));
+}
+.scene-card__score-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.scene-card__score {
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.scene-card__score.is-ok { color: var(--badge-green-fg); }
+.scene-card__score.is-warn { color: var(--badge-amber-fg); }
+.scene-card__score.is-leak { color: var(--badge-red-fg); }
+
+.scene-gauge {
+  padding: 4px 0 2px;
+}
+.scene-gauge__track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ef4444 0%, #f59e0b 52%, #10b981 100%);
+  opacity: 0.88;
+}
+.scene-gauge__marker {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  transform: translate(-50%, -50%);
+}
+.scene-card__reasons {
+  margin: 0;
+  padding-left: 14px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.scene-card__reasons li + li {
+  margin-top: 2px;
+}
+
+/* Risk/Conclusion tile grid with top-right -N penalty badges & subtle warning border */
+.risk-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+@media (max-width: 680px) {
+  .risk-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.risk-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+}
+.risk-tile.has-penalty {
+  border-color: color-mix(in srgb, #f59e0b 50%, var(--border));
+  background: color-mix(in srgb, #f59e0b 5%, var(--surface));
+}
+.risk-tile.is-red.has-penalty {
+  border-color: color-mix(in srgb, #ef4444 50%, var(--border));
+  background: color-mix(in srgb, #ef4444 5%, var(--surface));
+}
+.risk-tile__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.risk-tile__label {
+  font-size: 11.5px;
+  color: var(--text-mute);
+  font-weight: 500;
+}
+.risk-tile__penalty {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--badge-red-bg);
+  color: var(--badge-red-fg);
+  line-height: 1.25;
+}
+.risk-tile.is-amber .risk-tile__penalty {
+  background: var(--badge-amber-bg);
+  color: var(--badge-amber-fg);
+}
+.risk-tile__val {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.risk-tile.is-green .risk-tile__val { color: var(--badge-green-fg); }
+.risk-tile.is-amber .risk-tile__val { color: var(--badge-amber-fg); }
+.risk-tile.is-red .risk-tile__val { color: var(--badge-red-fg); }
+.risk-tile__detail {
+  font-size: 11px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Per-Site Egress Split-Routing cards inside #env-consistency */
+.egress-split {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.egress-split[hidden] {
+  display: none;
+}
+.egress-split__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.egress-split__title {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text);
+}
+.egress-split__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+.egress-card {
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.egress-card.is-mixed {
+  border-color: color-mix(in srgb, #f59e0b 55%, var(--border));
+  background: color-mix(in srgb, #f59e0b 5%, var(--surface));
+}
+.egress-card.is-unsupported {
+  border-color: color-mix(in srgb, #ef4444 55%, var(--border));
+  background: color-mix(in srgb, #ef4444 5%, var(--surface));
+}
+.egress-card.is-routed {
+  border-color: color-mix(in srgb, #3b82f6 38%, var(--border));
+}
+.egress-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.egress-card__name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.egress-card__ip {
+  font-size: 12px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.egress-card__meta {
+  font-size: 11px;
+}
+
+/* Global IP masking input & state indicator */
+.is-masked-input {
+  -webkit-text-security: disc;
+  letter-spacing: 0.04em;
+}
+.is-global-masked .ip-mask-btn,
+.ip-mask-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent-text);
+  background: var(--halo);
+}
+

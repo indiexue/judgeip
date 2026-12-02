@@ -8,6 +8,19 @@
   var STORE_KEY = 'judgeip_ip_history_v1';
   var MAX_ITEMS = 12;
 
+  function applyMask(root) {
+    if (window.JudgeMask && typeof window.JudgeMask.applyToDom === 'function') {
+      window.JudgeMask.applyToDom(root);
+    }
+  }
+
+  function displayIp(ip) {
+    if (window.JudgeMask && window.JudgeMask.isMasked && window.JudgeMask.isMasked()) {
+      return window.JudgeMask.maskIp(ip);
+    }
+    return ip;
+  }
+
   function esc(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -96,7 +109,7 @@
           '<label class="ip-hist__check" title="' + T('勾选用于多节点对比', 'Select to compare') + '">' +
             '<input type="checkbox" data-hist-select="' + esc(item.ip) + '"' + checked + ' />' +
           '</label>' +
-          '<a class="ip-hist__ip mono" href="' + lp('/?ip=' + encodeURIComponent(item.ip)) + '">' + esc(item.ip) + '</a>' +
+          '<a class="ip-hist__ip mono" data-mask-kind="ip" href="' + lp('/?ip=' + encodeURIComponent(item.ip)) + '">' + esc(item.ip) + '</a>' +
           '<span class="tag tag--' + tone + '">' + esc(scoreStr) + '</span>' +
           '<span class="ip-hist__meta dim">' + esc(item.countryCode || item.countryZh || '—') + ' · ' + esc(item.asnCode) + ' · ' + esc(item.ipTypeLabel) + '</span>' +
           '<button type="button" class="ip-hist__note-btn" data-hist-edit-note="' + esc(item.ip) + '" title="' + T('点击编辑备注标签（如：美西家宽A）', 'Edit note tag') + '">' + noteHtml + '</button>' +
@@ -104,6 +117,7 @@
         '</div>'
       );
     }).join('');
+    applyMask(listEl);
 
     var picked = Object.keys(selectedIps);
     if (cmpBtn) {
@@ -151,7 +165,7 @@
         var list = readHistory();
         var item = list.find(function (x) { return x.ip === ip; });
         var cur = item ? (item.note || '') : '';
-        var next = window.prompt(T('为 ' + ip + ' 设置备注标签（如：美西家宽A，留空清除）：', 'Set a note tag for ' + ip + ' (leave blank to clear):'), cur);
+        var next = window.prompt(T('为 ' + displayIp(ip) + ' 设置备注标签（如：美西家宽A，留空清除）：', 'Set a note tag for ' + displayIp(ip) + ' (leave blank to clear):'), cur);
         if (next === null) return;
         if (item) {
           item.note = next.trim().slice(0, 24);
@@ -274,19 +288,336 @@
       runWebRtcQuickCheck(info.ip, function (res) {
         if (!rtcRow.isConnected) return;
         if (res.status === 'leak') {
-          rtcRow.innerHTML = '<span class="tag tag--leak">' + T('疑似泄露', 'Leak detected') + '</span> <span class="mono">' + esc(res.ips.join(', ')) + '</span>';
+          rtcRow.innerHTML = '<span class="tag tag--leak">' + T('疑似泄露', 'Leak detected') + '</span> <span class="mono" data-mask-kind="text">' + esc(res.ips.join(', ')) + '</span>';
         } else if (res.status === 'match') {
-          rtcRow.innerHTML = '<span class="tag tag--ok">' + T('与出口一致', 'Matches exit') + '</span> <span class="mono">' + esc(res.ips[0]) + '</span>';
+          rtcRow.innerHTML = '<span class="tag tag--ok">' + T('与出口一致', 'Matches exit') + '</span> <span class="mono" data-mask-kind="ip">' + esc(res.ips[0]) + '</span>';
         } else if (res.status === 'hidden') {
           rtcRow.innerHTML = '<span class="tag tag--ok">' + T('未暴露公网 IP', 'No public IP exposed') + '</span>';
         } else {
           rtcRow.innerHTML = '<span class="tag tag--muted">' + T('已禁用 / 不支持', 'Disabled / N/A') + '</span>';
         }
+        applyMask(rtcRow);
         renderFixGuides(info, { tzMismatch: tzMismatch, langMismatch: langMismatch, webrtcLeak: res.status === 'leak' });
       });
     }
 
+    runPerSiteEgressProbes(panel, info);
     renderFixGuides(info, { tzMismatch: tzMismatch, langMismatch: langMismatch, webrtcLeak: false });
+  }
+
+  /* ── P1: 纯前端按站出口分流探测（仅在自检模式触发，不走后端代理） ── */
+  var AI_UNSUPPORTED_REGIONS = {
+    CN: true, HK: true, MO: true, RU: true, BY: true, KP: true, IR: true, CU: true, SY: true, VE: true
+  };
+  var egressAbortCtrl = null;
+  var lastEgressProbeIp = '';
+
+  function parseCfTrace(text) {
+    var out = {};
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var idx = line.indexOf('=');
+      if (idx > 0) {
+        out[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+      }
+    });
+    return out;
+  }
+
+  function fetchWithTimeout(url, signal, timeoutMs) {
+    var ctrl = new AbortController();
+    var timer = window.setTimeout(function () { ctrl.abort(); }, timeoutMs || 4500);
+    var onOuterAbort = function () { ctrl.abort(); };
+    if (signal) {
+      if (signal.aborted) {
+        window.clearTimeout(timer);
+        ctrl.abort();
+      } else {
+        signal.addEventListener('abort', onOuterAbort, { once: true });
+      }
+    }
+    return fetch(url, { mode: 'cors', cache: 'no-store', credentials: 'omit', signal: ctrl.signal })
+      .finally(function () {
+        window.clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', onOuterAbort);
+      });
+  }
+
+  function probeCfTraceSite(def, signal) {
+    var t0 = Date.now();
+    return fetchWithTimeout(def.url, signal, 4500)
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(function (text) {
+        var kv = parseCfTrace(text);
+        if (!kv.ip) throw new Error('no ip');
+        return {
+          id: def.id,
+          label: def.label,
+          family: def.family,
+          isAi: !!def.isAi,
+          ok: true,
+          ip: kv.ip,
+          country: (kv.loc || '').toUpperCase(),
+          colo: kv.colo || '',
+          ms: Date.now() - t0
+        };
+      })
+      .catch(function () {
+        return { id: def.id, label: def.label, family: def.family, isAi: !!def.isAi, ok: false, ip: '', country: '', colo: '', ms: Date.now() - t0 };
+      });
+  }
+
+  function probeGoogleEcs(signal) {
+    var t0 = Date.now();
+    return fetchWithTimeout('https://dns.google/resolve?name=o-o.myaddr.l.google.com&type=TXT', signal, 4500)
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        var answers = (d && Array.isArray(d.Answer)) ? d.Answer : [];
+        var ecs = '';
+        var resolverIp = '';
+        answers.forEach(function (a) {
+          var raw = String(a && a.data || '').replace(/^"|"$/g, '');
+          var m = raw.match(/edns0-client-subnet\s+([^\s"]+)/i);
+          if (m && m[1]) ecs = m[1];
+          else if (!resolverIp && /^(\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]+)$/i.test(raw)) resolverIp = raw;
+        });
+        var ip = ecs ? ecs.split('/')[0] : resolverIp;
+        if (!ip) throw new Error('no ecs');
+        return {
+          id: 'google-dns',
+          label: 'Google DNS',
+          family: 'google',
+          isAi: false,
+          ok: true,
+          ip: ip,
+          subnet: ecs || '',
+          country: '',
+          colo: ecs ? 'ECS' : 'DNS',
+          ms: Date.now() - t0
+        };
+      })
+      .catch(function () {
+        return { id: 'google-dns', label: 'Google DNS', family: 'google', isAi: false, ok: false, ip: '', country: '', colo: '', ms: Date.now() - t0 };
+      });
+  }
+
+  function probeFastNetflix(signal) {
+    var t0 = Date.now();
+    var url = 'https://api.fast.com/netflix/speedtest/v2?https=true&token=YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm&urlCount=1';
+    return fetchWithTimeout(url, signal, 4800)
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        var client = d && d.client ? d.client : null;
+        var ip = client && client.ip ? String(client.ip) : '';
+        var cc = client && client.location && client.location.country ? String(client.location.country).toUpperCase() : '';
+        if (!ip) throw new Error('no fast ip');
+        return {
+          id: 'netflix',
+          label: 'Netflix',
+          family: 'streaming',
+          isAi: false,
+          ok: true,
+          ip: ip,
+          country: cc,
+          colo: client && client.location && client.location.city ? String(client.location.city) : '',
+          ms: Date.now() - t0
+        };
+      })
+      .catch(function () {
+        return { id: 'netflix', label: 'Netflix', family: 'streaming', isAi: false, ok: false, ip: '', country: '', colo: '', ms: Date.now() - t0 };
+      });
+  }
+
+  function probeIpipDomestic(signal) {
+    var t0 = Date.now();
+    return fetchWithTimeout('https://myip.ipip.net/json', signal, 4500)
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        var data = d && d.data ? d.data : null;
+        var ip = data && data.ip ? String(data.ip) : '';
+        var loc = data && Array.isArray(data.location) ? data.location : [];
+        if (!ip) throw new Error('no ipip ip');
+        var cc = loc[0] === '中国' ? 'CN' : (loc[0] || '');
+        return {
+          id: 'domestic',
+          label: T('国内分流 (IPIP)', 'Domestic (IPIP)'),
+          family: 'domestic',
+          isAi: false,
+          ok: true,
+          ip: ip,
+          country: cc,
+          colo: loc[1] || '',
+          ms: Date.now() - t0
+        };
+      })
+      .catch(function () {
+        return { id: 'domestic', label: T('国内分流 (IPIP)', 'Domestic (IPIP)'), family: 'domestic', isAi: false, ok: false, ip: '', country: '', colo: '', ms: Date.now() - t0 };
+      });
+  }
+
+  function runPerSiteEgressProbes(panel, info) {
+    var box = panel.querySelector('[data-egress-split]');
+    var sumEl = panel.querySelector('[data-egress-summary]');
+    var gridEl = panel.querySelector('[data-egress-grid]');
+    if (!box || !gridEl || !info || !info.ip) return;
+
+    if (lastEgressProbeIp === info.ip && !box.hidden && gridEl.children.length > 0) return;
+    lastEgressProbeIp = info.ip;
+
+    if (egressAbortCtrl) {
+      try { egressAbortCtrl.abort(); } catch (e) {}
+    }
+    egressAbortCtrl = new AbortController();
+    var signal = egressAbortCtrl.signal;
+
+    box.hidden = false;
+    if (sumEl) {
+      sumEl.innerHTML = '<span class="tag tag--muted">' + T('并行探测 7 个站点出口中…', 'Probing 7 site exits…') + '</span>';
+    }
+
+    var cfDefs = [
+      { id: 'chatgpt', label: 'ChatGPT', family: 'openai', isAi: true, url: 'https://chatgpt.com/cdn-cgi/trace' },
+      { id: 'openai-api', label: 'OpenAI API', family: 'openai', isAi: true, url: 'https://api.openai.com/cdn-cgi/trace' },
+      { id: 'claude', label: 'Claude', family: 'anthropic', isAi: true, url: 'https://claude.ai/cdn-cgi/trace' },
+      { id: 'anthropic-api', label: 'Anthropic API', family: 'anthropic', isAi: true, url: 'https://api.anthropic.com/cdn-cgi/trace' }
+    ];
+
+    var placeholders = cfDefs.map(function (d) { return { id: d.id, label: d.label }; }).concat([
+      { id: 'google-dns', label: 'Google DNS' },
+      { id: 'netflix', label: 'Netflix' },
+      { id: 'domestic', label: T('国内分流 (IPIP)', 'Domestic (IPIP)') }
+    ]);
+
+    gridEl.innerHTML = placeholders.map(function (p) {
+      return (
+        '<div class="egress-card is-loading" data-egress-id="' + esc(p.id) + '">' +
+          '<div class="egress-card__head"><span class="egress-card__name">' + esc(p.label) + '</span><span class="tag tag--muted">…</span></div>' +
+          '<div class="egress-card__ip mono dim">' + T('探测中', 'Probing') + '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    var baseIp = info.ip;
+    var baseCc = (info.countryCode || '').toUpperCase();
+    var promises = cfDefs.map(function (d) { return probeCfTraceSite(d, signal); }).concat([
+      probeGoogleEcs(signal),
+      probeFastNetflix(signal),
+      probeIpipDomestic(signal)
+    ]);
+
+    Promise.all(promises).then(function (results) {
+      if (signal.aborted || !gridEl.isConnected) return;
+
+      /* 同一服务家族内出口分叉检测（如 ChatGPT Web vs OpenAI API 或 Claude Web vs Anthropic API） */
+      var familyMap = {};
+      results.forEach(function (r) {
+        if (!r.ok || !r.family) return;
+        if (!familyMap[r.family]) familyMap[r.family] = [];
+        familyMap[r.family].push(r);
+      });
+      var mixedFamilies = {};
+      Object.keys(familyMap).forEach(function (fam) {
+        var list = familyMap[fam];
+        if (list.length < 2) return;
+        var ips = {};
+        var ccs = {};
+        list.forEach(function (item) {
+          if (item.ip) ips[item.ip] = true;
+          if (item.country) ccs[item.country] = true;
+        });
+        if (Object.keys(ips).length > 1 || Object.keys(ccs).length > 1) {
+          mixedFamilies[fam] = true;
+        }
+      });
+
+      var okCount = 0;
+      var routedCount = 0;
+      var mixedCount = 0;
+      var unsupportedCount = 0;
+
+      gridEl.innerHTML = results.map(function (r) {
+        if (!r.ok) {
+          return (
+            '<div class="egress-card is-fail">' +
+              '<div class="egress-card__head">' +
+                '<span class="egress-card__name">' + esc(r.label) + '</span>' +
+                '<span class="tag tag--muted">' + T('不可达', 'Unreachable') + '</span>' +
+              '</div>' +
+              '<div class="egress-card__ip mono dim">—</div>' +
+            '</div>'
+          );
+        }
+        okCount++;
+        var isAiUnsupported = r.isAi && r.country && AI_UNSUPPORTED_REGIONS[r.country];
+        var isMixed = !!mixedFamilies[r.family];
+        var isDifferent = r.ip !== baseIp && (!r.subnet || r.ip !== baseIp.split('.').slice(0, 3).join('.') + '.0');
+        var statusCls = 'is-match';
+        var badgeCls = 'tag--ok';
+        var badgeText = T('同出口', 'Same exit');
+
+        if (isAiUnsupported) {
+          unsupportedCount++;
+          statusCls = 'is-unsupported';
+          badgeCls = 'tag--leak';
+          badgeText = T('AI 不支持地区', 'AI Unsupported');
+        } else if (isMixed) {
+          mixedCount++;
+          statusCls = 'is-mixed';
+          badgeCls = 'tag--warn';
+          badgeText = T('同服务分叉', 'Mixed');
+        } else if (isDifferent) {
+          routedCount++;
+          statusCls = 'is-routed';
+          badgeCls = 'tag--info';
+          badgeText = T('已分流', 'Routed');
+        }
+
+        var metaParts = [];
+        if (r.country) metaParts.push(r.country);
+        if (r.colo) metaParts.push(r.colo);
+        if (r.ms) metaParts.push(r.ms + 'ms');
+
+        var ipDisplay = r.subnet || r.ip;
+        var maskKind = r.subnet ? 'cidr' : 'ip';
+        return (
+          '<div class="egress-card ' + statusCls + '">' +
+            '<div class="egress-card__head">' +
+              '<span class="egress-card__name">' + esc(r.label) + '</span>' +
+              '<span class="tag ' + badgeCls + '">' + esc(badgeText) + '</span>' +
+            '</div>' +
+            '<div class="egress-card__ip mono" data-mask-kind="' + maskKind + '">' + esc(ipDisplay) + '</div>' +
+            '<div class="egress-card__meta dim mono">' + esc(metaParts.join(' · ') || baseCc || '—') + '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      if (sumEl) {
+        if (okCount === 0) {
+          sumEl.innerHTML = '<span class="tag tag--muted">' + T('浏览器拦截或均不可达（不影响评分）', 'Blocked or unreachable from browser') + '</span>';
+        } else if (unsupportedCount > 0) {
+          sumEl.innerHTML = '<span class="tag tag--leak">' + T('存在 AI 受限地区出口（' + unsupportedCount + ' 项）', 'AI-restricted exit detected (' + unsupportedCount + ')') + '</span>';
+        } else if (mixedCount > 0) {
+          sumEl.innerHTML = '<span class="tag tag--warn">' + T('检测到同服务多出口混流（Mixed），易触发会话风控', 'Mixed exits within same service — may trigger session checks') + '</span>';
+        } else if (routedCount > 0) {
+          sumEl.innerHTML = '<span class="tag tag--info">' + T('已启用分流（Routed · 信息提示，不扣分）', 'Split-routed cleanly (informational, no penalty)') + '</span>';
+        } else {
+          sumEl.innerHTML = '<span class="tag tag--ok">' + T('各站出口与当前 IP 一致', 'All reachable sites share this exit') + '</span>';
+        }
+      }
+
+      applyMask(gridEl);
+    });
   }
 
   /* ── 场景化异常修复建议（折叠式排障手册） ── */
@@ -378,8 +709,19 @@
   };
   window.addEventListener('judgeip:report', onReport);
 
+  var onMaskChange = function () {
+    applyMask(document.getElementById('ip-history-panel'));
+    applyMask(document.getElementById('env-consistency'));
+  };
+  window.addEventListener('judgeip:mask-change', onMaskChange);
+
   var onBeforeSwap = function () {
+    if (egressAbortCtrl) {
+      try { egressAbortCtrl.abort(); } catch (e) {}
+      egressAbortCtrl = null;
+    }
     window.removeEventListener('judgeip:report', onReport);
+    window.removeEventListener('judgeip:mask-change', onMaskChange);
     document.removeEventListener('judgeip:before-swap', onBeforeSwap);
   };
   document.addEventListener('judgeip:before-swap', onBeforeSwap);

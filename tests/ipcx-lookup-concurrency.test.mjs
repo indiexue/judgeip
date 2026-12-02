@@ -97,7 +97,7 @@ async function withFetch(fetcher, run) {
 
 // Compare every returned field, excluding only the wall-clock display/check times.
 const stable = (result) => JSON.parse(JSON.stringify(result, function (key, value) {
-  return ['checkedAt', 'localTimeHm'].includes(key) || (key === 'value' && this.field === 'checkedAt') ? '<time>' : value;
+  return ['checkedAt', 'localTimeHm', 'ms'].includes(key) || (key === 'value' && this.field === 'checkedAt') ? '<time>' : value;
 }));
 
 test('independent ASN enrichments overlap and each may finish last without changing the result', async (t) => {

@@ -1,7 +1,19 @@
 import { cachedUpstream } from './edge-cache';
 import { EMPTY_RANKINGS, lookupRankings, type IpRankings } from './ip-rankings';
 import { recordLookupStat } from './site-stats';
-import { classifyIspAndAsn, detectDualIsp, KNOWN_ASN_PROFILES, mapPeeringDbType, type UsageType } from './asn-intelligence';
+import {
+  classifyDeviceSharing,
+  classifyIspAndAsn,
+  computeAsnTrust,
+  detectAsnSelfConflict,
+  detectDualIsp,
+  KNOWN_ASN_PROFILES,
+  mapPeeringDbType,
+  type AsnSelfConflict,
+  type AsnTrustInfo,
+  type DeviceSharingEstimate,
+  type UsageType,
+} from './asn-intelligence';
 import { parseIp } from './ip-utils';
 import { rateLimit } from './rate-limit';
 import { checkPublicReputation, checkReputationHistory, type ReputationCheck } from './reputation-feeds';
@@ -26,6 +38,12 @@ export interface SceneFitItem {
   status: string;
   tone: 'ok' | 'warn' | 'leak';
   note: string;
+  /** 量化 0-100 适用分（由同源证据与硬门禁规则算出） */
+  score?: number;
+  /** Top 1-2 扣分/门禁原因 */
+  reasons?: string[];
+  /** 是否触发硬门禁上限（如地区不支持、Tor 出口、重度滥用） */
+  gated?: boolean;
 }
 
 export interface RiskCheckItem {
@@ -33,6 +51,23 @@ export interface RiskCheckItem {
   status: string;
   tone: 'ok' | 'warn' | 'leak' | 'muted';
   detail?: string;
+  /** 对应评分扣分（负数），用于在风险卡片右上角显示 -N 扣分角标 */
+  penalty?: number;
+  /** 辅助角标：'conflict' 显示 !（自称冲突），'uncertain' 显示 ?（单一来源/弱证据） */
+  badge?: 'conflict' | 'uncertain';
+}
+
+export interface TypeMixBreakdown {
+  dcVotes: number;
+  nonDcVotes: number;
+  totalVotes: number;
+  dcRatio: number;
+  dcPct: number;
+  resPct: number;
+  split: boolean;
+  label: string;
+  labelEn: string;
+  uncertain?: boolean;
 }
 
 export interface DnsblCheck {
@@ -55,6 +90,7 @@ export interface ScoreFactor {
   delta: number;
   tone: 'ok' | 'warn' | 'leak' | 'muted';
   evidence: FactorEvidence[];
+  badge?: 'conflict' | 'uncertain';
 }
 
 /* 每项都可以填多个 Key，用逗号、空格或换行分开，见 splitKeys */
@@ -74,6 +110,8 @@ export interface LookupSourceEvent {
   detail?: string;
   /* 结果取自按 IP 的上游缓存，这次没有调用上游 */
   cached?: boolean;
+  /* 单源耗时（毫秒） */
+  ms?: number;
 }
 
 export interface LookupStreamOptions {
@@ -81,6 +119,13 @@ export interface LookupStreamOptions {
   onSource?: (event: LookupSourceEvent) => void;
   /* 发起查询的访客 IP。设置后，未命中缓存的全量查询计入该访客的 lookup 预算，超出时只返回基础信息 */
   visitorIp?: string;
+}
+
+export interface GeoConsensusSummary {
+  country: string;
+  familiesAgreed: number;
+  familiesTotal: number;
+  familyVotes: Array<{ family: string; country: string; source: string }>;
 }
 
 export interface HomeIpLookupResult extends IpRankings {
@@ -96,6 +141,21 @@ export interface HomeIpLookupResult extends IpRankings {
   usageType: UsageType | 'unknown';
   /* 双 ISP：ASN 与地址段登记机构均为电信/宽带运营商，且无代理与机房标记 */
   isDualIsp: boolean;
+  /* 自称元数据（PeeringDB / 运营商名）与独立情报库机房/高 Bot 证据冲突 */
+  asnConflict?: AsnSelfConflict | null;
+  /* 高信誉运营商减免信息（仅减免纯数据库软标记，不减免硬威胁与直接观测） */
+  asnTrust?: AsnTrustInfo | null;
+  /* 多源网络类型投票占比，用于展示双色分歧胶囊与 ? 不确定角标 */
+  typeMix?: TypeMixBreakdown | null;
+  /* Proxycheck 设备数估算分级（区分 0 = 未见记录与独享） */
+  deviceSharing?: DeviceSharingEstimate | null;
+  /* 同 /24 网段在 IPsum 中命中的邻居 IP 数（不含自身） */
+  subnetNeighbors?: number | null;
+  subnetCidr?: string;
+  /* 按上游家族去重后的地理定位共识 */
+  geoConsensus?: GeoConsensusSummary | null;
+  /* 各上游源耗时与状态明细，用于在流式完成后折叠展示「查询详情」 */
+  sourceDetails?: LookupSourceEvent[];
   isp: string;
   org: string;
   asn: number | null;
@@ -722,10 +782,12 @@ async function fetchRirAndRouting(
     };
   }
 
+  const tBgp = Date.now();
+  const tRir = Date.now();
   const [whoisResp, netResp, rdnsResp] = await Promise.all([
     fetchJson<RipeWhois>(`https://stat.ripe.net/data/whois/data.json?resource=${encodeURIComponent(ip)}`, 3200),
     fetchJson<RipeNetInfo>(`https://stat.ripe.net/data/network-info/data.json?resource=${encodeURIComponent(ip)}`, 2600).then((r) => {
-      onSource?.({ id: 'bgp', label: 'RIPEstat BGP', status: r?.data ? 'ok' : 'fail' });
+      onSource?.({ id: 'bgp', label: 'RIPEstat BGP', status: r?.data ? 'ok' : 'fail', ms: Date.now() - tBgp });
       return r;
     }),
     fetchJson<RipeReverseDns>(`https://stat.ripe.net/data/reverse-dns-ip/data.json?resource=${encodeURIComponent(ip)}`, 2200),
@@ -768,6 +830,7 @@ async function fetchRirAndRouting(
   // RDAP 同时为 RIPEstat whois 没给 country 的情况兜底；RIPEstat RIR 分配表只在 RDAP 也没给国家时使用。
   const rdapBase = RDAP_BASES[rirName] || RDAP_BASES['RIPE NCC'];
   type RdapIp = Parameters<typeof parseRdapFallback>[0] & { entities?: RdapEntity[] };
+  const tRpki = Date.now();
   const [rdapRaw, rpkiResp] = await Promise.all([
     fetchJson<RdapIp>(`${rdapBase}/ip/${encodeURIComponent(ip)}`, 2600),
     bgpPrefix && bgpAsn
@@ -803,7 +866,7 @@ async function fetchRirAndRouting(
       }
     }
   }
-  onSource?.({ id: 'rir', label: 'RIR / RDAP', status: rirCountry || rirName ? 'ok' : 'fail' });
+  onSource?.({ id: 'rir', label: 'RIR / RDAP', status: rirCountry || rirName ? 'ok' : 'fail', ms: Date.now() - tRir });
 
   const ptrRecord = rdnsResp?.data?.result?.[0] || '';
   // RIPEstat 把 DNS 应答码写在 error 里：NXDOMAIN 或无应答记录才算没设置，超时、SERVFAIL 等算查询失败
@@ -818,9 +881,9 @@ async function fetchRirAndRouting(
     if (st === 'valid') rpkiStatus = 'valid';
     else if (st.startsWith('invalid')) rpkiStatus = 'invalid';
     else if (st === 'unknown') rpkiStatus = 'not_found';
-    onSource?.({ id: 'rpki', label: 'RPKI ROA', status: rpkiStatus !== 'unknown' ? 'ok' : 'fail' });
+    onSource?.({ id: 'rpki', label: 'RPKI ROA', status: rpkiStatus !== 'unknown' ? 'ok' : 'fail', ms: Date.now() - tRpki });
   } else {
-    onSource?.({ id: 'rpki', label: 'RPKI ROA', status: 'skip' });
+    onSource?.({ id: 'rpki', label: 'RPKI ROA', status: 'skip', ms: 0 });
   }
 
   return { rirName, rirCountry, bgpPrefix, bgpAsn, originAsn, rpkiStatus, ptrRecord, ptrStatus, abuseEmail, registrant, whoisLines };
@@ -868,6 +931,80 @@ export async function checkIpv4Dnsbl(
 /* AI 服务官方不支持的地区（以 OpenAI、Anthropic 公布的支持地区为准取交集） */
 const AI_UNSUPPORTED = new Set(['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU']);
 
+/**
+ * Upstream Geo-DB family map for deduplicating geographic consensus.
+ * Sources sharing an upstream data vendor (e.g. MaxMind GeoLite2 / DB-IP / IPinfo / ip-api)
+ * are collapsed to a single vote per family (keeping the highest-weight entry).
+ */
+export const GEO_FAMILY: Record<string, { family: string; weight: number }> = {
+  cloudflare: { family: 'maxmind', weight: 1.0 },
+  ipwhois: { family: 'maxmind', weight: 0.9 },
+  geojs: { family: 'maxmind', weight: 0.85 },
+  maxmind: { family: 'maxmind', weight: 1.0 },
+  ipquery: { family: 'ipquery', weight: 0.85 },
+  proxycheck: { family: 'proxycheck', weight: 0.8 },
+  ipapi_is: { family: 'ipapi', weight: 0.9 },
+  ip2location: { family: 'ip2location', weight: 0.9 },
+  dbip: { family: 'dbip', weight: 0.85 },
+  ipinfo: { family: 'ipinfo', weight: 0.95 },
+};
+
+export function computeGeoConsensus(
+  entries: Array<{ source: string; country?: string | null }>,
+): GeoConsensusSummary | null {
+  const byFamily = new Map<string, { family: string; country: string; source: string; weight: number }>();
+  for (const item of entries) {
+    const cc = String(item.country || '').trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(cc)) continue;
+    const meta = GEO_FAMILY[item.source] || { family: item.source, weight: 0.7 };
+    const prev = byFamily.get(meta.family);
+    if (!prev || meta.weight > prev.weight) {
+      byFamily.set(meta.family, { family: meta.family, country: cc, source: item.source, weight: meta.weight });
+    }
+  }
+  const familyVotes = [...byFamily.values()].map(({ family, country, source }) => ({ family, country, source }));
+  if (!familyVotes.length) return null;
+  const tally = new Map<string, number>();
+  for (const v of familyVotes) {
+    tally.set(v.country, (tally.get(v.country) || 0) + 1);
+  }
+  const sorted = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+  return {
+    country: sorted[0][0],
+    familiesAgreed: sorted[0][1],
+    familiesTotal: familyVotes.length,
+    familyVotes,
+  };
+}
+
+/**
+ * Weighted voting E = H / (H + N):
+ * - Null/undefined votes are excluded from both numerator H and denominator (H + N).
+ * - Direct observations (e.g. open proxy ports, Shodan tags, curated range lists) are boosted by w / (1 - w) (w <= 0.95).
+ */
+export function weightedEvidence(
+  votes: Array<{ value: boolean | null | undefined; weight?: number; direct?: boolean }>,
+): { ratio: number; hitWeight: number; missWeight: number; count: number } {
+  let h = 0;
+  let n = 0;
+  let count = 0;
+  for (const v of votes) {
+    if (typeof v.value !== 'boolean') continue;
+    const baseW = Math.max(0.05, Math.min(0.95, v.weight ?? 1));
+    const w = v.direct ? baseW / Math.max(0.05, 1 - baseW) : baseW;
+    if (v.value) h += w;
+    else n += w;
+    count += 1;
+  }
+  const total = h + n;
+  return {
+    ratio: total > 0 ? Number((h / total).toFixed(4)) : 0,
+    hitWeight: Number(h.toFixed(3)),
+    missWeight: Number(n.toFixed(3)),
+    count,
+  };
+}
+
 interface SceneInput {
   usage: UsageType | 'unknown';
   isTor: boolean;
@@ -877,53 +1014,193 @@ interface SceneInput {
   reputationSeverity: 'none' | 'mild' | 'moderate' | 'severe';
   reputationComplete: boolean;
   countryCode: string;
+  asnConflict?: AsnSelfConflict | null;
+  subnetNeighbors?: number | null;
 }
 
 type SceneTone = SceneFitItem['tone'];
 const SCENE_STATUS: Record<SceneTone, string> = { ok: '适合', warn: '需注意', leak: '不建议' };
 
+const SCENE_LIST: Array<[string, string]> = [
+  ['ecommerce', '跨境电商'],
+  ['payment', '跨境支付'],
+  ['ai', 'AI 应用'],
+  ['social', '社媒运营'],
+  ['ads', '广告投放'],
+  ['streaming', '流媒体解锁'],
+  ['gaming', '游戏联机'],
+  ['crypto', '加密货币'],
+];
+
 /*
- * 按已查到的网络类型、代理、原生 IP 与信誉记录逐场景给出参考结论。每张卡只写最主要的一条依据；
+ * 量化场景适配评估（0–100）：按网络类型、代理、原生 IP、信誉严重度、ASN 自称冲突与硬门禁规则逐场景打分。
+ * 分段：>= 75 适合（ok），50–74 需注意（warn），< 50 不建议（leak）。
  * 规则是对常见平台风控做法的归纳，不是平台实测或成功率。
  */
 function buildSceneFitMatrix(input: SceneInput): SceneFitItem[] {
-  const { usage, isTor, isVpn, isProxy, isNative, reputationSeverity, reputationComplete, countryCode } = input;
+  const {
+    usage,
+    isTor,
+    isVpn,
+    isProxy,
+    isNative,
+    reputationSeverity,
+    reputationComplete,
+    countryCode,
+    asnConflict,
+    subnetNeighbors,
+  } = input;
   const hosting = usage === 'hosting' || usage === 'cdn';
   const consumer = usage === 'residential' || usage === 'mobile' || usage === 'education';
   const proxied = isProxy === true;
+  const badConflict = asnConflict?.severity === 'bad';
 
-  const judge = (key: string): [SceneTone, string] => {
-    if (isTor) return ['leak', 'Tor 出口普遍被拦截或要求验证'];
-    if (reputationSeverity === 'severe') return ['leak', '有较重的滥用记录'];
+  const evaluate = (key: string): { score: number; tone: SceneTone; note: string; reasons: string[]; gated: boolean } => {
     const strict = key === 'ecommerce' || key === 'payment' || key === 'ads' || key === 'social';
-    if (reputationSeverity === 'moderate') return strict ? ['leak', '有滥用或扫描记录'] : ['warn', '有滥用或扫描记录'];
-    if (key === 'ai' && AI_UNSUPPORTED.has(countryCode)) return ['leak', '所在地区不在官方支持范围'];
+    let score = 100;
+    let gated = false;
+    const deductions: Array<{ weight: number; text: string }> = [];
+    const pushDeduction = (delta: number, text: string) => {
+      if (delta <= 0) return;
+      score -= delta;
+      deductions.push({ weight: delta, text });
+    };
 
-    let verdict: [SceneTone, string];
-    if (usage === 'unknown') verdict = ['warn', '网络类型未知'];
-    else if (key === 'gaming') verdict = isVpn ? ['warn', 'VPN 出口可能被反作弊限制'] : ['ok', '网络类型对联机影响不大'];
-    else if (proxied) verdict = key === 'ai' || key === 'streaming' ? ['warn', '代理 / VPN 出口，可能被识别'] : ['leak', '代理 / VPN 出口，容易触发风控'];
-    else if (hosting) {
-      verdict = key === 'ai' ? ['warn', '机房 IP，网页端可能频繁验证']
-        : key === 'payment' || key === 'crypto' ? ['warn', '机房 IP，可能需要额外验证']
-          : key === 'streaming' ? ['leak', '机房 IP，多数平台限制或只给自制内容']
-            : ['leak', '机房 IP，容易触发风控'];
-    } else if (usage === 'business') verdict = ['warn', '商业网络，平台对其判断不一'];
-    else if (consumer && isNative === false) verdict = ['warn', '注册地与定位不一致，可能被识别为其他地区'];
-    else if (consumer && isNative === true) verdict = ['ok', '原生家宽或移动网络'];
-    else verdict = ['warn', '原生状态未知'];
+    // 1. Hard-cap gates (exact behavioral invariants preserved)
+    if (isTor) {
+      const cap = key === 'gaming' ? 10 : 5;
+      return {
+        score: cap,
+        tone: 'leak',
+        note: 'Tor 出口普遍被拦截或要求验证',
+        reasons: [`Tor 出口（门禁上限 ${cap}）`],
+        gated: true,
+      };
+    }
+    if (reputationSeverity === 'severe') {
+      return {
+        score: 12,
+        tone: 'leak',
+        note: '有较重的滥用记录',
+        reasons: ['重度滥用 / 威胁记录（门禁上限 12）'],
+        gated: true,
+      };
+    }
+    if (key === 'ai' && AI_UNSUPPORTED.has(countryCode)) {
+      return {
+        score: 0,
+        tone: 'leak',
+        note: '所在地区不在官方支持范围',
+        reasons: [`地区 ${countryCode} 不在 AI 官方支持范围（门禁上限 0）`],
+        gated: true,
+      };
+    }
 
-    if (verdict[0] === 'ok' && reputationSeverity === 'mild') return ['warn', '有黑名单或漏洞记录'];
-    if (verdict[0] === 'ok' && !reputationComplete) return ['warn', '信誉数据不完整，建议实测'];
-    return verdict;
+    // 2. Network & proxy deductions per scenario
+    let primaryNote = '';
+    if (reputationSeverity === 'moderate') {
+      const pen = strict ? 58 : 38;
+      pushDeduction(pen, '有滥用或扫描记录');
+      primaryNote = '有滥用或扫描记录';
+    }
+
+    if (usage === 'unknown') {
+      pushDeduction(32, '网络类型未知');
+      if (!primaryNote) primaryNote = '网络类型未知';
+    } else if (key === 'gaming') {
+      if (isVpn) {
+        pushDeduction(32, 'VPN 出口可能被反作弊限制');
+        if (!primaryNote) primaryNote = 'VPN 出口可能被反作弊限制';
+      } else {
+        if (hosting) pushDeduction(12, '机房网络（偶有地区限制）');
+        else if (usage === 'business') pushDeduction(8, '商业网络');
+        if (!primaryNote) primaryNote = '网络类型对联机影响不大';
+      }
+    } else if (proxied) {
+      const pen = key === 'ai' || key === 'streaming' ? 36 : 58;
+      const msg = key === 'ai' || key === 'streaming' ? '代理 / VPN 出口，可能被识别' : '代理 / VPN 出口，容易触发风控';
+      pushDeduction(pen, msg);
+      if (!primaryNote) primaryNote = msg;
+    } else if (hosting) {
+      if (key === 'ai') {
+        pushDeduction(34, '机房 IP，网页端可能频繁验证');
+        if (!primaryNote) primaryNote = '机房 IP，网页端可能频繁验证';
+      } else if (key === 'payment' || key === 'crypto') {
+        pushDeduction(36, '机房 IP，可能需要额外验证');
+        if (!primaryNote) primaryNote = '机房 IP，可能需要额外验证';
+      } else if (key === 'streaming') {
+        pushDeduction(62, '机房 IP，多数平台限制或只给自制内容');
+        if (!primaryNote) primaryNote = '机房 IP，多数平台限制或只给自制内容';
+      } else {
+        pushDeduction(60, '机房 IP，容易触发风控');
+        if (!primaryNote) primaryNote = '机房 IP，容易触发风控';
+      }
+    } else if (usage === 'business') {
+      pushDeduction(30, '商业网络，平台对其判断不一');
+      if (!primaryNote) primaryNote = '商业网络，平台对其判断不一';
+    } else if (consumer && isNative === false) {
+      pushDeduction(30, '注册地与定位不一致，可能被识别为其他地区');
+      if (!primaryNote) primaryNote = '注册地与定位不一致，可能被识别为其他地区';
+    } else if (consumer && isNative === true) {
+      if (!primaryNote) primaryNote = '原生家宽或移动网络';
+    } else {
+      pushDeduction(28, '原生状态未知');
+      if (!primaryNote) primaryNote = '原生状态未知';
+    }
+
+    // Secondary signals (mild reputation, ASN self-conflict, busy /24 IPsum neighborhood)
+    if (reputationSeverity === 'mild') {
+      const pen = strict ? 28 : 26;
+      pushDeduction(pen, '有黑名单或漏洞记录');
+      if (score >= 50 && primaryNote === '原生家宽或移动网络') primaryNote = '有黑名单或漏洞记录';
+    }
+    if (badConflict && key !== 'gaming') {
+      pushDeduction(14, 'ASN 自称类型与独立情报库冲突');
+    }
+    if (typeof subnetNeighbors === 'number' && subnetNeighbors >= 8 && key !== 'gaming') {
+      pushDeduction(6, `同 /24 段有 ${subnetNeighbors} 个黑名单邻居`);
+    }
+
+    // Clamp moderate reputation to exact tier boundaries so strict scenes are leak (<50) and non-strict are warn (50-74) unless already worse
+    if (reputationSeverity === 'moderate') {
+      if (strict && score >= 50) score = 42;
+      if (!strict && score >= 75) score = 62;
+    }
+
+    score = Math.max(0, Math.min(100, Math.round(score)));
+
+    // Incomplete reputation cannot render as ok (>= 75)
+    if (score >= 75 && !reputationComplete) {
+      score = 68;
+      gated = true;
+      primaryNote = '信誉数据不完整，建议实测';
+      deductions.unshift({ weight: 10, text: '信誉数据不完整，上限 68' });
+    }
+
+    const tone: SceneTone = score >= 75 ? 'ok' : score >= 50 ? 'warn' : 'leak';
+    if (tone === 'warn' && primaryNote === '原生家宽或移动网络') {
+      primaryNote = deductions[0]?.text || '存在次要风险信号';
+    }
+    const reasons = deductions
+      .sort((a, b) => b.weight - a.weight)
+      .slice(0, 2)
+      .map((d) => d.text);
+
+    return { score, tone, note: primaryNote, reasons, gated };
   };
 
-  return [
-    ['ecommerce', '跨境电商'], ['payment', '跨境支付'], ['ai', 'AI 应用'], ['social', '社媒运营'],
-    ['ads', '广告投放'], ['streaming', '流媒体解锁'], ['gaming', '游戏联机'], ['crypto', '加密货币'],
-  ].map(([key, label]) => {
-    const [tone, note] = judge(key);
-    return { key, label, status: SCENE_STATUS[tone], tone, note };
+  return SCENE_LIST.map(([key, label]) => {
+    const res = evaluate(key);
+    return {
+      key,
+      label,
+      status: SCENE_STATUS[res.tone],
+      tone: res.tone,
+      note: res.note,
+      score: res.score,
+      reasons: res.reasons,
+      gated: res.gated,
+    };
   });
 }
 
@@ -968,7 +1245,7 @@ function limitedLookup(parsed: NonNullable<ReturnType<typeof parseIp>>, cf: Reco
     scoreConfidence: 'none',
     reputationCoverage: 'unavailable',
     reputationChecks: [],
-    scoringVersion: '2026-11-23',
+    scoringVersion: '2026-12-02',
     lookupStatus: 'limited',
     retryAfter,
     portsKnown: false,
@@ -1153,20 +1430,28 @@ async function runLookup(
   const cacheKey = parsed.normalized;
   const cached = memCache.get(cacheKey);
   if (cached && cached.exp > Date.now() && !isSelf && !streamOpts?.bypassCache) {
+    const cachedSources: LookupSourceEvent[] = cached.data.sourceDetails?.length
+      ? cached.data.sourceDetails.map((s) => ({ ...s, cached: true, ms: 0 }))
+      : STREAM_SOURCES.map((src) => {
+          const publicCheck = cached.data.reputationChecks.find((check) => check.source === 'IPsum');
+          const status = src.id === 'ipsum' && (!publicCheck || publicCheck.status === 'unavailable') ? 'fail' : 'ok';
+          return { id: src.id, label: src.label, status, cached: true, ms: 0 };
+        });
     if (streamOpts?.onSource) {
-      for (const src of STREAM_SOURCES) {
-        const publicCheck = cached.data.reputationChecks.find((check) => check.source === 'IPsum');
-        const status = src.id === 'ipsum' && (!publicCheck || publicCheck.status === 'unavailable') ? 'fail' : 'ok';
-        streamOpts.onSource({ id: src.id, label: src.label, status });
-      }
+      for (const ev of cachedSources) streamOpts.onSource(ev);
     }
-    return { ...cached.data, ...await lookupRankings(cached.data, false), localTimeHm: formatLocalTime(cached.data.timezone) };
+    return {
+      ...cached.data,
+      sourceDetails: cachedSources,
+      ...await lookupRankings(cached.data, false),
+      localTimeHm: formatLocalTime(cached.data.timezone),
+    };
   }
 
   if (streamOpts?.visitorIp) {
     const rate = rateLimit('lookup', streamOpts.visitorIp);
     if (!rate.ok) {
-      for (const src of STREAM_SOURCES) streamOpts.onSource?.({ id: src.id, label: src.label, status: 'skip' });
+      for (const src of STREAM_SOURCES) streamOpts.onSource?.({ id: src.id, label: src.label, status: 'skip', ms: 0 });
       return limitedLookup(parsed, isSelf ? cfMeta || null : null, rate.resetIn);
     }
   }
@@ -1227,6 +1512,7 @@ async function runLookup(
     proxy?: string; // "yes" | "no"
     type?: string;  // "VPN" | "TOR" | "Hosting" | "Business" | "ISP" | "Wireless" | "Residential"
     risk?: number;  // 0 - 100
+    device_estimate?: { address?: number | string; subnet?: number | string };
   }
 
   interface IpapiIsResp {
@@ -1278,18 +1564,25 @@ async function runLookup(
 
   const ipWhoUrl = `https://ipwho.is/${encodeURIComponent(parsed.normalized)}?lang=en`;
   const ipQueryUrl = `https://api.ipquery.io/${encodeURIComponent(parsed.normalized)}?format=json`;
-  const onSrc = streamOpts?.onSource;
+  const sourceDetailsMap = new Map<string, LookupSourceEvent>();
+  const recordSource = (ev: LookupSourceEvent) => {
+    sourceDetailsMap.set(ev.id, ev);
+    streamOpts?.onSource?.(ev);
+  };
+  const onSrc = recordSource;
+  const tStart = Date.now();
+  const elapsed = (t0: number) => Math.max(0, Date.now() - t0);
   // 重新聚合只跳过整份报告的缓存，不重复消耗限额上游的额度。
   const [ipWhoRaw, ipQueryRaw, pcEntry, shodanRaw, routing, dnsblChecks, ipapiIsRaw, abuseRaw, [publicReputation, reputationHistory], rangeChecks, ip2lRaw] = await Promise.all([
     fetchJson<IpWhoResp>(ipWhoUrl, 2300).then((r) => {
       const ok = r?.success === true;
       const message = r && !ok ? String(r.message || 'success: false') : '';
       if (message && QUOTA_MESSAGE.test(message)) pauseUpstream(ipWhoUrl, message.slice(0, 80));
-      onSrc?.({ id: 'ipwhois', label: 'ipwho.is', status: ok ? 'ok' : 'fail', ...(ok ? {} : { detail: message.slice(0, 120) || upstreamFailure(ipWhoUrl) }) });
+      onSrc({ id: 'ipwhois', label: 'ipwho.is', status: ok ? 'ok' : 'fail', ms: elapsed(tStart), ...(ok ? {} : { detail: message.slice(0, 120) || upstreamFailure(ipWhoUrl) }) });
       return r;
     }),
     fetchJson<IpQueryResp>(ipQueryUrl, 2200).then((r) => {
-      onSrc?.({ id: 'ipquery', label: 'ipquery.io', status: r?.ip ? 'ok' : 'fail', ...(r?.ip ? {} : { detail: upstreamFailure(ipQueryUrl) }) });
+      onSrc({ id: 'ipquery', label: 'ipquery.io', status: r?.ip ? 'ok' : 'fail', ms: elapsed(tStart), ...(r?.ip ? {} : { detail: upstreamFailure(ipQueryUrl) }) });
       return r;
     }),
     (async () => {
@@ -1307,27 +1600,27 @@ async function runLookup(
         healthId = out.healthId;
         return out.value;
       });
-      onSrc?.({ id: 'proxycheck', label: 'proxycheck.io', status: r ? 'ok' : 'fail', ...(hit ? { cached: true } : {}), ...(r ? {} : { detail: message.slice(0, 120) || upstreamFailure(healthId) }) });
+      onSrc({ id: 'proxycheck', label: 'proxycheck.io', status: r ? 'ok' : 'fail', ms: elapsed(tStart), ...(hit ? { cached: true } : {}), ...(r ? {} : { detail: message.slice(0, 120) || upstreamFailure(healthId) }) });
       return r;
     })(),
     parsed.version === 4
       ? fetchShodan<ShodanResp>(parsed.normalized).then((r) => {
-          onSrc?.({ id: 'shodan', label: 'Shodan InternetDB', status: r ? 'ok' : 'fail' });
+          onSrc({ id: 'shodan', label: 'Shodan InternetDB', status: r ? 'ok' : 'fail', ms: elapsed(tStart) });
           return r;
         })
       : Promise.resolve(null).then((r) => {
-          onSrc?.({ id: 'shodan', label: 'Shodan InternetDB', status: 'skip' });
+          onSrc({ id: 'shodan', label: 'Shodan InternetDB', status: 'skip', ms: 0, detail: 'IPv4 only' });
           return r;
         }),
     fetchRirAndRouting(parsed.normalized, onSrc),
     parsed.version === 4
       ? checkIpv4Dnsbl(parsed.normalized).then((checks) => {
           const okCount = checks.filter((c) => c.status !== 'unknown').length;
-          onSrc?.({ id: 'dnsbl', label: '4× DNSBL', status: okCount >= 2 ? 'ok' : 'fail' });
+          onSrc({ id: 'dnsbl', label: '4× DNSBL', status: okCount >= 2 ? 'ok' : 'fail', ms: elapsed(tStart), ...(okCount < 4 ? { detail: `${okCount}/4 answered` } : {}) });
           return checks;
         })
       : Promise.resolve([] as DnsblCheck[]).then((checks) => {
-          onSrc?.({ id: 'dnsbl', label: '4× DNSBL', status: 'skip' });
+          onSrc({ id: 'dnsbl', label: '4× DNSBL', status: 'skip', ms: 0, detail: 'IPv4 only' });
           return checks;
         }),
     // 方案 B 可选增强源：配置了 Key 时并发接入 ipapi.is 与 AbuseIPDB
@@ -1348,11 +1641,11 @@ async function runLookup(
         )).then((r) => (typeof r.value?.data?.abuseConfidenceScore === 'number' ? r.value : null))).then((r) => r.value)
       : Promise.resolve(null),
     Promise.all([checkPublicReputation(parsed.normalized), checkReputationHistory(parsed.normalized)]).then((checks) => {
-      onSrc?.({ id: 'ipsum', label: 'IPsum', status: checks[0].status === 'unavailable' ? 'fail' : 'ok' });
+      onSrc({ id: 'ipsum', label: 'IPsum', status: checks[0].status === 'unavailable' ? 'fail' : 'ok', ms: elapsed(tStart) });
       return checks;
     }),
     checkRangeFeeds(parsed.normalized).then((checks) => {
-      onSrc?.({ id: 'ranges', label: 'X4B / DROP / FireHOL', status: parsed.version !== 4 ? 'skip' : checks.some((c) => c.status === 'unavailable') ? 'fail' : 'ok' });
+      onSrc({ id: 'ranges', label: 'X4B / DROP / FireHOL', status: parsed.version !== 4 ? 'skip' : checks.some((c) => c.status === 'unavailable') ? 'fail' : 'ok', ms: parsed.version !== 4 ? 0 : elapsed(tStart), ...(parsed.version !== 4 ? { detail: 'IPv4 only' } : {}) });
       return checks;
     }),
     // IP2Location.io 免费账号：城市、邮编和公开代理标记。只在配了 IP2LOCATION_KEY 时查询，不用无 Key 的共享额度
@@ -1370,11 +1663,11 @@ async function runLookup(
             healthId = out.healthId;
             return out.value;
           });
-          onSrc?.({ id: 'ip2location', label: 'IP2Location.io', status: value ? 'ok' : 'fail', ...(hit ? { cached: true } : {}), ...(value ? {} : { detail: message.slice(0, 120) || upstreamFailure(healthId) }) });
+          onSrc({ id: 'ip2location', label: 'IP2Location.io', status: value ? 'ok' : 'fail', ms: elapsed(tStart), ...(hit ? { cached: true } : {}), ...(value ? {} : { detail: message.slice(0, 120) || upstreamFailure(healthId) }) });
           return value;
         })()
       : Promise.resolve(null).then((r) => {
-          onSrc?.({ id: 'ip2location', label: 'IP2Location.io', status: 'skip' });
+          onSrc({ id: 'ip2location', label: 'IP2Location.io', status: 'skip', ms: 0, detail: 'no key' });
           return r;
         }),
   ]);
@@ -1440,15 +1733,33 @@ async function runLookup(
 
   // 若 ASN 不在内置表里，顺手查一次带 6h 缓存的 PeeringDB 拿到真实登记类型，同时查 ASN 的 RDAP 登记方
   // PeeringDB 返回 'not_listed' 表示确认未登记，null 表示没查到结果（超时或报错），两者不能混用
+  const tPeeringStart = Date.now();
   const radarShare = asn && keys.radarToken ? fetchRadarBotShare(asn, keys.radarToken) : Promise.resolve(null);
   const [peeringDbResult, asnHolder] = asn && !profile ? await Promise.all([fetchPeeringDbType(asn), fetchAsnHolder(asn)]) : [null, null];
   const asnTraffic = await radarShare;
   const peeringDb = peeringDbResult && peeringDbResult !== 'not_listed' && peeringDbResult.infoType ? peeringDbResult : null;
-  onSrc?.({
+  onSrc({
     id: 'peeringdb',
     label: 'PeeringDB / ASN',
     status: profile || peeringDbResult ? 'ok' : asn ? 'fail' : 'skip',
+    ms: profile ? 0 : elapsed(tPeeringStart),
+    ...(profile ? { cached: true, detail: 'local ASN table' } : {}),
   });
+
+  // P2: Geo consensus deduplicated by upstream database family (MaxMind / DB-IP / IPinfo / ipapi / etc.)
+  const geoConsensus = computeGeoConsensus([
+    { source: 'cloudflare', country: cf?.country as string | undefined },
+    { source: 'ipwhois', country: ipWho?.country_code },
+    { source: 'ipquery', country: ipQuery?.location?.country_code },
+    { source: 'proxycheck', country: pcEntry?.isocode },
+    { source: 'ipapi_is', country: ipapiIs?.location?.country_code },
+    { source: 'ip2location', country: ip2l?.country_code },
+  ]);
+
+  // P0: Proxycheck device_estimate sharing tier (explicitly distinguishing address===0 unobserved from dedicated)
+  const deviceSharing = classifyDeviceSharing(pcEntry?.device_estimate);
+  const subnetNeighbors = typeof publicReputation.subnetNeighbors === 'number' ? publicReputation.subnetNeighbors : null;
+  const subnetCidr = publicReputation.subnet || undefined;
 
   const isp = ipWho?.connection?.isp
     || ipQuery?.isp?.isp
@@ -1482,18 +1793,23 @@ async function runLookup(
   const ipapiCompanyType = ipapiIs?.company?.type || '';
   const ipapiAsnType = ipapiIs?.asn?.type || '';
 
-  // 是否机房按来源投票：每家只算一票（ipapi.is 的 is_datacenter 和 company.type 合成一票），没回答的不计。
-  // 只有一家这样标、其余都说不是时不判成机房，只按「少数来源标记为机房」轻扣分；判成机房后扣分随赞成票占比加重。
+  // 是否机房按来源加权投票：每家只算一票，缺省/null 不计入 H 或 N。
+  // 独立第三方 IP 库投票单独保留，供 ASN 自报/实测冲突检测使用（不混入 PeeringDB 自填项）。
   const pdbUsage = mapPeeringDbType(peeringDb?.infoType, `${isp} ${org}`);
-  const hostingVotes = [
-    profile ? profile.type === 'hosting' || profile.type === 'cdn' : undefined,
-    typeof ipWho?.security?.hosting === 'boolean' ? ipWho.security.hosting : undefined,
-    typeof ipQuery?.risk?.is_datacenter === 'boolean' ? ipQuery.risk.is_datacenter : undefined,
-    ipapiIs ? ipapiIs.is_datacenter === true || ipapiCompanyType.toLowerCase() === 'hosting' : undefined,
-    pcTypeLow === 'hosting' ? true : ['isp', 'residential', 'business', 'wireless', 'education'].includes(pcTypeLow) ? false : undefined,
-    pdbUsage ? pdbUsage === 'hosting' || pdbUsage === 'cdn' : undefined,
-  ].filter((v): v is boolean => typeof v === 'boolean');
+  const dbHostingVotes: Array<{ source: string; vote: boolean | null; weight: number }> = [
+    { source: 'ipwho.is', vote: typeof ipWho?.security?.hosting === 'boolean' ? ipWho.security.hosting : null, weight: 1.0 },
+    { source: 'ipquery.io', vote: typeof ipQuery?.risk?.is_datacenter === 'boolean' ? ipQuery.risk.is_datacenter : null, weight: 1.0 },
+    { source: 'ipapi.is', vote: ipapiIs ? (ipapiIs.is_datacenter === true || ipapiCompanyType.toLowerCase() === 'hosting') : null, weight: 1.2 },
+    { source: 'proxycheck.io', vote: pcTypeLow === 'hosting' ? true : ['isp', 'residential', 'business', 'wireless', 'education'].includes(pcTypeLow) ? false : null, weight: 1.0 },
+  ];
+  const hostingVoteItems = [
+    { value: profile ? profile.type === 'hosting' || profile.type === 'cdn' : null, weight: 0.9 },
+    ...dbHostingVotes.map((v) => ({ value: v.vote, weight: Math.min(0.9, v.weight) })),
+    { value: pdbUsage ? pdbUsage === 'hosting' || pdbUsage === 'cdn' : null, weight: 0.7 },
+  ];
+  const hostingVotes = hostingVoteItems.map((v) => v.value).filter((v): v is boolean => typeof v === 'boolean');
   const hostingYes = hostingVotes.filter(Boolean).length;
+  const hostingEvidence = weightedEvidence(hostingVoteItems);
   const hostingShare = hostingVotes.length ? hostingYes / hostingVotes.length : 0;
   const upstreamHosting = hostingYes >= 2 || (hostingYes === 1 && hostingShare >= 0.5);
   const upstreamMobile = Boolean(
@@ -1503,6 +1819,41 @@ async function runLookup(
   );
   const upstreamTypeHint = ipapiCompanyType || ipapiAsnType
     || (pcTypeLow === 'isp' || pcTypeLow === 'residential' ? 'isp' : pcTypeLow === 'business' ? 'business' : '');
+
+  // P0: ASN 自报类型 vs 独立第三方实测证据冲突检测
+  const independentDbVotes = dbHostingVotes.map((v) => v.vote).filter((v): v is boolean => typeof v === 'boolean');
+  const asnConflict = detectAsnSelfConflict({
+    asn,
+    isp,
+    org,
+    peeringDbType: peeringDb?.infoType,
+    independentHostingVotes: independentDbVotes,
+    radarBotPct: asnTraffic?.bot ?? null,
+  });
+
+  // P1: 多源网络类型分歧比例（用于界面双色渐进条与来源计数）
+  const typeMix: TypeMixBreakdown | null = hostingVotes.length >= 2
+    ? (() => {
+        const dcVotes = hostingYes;
+        const nonDcVotes = hostingVotes.length - hostingYes;
+        const totalVotes = hostingVotes.length;
+        const dcRatio = Number((dcVotes / totalVotes).toFixed(3));
+        const dcPct = Math.round(dcRatio * 100);
+        const resPct = 100 - dcPct;
+        const split = dcVotes > 0 && nonDcVotes > 0;
+        const label = split
+          ? `分歧 (${nonDcVotes} 家非机房 / ${dcVotes} 家机房)`
+          : dcVotes > 0
+            ? `${dcVotes}/${totalVotes} 家一致判定机房`
+            : `${nonDcVotes}/${totalVotes} 家一致判定非机房`;
+        const labelEn = split
+          ? `Split (${nonDcVotes} non-DC / ${dcVotes} DC)`
+          : dcVotes > 0
+            ? `${dcVotes}/${totalVotes} agree: hosting`
+            : `${nonDcVotes}/${totalVotes} agree: non-hosting`;
+        return { dcVotes, nonDcVotes, totalVotes, dcRatio, dcPct, resPct, split, label, labelEn, uncertain: split };
+      })()
+    : null;
 
   // 租用地址段：地址段登记方和宣告它的 ASN 不是同一家，且 ASN 注册不满两年或没有 PeeringDB 登记。
   // 这类段多是转租给代理、VPN 或机房使用的，不能凭运营商名字里的 Telecom 判成家庭宽带。内置 ASN 表里的运营商不做这项判断。
@@ -1602,6 +1953,26 @@ async function runLookup(
     || typeof ip2l?.is_proxy === 'boolean'
   );
   const isProxy = proxyFound ? true : securityKnown ? false : null;
+  // P2: 加权证据投票 E = H / (H + N)，排除 null/缺省，直接观测项按 w/(1-w) 提权
+  const proxyEvidence = weightedEvidence([
+    { value: ipWho?.security ? Boolean(ipWho.security.proxy || ipWho.security.vpn || ipWho.security.tor) : null, weight: 0.7 },
+    { value: ipQuery?.risk && typeof ipQuery.risk.is_proxy === 'boolean' ? Boolean(ipQuery.risk.is_proxy || ipQuery.risk.is_vpn || ipQuery.risk.is_tor) : null, weight: 0.7 },
+    { value: ipapiIs && typeof ipapiIs.is_proxy === 'boolean' ? Boolean(ipapiIs.is_proxy || ipapiIs.is_vpn || ipapiIs.is_tor) : null, weight: 0.8 },
+    { value: typeof ip2l?.is_proxy === 'boolean' ? ip2l.is_proxy : null, weight: 0.7 },
+    { value: pcEntry && (pcEntry.proxy === 'yes' || pcEntry.proxy === 'no') && !hostingNetwork ? pcEntry.proxy === 'yes' : null, weight: 0.7 },
+    { value: rangeVpn.length > 0 ? true : null, weight: 0.9, direct: true },
+    { value: proxyPorts.length > 0 && usage !== 'cdn' ? true : null, weight: 0.85, direct: true },
+    { value: tags.includes('vpn') || tags.includes('tor') ? true : null, weight: 0.85, direct: true },
+    { value: abuseData?.isTor ? true : null, weight: 0.9, direct: true },
+  ]);
+  const torEvidence = weightedEvidence([
+    { value: typeof ipWho?.security?.tor === 'boolean' ? ipWho.security.tor : null, weight: 0.7 },
+    { value: typeof ipQuery?.risk?.is_tor === 'boolean' ? ipQuery.risk.is_tor : null, weight: 0.7 },
+    { value: typeof ipapiIs?.is_tor === 'boolean' ? ipapiIs.is_tor : null, weight: 0.8 },
+    { value: pcTypeLow ? pcTypeLow === 'tor' : null, weight: 0.7 },
+    { value: tags.includes('tor') ? true : null, weight: 0.95, direct: true },
+    { value: abuseData?.isTor ? true : null, weight: 0.9, direct: true },
+  ]);
   // 只有一家来源标记、且不是 Tor、VPN 出口段或 VPN 专用 ASN 时，按单一来源减半扣分
   const proxySources = [
     ipWho?.security && (ipWho.security.proxy || ipWho.security.vpn || ipWho.security.tor),
@@ -1617,7 +1988,26 @@ async function runLookup(
   const proxyLabel = isTor ? 'Tor 出口' : isVpn ? 'VPN 节点' : isProxy === true ? '公开代理'
     : isProxy === false ? '已查来源未见代理' : '代理状态未知';
 
-  const isDualIsp = detectDualIsp({
+  // P0: 高可信 ASN 软标记减免（仅作用于纯 DB 软标记，绝不减免直接实测/确认威胁）
+  const cleanOpposingProxyVotes = [
+    ipWho?.security ? !(ipWho.security.proxy || ipWho.security.vpn || ipWho.security.tor) : null,
+    ipQuery?.risk && typeof ipQuery.risk.is_proxy === 'boolean' ? !(ipQuery.risk.is_proxy || ipQuery.risk.is_vpn || ipQuery.risk.is_tor) : null,
+    ipapiIs && typeof ipapiIs.is_proxy === 'boolean' ? !(ipapiIs.is_proxy || ipapiIs.is_vpn || ipapiIs.is_tor) : null,
+    typeof ip2l?.is_proxy === 'boolean' ? !ip2l.is_proxy : null,
+    pcEntry && (pcEntry.proxy === 'yes' || pcEntry.proxy === 'no') ? pcEntry.proxy === 'no' : null,
+  ].filter((v) => v === true).length;
+  const asnTrust = computeAsnTrust({
+    asn,
+    usage,
+    leasedRange,
+    hasConflict: asnConflict?.severity === 'bad',
+    asnAgeDays,
+    radarBotPct: asnTraffic?.bot ?? null,
+    opposingCleanVotes: cleanOpposingProxyVotes,
+  });
+
+  // 存在 ASN 自报与实测严重冲突（伪装家宽/双 ISP）时，取消双 ISP 徽标认证
+  const isDualIsp = asnConflict?.severity === 'bad' ? false : detectDualIsp({
     usage,
     asn,
     isp,
@@ -1637,8 +2027,14 @@ async function runLookup(
   const aggregateCount = publicReputation.status === 'listed' ? publicReputation.count || 1 : 0;
   // 当天不在名单里、但近 30 天曾被 ≥2 个名单收录：比当天命中低一档，≥5 个名单按中度，其余按轻度
   const pastLists = aggregateCount === 0 && reputationHistory.status === 'listed' ? reputationHistory.maxLists || 2 : 0;
-  const severeRisk = dropListed || hasCompromised || abuseScore >= 75 || queryRisk >= 90 || proxyRisk >= 90 || aggregateCount >= 5;
-  const moderateRisk = rangeAbuse.length > 0 || hasScanner || abuseScore >= 25 || ipapiIs?.is_abuser === true || queryRisk >= 65 || proxyRisk >= 75 || aggregateCount >= 3 || pastLists >= 5;
+  // P2: 欺诈风险分与代理/Tor/机房重叠折减，防止已被判定 VPN/Tor/机房的地址在纯 DB 风险分上重复叠加扣分；
+  // 硬威胁（DROP / FireHOL / IPsum / DNSBL / Shodan 失陷/扫描/CVE）永不折减。
+  const riskOverlapK = Number((1 - 0.4 * Math.max(proxyEvidence.ratio, torEvidence.ratio, 0.5 * hostingEvidence.ratio)).toFixed(3));
+  const effectiveQueryRisk = queryRisk >= 0 ? Math.round(queryRisk * riskOverlapK) : -1;
+  const effectiveProxyRisk = proxyRisk >= 0 ? Math.round(proxyRisk * riskOverlapK) : -1;
+  const effectiveAbuseScore = abuseScore >= 0 ? Math.round(abuseScore * riskOverlapK) : -1;
+  const severeRisk = dropListed || hasCompromised || effectiveAbuseScore >= 75 || effectiveQueryRisk >= 90 || effectiveProxyRisk >= 90 || aggregateCount >= 5;
+  const moderateRisk = rangeAbuse.length > 0 || hasScanner || effectiveAbuseScore >= 25 || ipapiIs?.is_abuser === true || effectiveQueryRisk >= 65 || effectiveProxyRisk >= 75 || aggregateCount >= 3 || pastLists >= 5;
   const mildRisk = vulnsCount > 0 || dnsblListed.length > 0 || aggregateCount > 0 || pastLists > 0;
   const reputationSeverity = severeRisk ? 'severe' : moderateRisk ? 'moderate' : mildRisk ? 'mild' : 'none';
   const threatFound = reputationSeverity !== 'none';
@@ -1658,9 +2054,9 @@ async function runLookup(
       { source: 'DNSBL ×4', checkedAt, status: dnsblListed.length ? 'listed' : dnsblComplete ? 'not_listed' : 'unavailable' } as ReputationCheck,
       { source: 'Shodan InternetDB', checkedAt, status: !shodan ? 'unavailable' : hasCompromised || hasScanner ? 'listed' : 'not_listed' } as ReputationCheck,
     ] : []),
-    { source: 'proxycheck.io / ipquery.io risk', checkedAt, status: !riskScoreKnown ? 'unavailable' : Math.max(queryRisk, proxyRisk) >= 65 ? 'listed' : 'not_listed' },
+    { source: 'proxycheck.io / ipquery.io risk', checkedAt, status: !riskScoreKnown ? 'unavailable' : Math.max(effectiveQueryRisk, effectiveProxyRisk) >= 65 ? 'listed' : 'not_listed' },
     ...(parsed.version === 4 ? rangeChecks : []),
-    ...(keys.abuseIpdbKey ? [{ source: 'AbuseIPDB', checkedAt, status: !abuseData ? 'unavailable' : abuseScore >= 25 ? 'listed' : 'not_listed' } as ReputationCheck] : []),
+    ...(keys.abuseIpdbKey ? [{ source: 'AbuseIPDB', checkedAt, status: !abuseData ? 'unavailable' : effectiveAbuseScore >= 25 ? 'listed' : 'not_listed' } as ReputationCheck] : []),
     ...(keys.ipapiIsKey ? [{ source: 'ipapi.is', checkedAt, status: !ipapiIs || typeof ipapiIs.is_abuser !== 'boolean' ? 'unavailable' : ipapiIs.is_abuser ? 'listed' : 'not_listed' } as ReputationCheck] : []),
   ];
   const hasThreat = threatFound ? true : reputationCoverage === 'complete' && Boolean(shodan) && dnsblComplete ? false : null;
@@ -1671,7 +2067,7 @@ async function runLookup(
     : rangeAbuse.length > 0 ? 'FireHOL 攻击来源网段'
     : aggregateCount > 0 ? '公开信誉名单命中'
       : pastLists > 0 ? `近 30 天曾被 ${pastLists} 个名单收录`
-      : abuseScore >= 25 ? `滥用举报 (${abuseScore}%)`
+      : effectiveAbuseScore >= 25 ? `滥用举报 (${abuseScore}%)`
         : hasScanner ? '扫描活动记录'
           : hasCompromised || moderateRisk || severeRisk ? '存在风险记录'
             : vulnsCount > 0 ? `${vulnsCount} 个历史 CVE`
@@ -1689,24 +2085,48 @@ async function runLookup(
   // 机房扣分按赞成票占比在 40%–100% 之间缩放；没有任何来源投票（只凭 ASN 名称判定）时按全额
   const hostingWeight = hostingVotes.length ? 0.4 + 0.6 * hostingShare : 1;
   const minorityHosting = networkKnown && usage !== 'hosting' && usage !== 'cdn' && hostingYes > 0;
+  const asnConflictPenalty = asnConflict?.severity === 'bad' ? SCORE_DELTAS.asnConflict : 0;
+  const rawMinorityDelta = minorityHosting ? SCORE_DELTAS.hostingMinority : 0;
+  // 高可信 ASN 减免只作用于「少数来源标机房」与「单一非直测 DB 代理软标记」
+  const minorityDelta = rawMinorityDelta && asnTrust.relief > 0
+    ? Math.round(rawMinorityDelta * (1 - asnTrust.relief))
+    : rawMinorityDelta;
   const networkDelta = !networkKnown ? 0
-    : usage === 'hosting' ? Math.round(SCORE_DELTAS.hosting * hostingWeight)
-      : minorityHosting ? SCORE_DELTAS.hostingMinority + (usage === 'business' ? SCORE_DELTAS.business + (leasedRange ? SCORE_DELTAS.leased : 0) : 0)
-      : usage === 'cdn' ? SCORE_DELTAS.cdn
-        : usage === 'business' ? SCORE_DELTAS.business + (leasedRange ? SCORE_DELTAS.leased : 0)
-          : usage === 'mobile' ? SCORE_DELTAS.mobile : 0;
+    : usage === 'hosting' ? Math.round(SCORE_DELTAS.hosting * hostingWeight) + asnConflictPenalty
+      : minorityHosting ? minorityDelta + (usage === 'business' ? SCORE_DELTAS.business + (leasedRange ? SCORE_DELTAS.leased : 0) : 0) + asnConflictPenalty
+      : usage === 'cdn' ? SCORE_DELTAS.cdn + asnConflictPenalty
+        : usage === 'business' ? SCORE_DELTAS.business + (leasedRange ? SCORE_DELTAS.leased : 0) + asnConflictPenalty
+          : usage === 'mobile' ? SCORE_DELTAS.mobile + asnConflictPenalty : asnConflictPenalty;
   const nativeDelta = isNative === false && usage !== 'cdn' ? SCORE_DELTAS.nonNative : 0;
-  const proxyDelta = isProxy ? (proxyCertain ? SCORE_DELTAS.proxy : SCORE_DELTAS.proxySingle) : 0;
+  const isDirectProxyHit = isTor || rangeVpn.length > 0 || tags.includes('vpn') || tags.includes('tor') || (proxyPorts.length > 0 && usage !== 'cdn') || Boolean(profile && profile.riskModifier <= -60);
+  const rawProxyDelta = isProxy ? (proxyCertain ? SCORE_DELTAS.proxy : SCORE_DELTAS.proxySingle) : 0;
+  const proxyDelta = rawProxyDelta && !proxyCertain && !isDirectProxyHit && asnTrust.relief > 0
+    ? Math.round(rawProxyDelta * (1 - asnTrust.relief))
+    : rawProxyDelta;
   const reputationDelta = severeRisk ? SCORE_DELTAS.reputationSevere : moderateRisk ? SCORE_DELTAS.reputationModerate : mildRisk ? SCORE_DELTAS.reputation : 0;
   const portsDelta = openPorts.length > MANY_PORTS_THRESHOLD ? SCORE_DELTAS.manyPorts : 0;
+
+  const networkBadge: ScoreFactor['badge'] = asnConflict?.severity === 'bad'
+    ? 'conflict'
+    : typeMix?.split || minorityHosting
+      ? 'uncertain'
+      : undefined;
+  const proxyBadge: ScoreFactor['badge'] = isProxy && !proxyCertain ? 'uncertain' : undefined;
 
   const factors: ScoreFactor[] = [
     {
       key: 'network',
       label: '网络类型',
-      status: leasedRange && usage === 'business' ? '商业网络（租用地址段）' : minorityHosting ? `${ipTypeLabel}（少数来源标记机房）` : ipTypeLabel,
+      status: asnConflict?.severity === 'bad'
+        ? `${ipTypeLabel}（自报与实测冲突）`
+        : leasedRange && usage === 'business'
+          ? '商业网络（租用地址段）'
+          : minorityHosting
+            ? `${ipTypeLabel}（少数来源标记机房）`
+            : ipTypeLabel,
       delta: networkDelta,
-      tone: !networkKnown ? 'muted' : usage === 'hosting' ? 'leak' : usage === 'cdn' || usage === 'business' ? 'warn' : 'ok',
+      tone: !networkKnown ? 'muted' : usage === 'hosting' || asnConflict?.severity === 'bad' ? 'leak' : usage === 'cdn' || usage === 'business' || minorityHosting ? 'warn' : 'ok',
+      ...(networkBadge ? { badge: networkBadge } : {}),
       evidence: [
         ...ev('Cloudflare', 'request.cf.asn', cf?.asn),
         ...ev('ipwho.is', 'connection.asn', ipWho?.connection?.asn),
@@ -1718,6 +2138,9 @@ async function runLookup(
         ...(ipapiIs ? ev('ipapi.is', 'company.type / asn.type', `${ipapiCompanyType || '—'} / ${ipapiAsnType || '—'}`) : []),
         ...ev('ipapi.is', 'is_datacenter', flag(ipapiIs?.is_datacenter)),
         ...(hostingVotes.length ? ev('JudgeIP', 'hosting votes', `${hostingYes} / ${hostingVotes.length}`) : []),
+        ...(hostingVotes.length ? ev('JudgeIP', 'hosting evidence', `E=${hostingEvidence.ratio.toFixed(2)}`) : []),
+        ...(asnConflict ? ev('JudgeIP', 'ASN conflict', asnConflict.summary) : []),
+        ...(asnTrust.relief > 0 && minorityDelta !== rawMinorityDelta ? ev('JudgeIP', 'ASN trust relief', `-${Math.round(asnTrust.relief * 100)}% (${asnTrust.basis})`) : []),
         ...(profile ? ev('JudgeIP ASN 表', `AS${profile.asn}`, `${profile.type} · ${profile.name}`) : []),
         ...(leasedRange ? ev('RDAP', 'registrant / ASN holder', `${registrant?.name} ≠ ${asnHolder?.name}${youngAsn ? ` · ASN registered ${asnHolder?.registeredAt}` : ' · not in PeeringDB'}`) : []),
       ],
@@ -1734,6 +2157,7 @@ async function runLookup(
         ...ev('Cloudflare', 'request.cf.country', cf?.country),
         ...ev('ipwho.is', 'country_code', ipWho?.country_code),
         ...ev('ipquery.io', 'location.country_code', ipQuery?.location?.country_code),
+        ...(geoConsensus && geoConsensus.familiesTotal >= 2 ? ev('JudgeIP', 'geo families', `${geoConsensus.familyVotes.map((v) => `${v.family}:${v.country}`).join(', ')} (${geoConsensus.familiesAgreed}/${geoConsensus.familiesTotal})`) : []),
         ...(asnHolder && asn ? ev('RDAP', `AS${asn} registrant`, `${asnHolder.name}${asnHolder.country ? ` (${asnHolder.country})` : ''}${asnHolder.registeredAt ? ` · registered ${asnHolder.registeredAt}` : ''}`) : []),
       ],
     },
@@ -1743,18 +2167,21 @@ async function runLookup(
       status: proxyLabel,
       delta: proxyDelta,
       tone: isProxy === null ? 'muted' : isProxy ? 'leak' : 'ok',
+      ...(proxyBadge ? { badge: proxyBadge } : {}),
       evidence: [
         ...ev('ipwho.is', 'security.proxy', flag(ipWho?.security?.proxy)),
         ...ev('ipwho.is', 'security.vpn', flag(ipWho?.security?.vpn)),
         ...ev('ipwho.is', 'security.tor', flag(ipWho?.security?.tor)),
         ...ev('ipquery.io', 'risk.is_vpn / is_proxy', ipQuery?.risk ? `${Boolean(ipQuery.risk.is_vpn)} / ${Boolean(ipQuery.risk.is_proxy)}` : ''),
         ...ev('proxycheck.io', 'proxy / type', pcEntry ? `${pcEntry.proxy || 'no'}${pcEntry.type ? ` (${pcEntry.type})` : ''}` : ''),
+        ...(deviceSharing ? ev('proxycheck.io', 'device_estimate', `${deviceSharing.label} (${deviceSharing.note})`) : []),
         ...(ipapiIs ? ev('ipapi.is', 'is_vpn / is_proxy', `${Boolean(ipapiIs.is_vpn)} / ${Boolean(ipapiIs.is_proxy)}`) : []),
         ...(typeof ip2l?.is_proxy === 'boolean' ? ev('IP2Location.io', 'is_proxy', String(ip2l.is_proxy)) : []),
         ...shodanTags,
         ...(shodan && !shodanEmpty ? ev('Shodan InternetDB', '代理特征端口', proxyPorts.join(', ') || '[]') : []),
         ...(profile && profile.riskModifier <= -60 ? ev('JudgeIP ASN 表', `AS${profile.asn}`, profile.note) : []),
         ...rangeVpn.flatMap((c) => ev(c.source, 'range', c.range)),
+        ...(asnTrust.relief > 0 && proxyDelta !== rawProxyDelta ? ev('JudgeIP', 'ASN trust relief', `-${Math.round(asnTrust.relief * 100)}% (${asnTrust.basis})`) : []),
       ],
     },
     {
@@ -1766,14 +2193,15 @@ async function runLookup(
       evidence: [
         ...dnsblChecks.flatMap((c) => (c.query ? ev(c.name, c.query, c.answer || '无响应') : [])),
         ...ev('IPsum', 'status / aggregate count', `${publicReputation.status} / ${aggregateCount}`),
+        ...(subnetCidr && subnetNeighbors !== null ? ev('IPsum', `${subnetCidr} neighbors`, `${subnetNeighbors} listed in /24`) : []),
         ...ev('IPsum', 'updatedAt', publicReputation.updatedAt),
         ...rangeAbuse.flatMap((c) => ev(c.source, 'range', c.range)),
         ...(reputationHistory.status === 'listed'
           ? ev('IPsum 30-day history', 'last_seen / max_lists', `${reputationHistory.lastSeen} / ${reputationHistory.maxLists}`)
           : []),
-        ...(typeof pcEntry?.risk === 'number' ? ev('proxycheck.io', 'risk', `${pcEntry.risk} / 100`) : []),
-        ...(typeof ipQuery?.risk?.risk_score === 'number' ? ev('ipquery.io', 'risk_score', `${ipQuery.risk.risk_score} / 100`) : []),
-        ...(abuseData ? ev('AbuseIPDB', 'abuseConfidenceScore', `${abuseData.abuseConfidenceScore}% (${abuseData.totalReports || 0} reports)`) : []),
+        ...(typeof pcEntry?.risk === 'number' ? ev('proxycheck.io', 'risk', `${pcEntry.risk} / 100${riskOverlapK < 1 ? ` (×${riskOverlapK} → ${effectiveProxyRisk})` : ''}`) : []),
+        ...(typeof ipQuery?.risk?.risk_score === 'number' ? ev('ipquery.io', 'risk_score', `${ipQuery.risk.risk_score} / 100${riskOverlapK < 1 ? ` (×${riskOverlapK} → ${effectiveQueryRisk})` : ''}`) : []),
+        ...(abuseData ? ev('AbuseIPDB', 'abuseConfidenceScore', `${abuseData.abuseConfidenceScore}% (${abuseData.totalReports || 0} reports)${riskOverlapK < 1 ? ` (×${riskOverlapK} → ${effectiveAbuseScore}%)` : ''}`) : []),
         ...(ipapiIs?.company?.abuser_score ? ev('ipapi.is', 'abuser_score', ipapiIs.company.abuser_score) : []),
         ...shodanTags,
         ...(shodan && !shodanEmpty ? ev('Shodan InternetDB', 'vulns', (shodan.vulns || []).slice(0, 8).join(', ') || '[]') : []),
@@ -1848,23 +2276,40 @@ async function runLookup(
   const rpkiStatus = routing.rpkiStatus || 'unknown';
   const rpkiLabel = rpkiStatus === 'valid' ? 'RPKI 有效 (Valid)' : rpkiStatus === 'invalid' ? 'RPKI 异常 (Invalid)' : rpkiStatus === 'not_found' ? '未签发 ROA' : 'RPKI 状态未知';
 
-  const scenes = score !== null ? buildSceneFitMatrix({ usage, isTor, isVpn, isProxy, isNative, reputationSeverity, reputationComplete: reputationCoverage === 'complete', countryCode }) : [];
+  const scenes = score !== null
+    ? buildSceneFitMatrix({
+        usage,
+        isTor,
+        isVpn,
+        isProxy,
+        isNative,
+        reputationSeverity,
+        reputationComplete: reputationCoverage === 'complete',
+        countryCode,
+        asnConflict,
+        subnetNeighbors,
+      })
+    : [];
 
   const riskChecks: RiskCheckItem[] = [
     {
       label: '代理 / VPN 隧道',
       status: isProxy === null ? '查询未完成' : isVpn ? '命中 VPN' : isProxy ? '疑似代理' : '未发现',
       tone: isProxy === null ? 'muted' : isProxy ? 'leak' : 'ok',
+      ...(proxyDelta < 0 && !isTor ? { penalty: proxyDelta } : {}),
+      ...(isProxy && !proxyCertain ? { badge: 'uncertain' as const } : {}),
     },
     {
       label: 'Tor 匿名节点',
       status: isTor ? 'Tor 出口' : !securityKnown ? '查询未完成' : '未发现',
       tone: isTor ? 'leak' : !securityKnown ? 'muted' : 'ok',
+      ...(isTor && proxyDelta < 0 ? { penalty: proxyDelta } : {}),
     },
     {
       label: '代理特征端口',
       status: parsed.version === 6 ? '仅支持 IPv4' : !shodan ? '查询未完成' : proxyPorts.length > 0 ? `暴露 (${proxyPorts.join(', ')})` : '无暴露',
       tone: parsed.version === 6 || !shodan ? 'muted' : proxyPorts.length > 0 ? 'leak' : 'ok',
+      ...(proxyPorts.length > 0 && usage !== 'cdn' && proxyDelta < 0 ? { penalty: proxyDelta } : {}),
     },
     {
       label: 'DNSBL 邮件/垃圾黑名单',
@@ -1875,18 +2320,28 @@ async function runLookup(
             ? `命中 ${dnsblListed.length}/${DNSBL_ZONES.length} (${dnsblListed.join(', ')})`
             : !dnsblComplete ? '查询未完成' : `0/${DNSBL_ZONES.length} 全部通过`,
       tone: dnsblListed.length > 0 ? 'leak' : parsed.version === 6 || !dnsblComplete ? 'muted' : 'ok',
+      ...(dnsblListed.length > 0 && reputationDelta < 0 ? { penalty: reputationDelta } : {}),
     },
     {
       label: '扫描器与自动化标记',
       status: parsed.version === 6 ? '仅支持 IPv4' : !shodan ? '查询未完成' : hasScanner ? '存在扫描行为' : '无记录',
       tone: parsed.version === 6 || !shodan ? 'muted' : hasScanner ? 'warn' : 'ok',
+      ...(hasScanner && reputationDelta < 0 ? { penalty: reputationDelta } : {}),
     },
     {
       label: '失陷主机 / 漏洞暴露',
       status: parsed.version === 6 ? '仅支持 IPv4' : !shodan ? '查询未完成' : hasCompromised ? '失陷标记' : vulnsCount > 0 ? `${vulnsCount} 个历史 CVE` : '正常',
       tone: parsed.version === 6 || !shodan ? 'muted' : hasCompromised ? 'leak' : vulnsCount > 0 ? 'warn' : 'ok',
+      ...((hasCompromised || vulnsCount > 0) && reputationDelta < 0 ? { penalty: reputationDelta } : {}),
     },
   ];
+
+  const sourceDetails: LookupSourceEvent[] = STREAM_SOURCES.map((src) => sourceDetailsMap.get(src.id) || {
+    id: src.id,
+    label: src.label,
+    status: 'skip',
+    ms: 0,
+  });
 
   const result: HomeIpLookupResult = {
     ip: parsed.normalized,
@@ -1896,6 +2351,14 @@ async function runLookup(
     ipTypeTone,
     usageType: networkKnown ? usage : 'unknown',
     isDualIsp,
+    asnConflict,
+    asnTrust: asnTrust.relief > 0 ? asnTrust : null,
+    typeMix,
+    deviceSharing,
+    subnetNeighbors,
+    subnetCidr,
+    geoConsensus,
+    sourceDetails,
     isp,
     org,
     asn,
@@ -1916,7 +2379,7 @@ async function runLookup(
     scoreConfidence,
     reputationCoverage,
     reputationChecks,
-    scoringVersion: '2026-11-23',
+    scoringVersion: '2026-12-02',
     lookupStatus,
     portsKnown: Boolean(shodan),
     scoreBase: SCORE_BASE,

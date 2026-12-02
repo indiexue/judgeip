@@ -441,3 +441,307 @@ export function detectDualIsp(params: {
 
   return asnIsCarrier && orgIsCarrier;
 }
+
+export interface AsnSelfConflict {
+  /** 'bad' = self-declared ISP/business while independent evidence points to DC/hosting; 'warn' = reverse mismatch */
+  severity: 'bad' | 'warn';
+  selfClaim: 'isp' | 'business' | 'hosting' | 'education';
+  selfSource: string;
+  independentDcShare: number;
+  summary: string;
+  summaryEn: string;
+}
+
+/**
+ * Compares self-declared ASN metadata (PeeringDB `info_type`, operator/org name keywords)
+ * against independent evidence (IP intelligence DB hosting votes, Cloudflare Radar bot share,
+ * curated ASN table). Flags fake residential / "dual ISP" proxies claiming ISP while external
+ * intelligence classifies them as datacenter/hosting.
+ */
+export function detectAsnSelfConflict(params: {
+  asn: number | null;
+  isp: string;
+  org: string;
+  peeringDbType?: string | null;
+  independentHostingVotes: boolean[];
+  radarBotPct?: number | null;
+}): AsnSelfConflict | null {
+  const { asn, isp, org, peeringDbType, independentHostingVotes, radarBotPct } = params;
+  const profile = asn ? KNOWN_ASN_PROFILES[asn] : undefined;
+  // Curated residential/mobile carriers in our verified table are exempt from false-positive self-conflict.
+  if (profile && (profile.type === 'residential' || profile.type === 'mobile' || profile.type === 'education')) {
+    return null;
+  }
+
+  const combined = `${isp} ${org}`.toLowerCase();
+  const pdbLow = String(peeringDbType || '').trim().toLowerCase();
+
+  let selfClaim: AsnSelfConflict['selfClaim'] | null = null;
+  let selfSource = '';
+  let selfSourceEn = '';
+
+  if (pdbLow === 'cable/dsl/isp') {
+    selfClaim = 'isp';
+    selfSource = 'PeeringDB (Cable/DSL/ISP)';
+    selfSourceEn = selfSource;
+  } else if (pdbLow === 'enterprise' || pdbLow === 'government' || pdbLow === 'non-profit') {
+    selfClaim = 'business';
+    selfSource = `PeeringDB (${peeringDbType})`;
+    selfSourceEn = selfSource;
+  } else if (pdbLow === 'educational/research') {
+    selfClaim = 'education';
+    selfSource = `PeeringDB (${peeringDbType})`;
+    selfSourceEn = selfSource;
+  } else if (pdbLow === 'content' || HOSTING_KEYWORDS.some((kw) => combined.includes(kw))) {
+    selfClaim = 'hosting';
+    selfSource = pdbLow === 'content' ? 'PeeringDB (Content)' : 'ASN / ISP 名称';
+    selfSourceEn = pdbLow === 'content' ? 'PeeringDB (Content)' : 'ASN / ISP name';
+  } else if (RESIDENTIAL_ISP_KEYWORDS.some((kw) => combined.includes(kw)) || MOBILE_KEYWORDS.some((kw) => combined.includes(kw))) {
+    selfClaim = 'isp';
+    selfSource = 'ASN / ISP 名称';
+    selfSourceEn = 'ASN / ISP name';
+  }
+
+  if (!selfClaim) return null;
+
+  const totalVotes = independentHostingVotes.length;
+  const dcYes = independentHostingVotes.filter(Boolean).length;
+  const radarHighBot = typeof radarBotPct === 'number' && Number.isFinite(radarBotPct) && radarBotPct >= 65;
+  const curatedHosting = profile?.type === 'hosting' || profile?.type === 'cdn';
+
+  const effectiveTotal = totalVotes + (curatedHosting ? 1 : 0) + (radarHighBot ? 1 : 0);
+  const effectiveDcYes = dcYes + (curatedHosting ? 1 : 0) + (radarHighBot ? 1 : 0);
+  if (effectiveTotal === 0) return null;
+
+  const dcShare = effectiveDcYes / effectiveTotal;
+
+  // Self-declared ISP / business / education while independent evidence strongly points to datacenter/hosting
+  if (selfClaim !== 'hosting' && effectiveDcYes >= 2 && dcShare >= 0.5) {
+    const claimZh = selfClaim === 'isp' ? '家宽 / ISP' : selfClaim === 'education' ? '教育网' : '企业 / 商业网络';
+    const claimEn = selfClaim === 'isp' ? 'residential / ISP' : selfClaim === 'education' ? 'education' : 'enterprise / business';
+    const evidenceHintZh = radarHighBot
+      ? `独立库 ${dcYes}/${totalVotes} 标记机房且 Radar 机器人占比 ${radarBotPct!.toFixed(0)}%`
+      : `独立情报库 ${dcYes}/${totalVotes} 标记为机房`;
+    const evidenceHintEn = radarHighBot
+      ? `${dcYes}/${totalVotes} independent DBs flag hosting and Radar bot share is ${radarBotPct!.toFixed(0)}%`
+      : `${dcYes}/${totalVotes} independent DBs flag hosting`;
+    return {
+      severity: 'bad',
+      selfClaim,
+      selfSource,
+      independentDcShare: Number(dcShare.toFixed(2)),
+      summary: `自称${claimZh}（${selfSource}），但${evidenceHintZh}`,
+      summaryEn: `Self-declared ${claimEn} (${selfSourceEn}), while ${evidenceHintEn}`,
+    };
+  }
+
+  // Reverse mismatch: operator name/PeeringDB looks like hosting, while independent DBs overwhelmingly see non-hosting access
+  if (selfClaim === 'hosting' && !curatedHosting && totalVotes >= 2 && dcShare <= 0.34) {
+    return {
+      severity: 'warn',
+      selfClaim,
+      selfSource,
+      independentDcShare: Number(dcShare.toFixed(2)),
+      summary: `登记名称偏机房（${selfSource}），但独立情报库 ${totalVotes - dcYes}/${totalVotes} 未标机房`,
+      summaryEn: `Declared metadata looks hosting (${selfSourceEn}), while ${totalVotes - dcYes}/${totalVotes} independent DBs see non-hosting`,
+    };
+  }
+
+  return null;
+}
+
+export interface AsnTrustInfo {
+  /** Normalized trust score in [0, 1] */
+  score: number;
+  /** Penalty discount factor in [0, 0.25], applied only to DB-only soft flags (never hard observations) */
+  relief: number;
+  /** Human-readable basis for trust relief */
+  basis: string;
+  basisEn: string;
+}
+
+/**
+ * Computes ASN trust relief for reputable residential/mobile/established low-bot networks.
+ * Relief only activates when corroborating evidence is present (low Cloudflare Radar bot share,
+ * or verified consumer carrier corroborated by clean opposing intelligence votes), keeping
+ * single-source-only test cases and real proxy/hosting hits untouched.
+ */
+export function computeAsnTrust(params: {
+  asn: number | null;
+  usage: UsageType | 'unknown';
+  leasedRange: boolean;
+  hasConflict: boolean;
+  asnAgeDays: number | null;
+  radarBotPct?: number | null;
+  opposingCleanVotes: number;
+}): AsnTrustInfo {
+  const { asn, usage, leasedRange, hasConflict, asnAgeDays, radarBotPct, opposingCleanVotes } = params;
+  const zero: AsnTrustInfo = { score: 0, relief: 0, basis: '', basisEn: '' };
+  if (leasedRange || hasConflict) return zero;
+  if (usage !== 'residential' && usage !== 'mobile' && usage !== 'education') return zero;
+
+  const profile = asn ? KNOWN_ASN_PROFILES[asn] : undefined;
+  const curatedConsumer = Boolean(profile && (profile.type === 'residential' || profile.type === 'mobile' || profile.type === 'education'));
+  const lowBot = typeof radarBotPct === 'number' && Number.isFinite(radarBotPct) && radarBotPct <= 20;
+  const established = asnAgeDays !== null && asnAgeDays >= 365 * 5;
+
+  // Require independent Radar low-bot confirmation (<= 20% bot traffic) on a curated/established
+  // consumer ASN, or 4+ independent clean opposing intelligence sources on a curated consumer carrier.
+  // This ensures sparse/default lookups preserve exact baseline penalties while truly corroborated
+  // low-bot consumer carriers get up to 25% soft-flag relief.
+  let score = 0;
+  const partsZh: string[] = [];
+  const partsEn: string[] = [];
+
+  if (lowBot && (curatedConsumer || established)) {
+    score += curatedConsumer ? 0.6 : 0.45;
+    partsZh.push(curatedConsumer ? `知名运营商 AS${asn}` : '老牌自治系统（≥5 年）');
+    partsEn.push(curatedConsumer ? `verified carrier AS${asn}` : 'established ASN (5+ yrs)');
+    score += 0.4;
+    partsZh.push(`Radar 机器人流量仅 ${radarBotPct!.toFixed(1)}%`);
+    partsEn.push(`low Radar bot share (${radarBotPct!.toFixed(1)}%)`);
+  } else if (curatedConsumer && opposingCleanVotes >= 4) {
+    score += 0.6;
+    partsZh.push(`知名运营商 AS${asn}`);
+    partsEn.push(`verified carrier AS${asn}`);
+    score += 0.3;
+    partsZh.push(`${opposingCleanVotes} 家来源未见异常`);
+    partsEn.push(`${opposingCleanVotes} opposing sources clean`);
+  }
+
+  score = Math.max(0, Math.min(1, Number(score.toFixed(2))));
+  const relief = score >= 0.5 ? Number((0.25 * score).toFixed(3)) : 0;
+  return {
+    score,
+    relief,
+    basis: relief > 0 ? partsZh.join(' · ') : '',
+    basisEn: relief > 0 ? partsEn.join(' · ') : '',
+  };
+}
+
+export interface DeviceSharingEstimate {
+  address: number | null;
+  subnet: number | null;
+  tier: 'crowded' | 'shared_likely' | 'normal' | 'subnet_busy' | 'light_shared' | 'unobserved' | 'insufficient' | 'likely_dedicated';
+  label: string;
+  labelEn: string;
+  tone: 'ok' | 'warn' | 'leak' | 'muted';
+  note: string;
+  noteEn: string;
+}
+
+const SUBNET_BUSY = 100;
+const SUBNET_CROWDED = 500;
+
+/**
+ * Classifies Proxycheck's `device_estimate: { address, subnet }` into a transparent sharing tier.
+ * Explicitly distinguishes `address === 0` ("未见记录" / unobserved) from a confirmed dedicated IP,
+ * because Proxycheck's telemetry only counts observed devices and 0 means no observation rather than proof of exclusivity.
+ */
+export function classifyDeviceSharing(estimate?: { address?: unknown; subnet?: unknown } | null): DeviceSharingEstimate | null {
+  if (!estimate || typeof estimate !== 'object') return null;
+  const parseNum = (v: unknown): number | null => {
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+    return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+  };
+  const address = parseNum(estimate.address);
+  const subnet = parseNum(estimate.subnet);
+  if (address === null && subnet === null) return null;
+
+  if (address !== null && address >= 10) {
+    return {
+      address, subnet, tier: 'crowded',
+      label: '多人共享', labelEn: 'Heavily shared', tone: 'leak',
+      note: `同 IP 观测到约 ${address} 台设备${subnet !== null ? `，同段约 ${subnet} 台` : ''}`,
+      noteEn: `~${address} devices seen on this IP${subnet !== null ? `, ~${subnet} in subnet` : ''}`,
+    };
+  }
+  if (address !== null && address >= 5) {
+    return {
+      address, subnet, tier: 'shared_likely',
+      label: '可能多人共用', labelEn: 'Likely shared', tone: 'warn',
+      note: `同 IP 观测到约 ${address} 台设备${subnet !== null ? `，同段约 ${subnet} 台` : ''}`,
+      noteEn: `~${address} devices seen on this IP${subnet !== null ? `, ~${subnet} in subnet` : ''}`,
+    };
+  }
+  if (address === 0) {
+    if (subnet !== null && subnet >= SUBNET_CROWDED) {
+      return {
+        address, subnet, tier: 'subnet_busy',
+        label: '同段较多（本 IP 未见记录）', labelEn: 'Busy subnet (IP unobserved)', tone: 'warn',
+        note: `本 IP 暂无观测记录（不等于独享），同段观测到约 ${subnet} 台设备`,
+        noteEn: `No direct observations on this IP (does not prove dedicated), ~${subnet} devices in subnet`,
+      };
+    }
+    return {
+      address, subnet, tier: 'unobserved',
+      label: '未见记录', labelEn: 'Unobserved', tone: 'muted',
+      note: 'Proxycheck 暂无该 IP 的设备观测（0 表示未观测到，不代表独享 IP）',
+      noteEn: 'No device telemetry seen by Proxycheck (0 means unobserved, not proof of a dedicated IP)',
+    };
+  }
+  if (address === null) {
+    if (subnet !== null && subnet >= SUBNET_CROWDED) {
+      return {
+        address, subnet, tier: 'subnet_busy',
+        label: '同段较多', labelEn: 'Busy subnet', tone: 'warn',
+        note: `同段观测到约 ${subnet} 台设备，单 IP 设备数缺失`,
+        noteEn: `~${subnet} devices seen in subnet; single-IP count unavailable`,
+      };
+    }
+    return {
+      address, subnet, tier: 'insufficient',
+      label: '数据不足', labelEn: 'Insufficient data', tone: 'muted',
+      note: '缺少单 IP 设备观测值',
+      noteEn: 'Single-IP device estimate unavailable',
+    };
+  }
+  if (address >= 2 && address <= 4) {
+    if (subnet !== null && subnet >= SUBNET_CROWDED) {
+      return {
+        address, subnet, tier: 'subnet_busy',
+        label: '同段较多', labelEn: 'Busy subnet', tone: 'warn',
+        note: `同 IP 观测到约 ${address} 台设备，同段约 ${subnet} 台`,
+        noteEn: `~${address} devices on this IP, ~${subnet} in subnet`,
+      };
+    }
+    return {
+      address, subnet, tier: 'light_shared',
+      label: '少量共享', labelEn: 'Lightly shared', tone: 'ok',
+      note: `同 IP 观测到约 ${address} 台设备${subnet !== null ? `，同段约 ${subnet} 台` : ''}`,
+      noteEn: `~${address} devices on this IP${subnet !== null ? `, ~${subnet} in subnet` : ''}`,
+    };
+  }
+  // address === 1
+  if (subnet !== null && subnet >= SUBNET_CROWDED) {
+    return {
+      address, subnet, tier: 'subnet_busy',
+      label: '同段较多', labelEn: 'Busy subnet', tone: 'warn',
+      note: `同 IP 观测到 1 台设备，但同段约 ${subnet} 台`,
+      noteEn: `1 device on this IP, but ~${subnet} in subnet`,
+    };
+  }
+  if (subnet !== null && subnet >= SUBNET_BUSY) {
+    return {
+      address, subnet, tier: 'normal',
+      label: '正常', labelEn: 'Normal', tone: 'ok',
+      note: `同 IP 观测到 1 台设备，同段约 ${subnet} 台`,
+      noteEn: `1 device on this IP, ~${subnet} in subnet`,
+    };
+  }
+  if (subnet !== null) {
+    return {
+      address, subnet, tier: 'likely_dedicated',
+      label: '疑似独享', labelEn: 'Likely dedicated', tone: 'ok',
+      note: `同 IP 观测到 1 台设备，同段约 ${subnet} 台`,
+      noteEn: `1 device on this IP, ~${subnet} in subnet`,
+    };
+  }
+  return {
+    address, subnet, tier: 'normal',
+    label: '正常', labelEn: 'Normal', tone: 'ok',
+    note: '同 IP 观测到 1 台设备',
+    noteEn: '1 device seen on this IP',
+  };
+}
+

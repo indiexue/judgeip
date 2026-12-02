@@ -8,6 +8,9 @@ export interface ReputationCheck {
   /* 近 30 天历史：最后一次被列入的日期（YYYY-MM-DD）与当时最多被几个名单收录 */
   lastSeen?: string;
   maxLists?: number;
+  /* 同 /24 网段在当天 IPsum 中命中的其他 IP 数量（不含本 IP） */
+  subnet?: string;
+  subnetNeighbors?: number;
 }
 
 const MAX_AGE_MS = 72 * 3600 * 1000;
@@ -120,10 +123,17 @@ export async function checkReputationHistory(ip: string, now = Date.now()): Prom
   };
 }
 
-export function lookupIpsumIndex(index: Index, ip: string): number | null {
+function parseIpv4Uint32(ip: string): { value: number; octets: string[] } | null {
   const octets = ip.split('.');
   if (octets.length !== 4 || octets.some((part) => !/^\d{1,3}$/.test(part) || String(Number(part)) !== part || Number(part) > 255)) return null;
   const value = octets.reduce((n, part) => n * 256 + Number(part), 0);
+  return { value, octets };
+}
+
+export function lookupIpsumIndex(index: Index, ip: string): number | null {
+  const parsed = parseIpv4Uint32(ip);
+  if (!parsed) return null;
+  const { value } = parsed;
   let lo = 0, hi = index.count - 1;
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1;
@@ -135,6 +145,38 @@ export function lookupIpsumIndex(index: Index, ip: string): number | null {
   return 0;
 }
 
+/**
+ * Counts how many other IPv4 addresses in the same /24 subnet are listed in today's IPsum binary index.
+ * Runs in O(log N + k) via lower-bound binary search on the sorted 5-byte record array (zero extra API calls).
+ */
+export function countIpsumSubnetNeighbors(index: Index, ip: string): { subnet: string; neighbors: number; selfListed: boolean } | null {
+  const parsed = parseIpv4Uint32(ip);
+  if (!parsed) return null;
+  const { value, octets } = parsed;
+  const start = (value & 0xffffff00) >>> 0;
+  const end = start + 255;
+  let lo = 0;
+  let hi = index.count;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (index.view.getUint32(16 + mid * 5) < start) lo = mid + 1;
+    else hi = mid;
+  }
+  let total = 0;
+  let selfListed = false;
+  for (let i = lo; i < index.count; i += 1) {
+    const current = index.view.getUint32(16 + i * 5);
+    if (current > end) break;
+    total += 1;
+    if (current === value) selfListed = true;
+  }
+  return {
+    subnet: `${octets[0]}.${octets[1]}.${octets[2]}.0/24`,
+    neighbors: selfListed ? Math.max(0, total - 1) : total,
+    selfListed,
+  };
+}
+
 export async function checkPublicReputation(ip: string): Promise<ReputationCheck> {
   const base = { source: 'IPsum', checkedAt: new Date().toISOString(), url: 'https://github.com/stamparm/ipsum' };
   if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip)) return { ...base, status: 'unavailable' };
@@ -142,5 +184,12 @@ export async function checkPublicReputation(ip: string): Promise<ReputationCheck
   if (!index) return { ...base, status: 'unavailable' };
   const count = lookupIpsumIndex(index, ip);
   if (count === null) return { ...base, status: 'unavailable' };
-  return { ...base, status: count ? 'listed' : 'not_listed', updatedAt: index.updatedAt, ...(count ? { count } : {}) };
+  const neighborInfo = countIpsumSubnetNeighbors(index, ip);
+  return {
+    ...base,
+    status: count ? 'listed' : 'not_listed',
+    updatedAt: index.updatedAt,
+    ...(count ? { count } : {}),
+    ...(neighborInfo ? { subnet: neighborInfo.subnet, subnetNeighbors: neighborInfo.neighbors } : {}),
+  };
 }

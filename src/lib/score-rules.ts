@@ -10,6 +10,7 @@ export const SCORE_DELTAS = {
   /* 机房全票时的扣分；赞成票占比低时按比例减轻，最少扣 40% */
   hosting: -40,
   hostingMinority: -12,
+  asnConflict: -10,
   cdn: -25,
   business: -6,
   leased: -8,
@@ -62,6 +63,7 @@ export const SCORE_RULES: ScoreRule[] = [
     rows: [
       { when: { zh: '数据中心 / 云主机（按标记机房的来源占比，最少扣 40%）', en: 'Data center / cloud hosting (scaled by the share of sources that say so, at least 40%)' }, delta: SCORE_DELTAS.hosting },
       { when: { zh: '只有少数来源标记为机房', en: 'Only a minority of sources say data center' }, delta: SCORE_DELTAS.hostingMinority },
+      { when: { zh: 'ASN 自称与独立证据冲突（另加，抑制双 ISP）', en: 'ASN self-declared vs independent evidence conflict (additional, suppresses Dual ISP)' }, delta: SCORE_DELTAS.asnConflict },
       { when: { zh: 'CDN / 任播网络', en: 'CDN / anycast network' }, delta: SCORE_DELTAS.cdn },
       { when: { zh: '商业网络 / 企业专线', en: 'Business / commercial transit' }, delta: SCORE_DELTAS.business },
       { when: { zh: '租用地址段（另加）', en: 'Leased range (additional)' }, delta: SCORE_DELTAS.leased },
@@ -69,8 +71,8 @@ export const SCORE_RULES: ScoreRule[] = [
       { when: { zh: '家庭宽带、教育网', en: 'Residential broadband, education' }, delta: 0 },
     ],
     basis: {
-      zh: '综合本站 ASN 库、PeeringDB 自治系统登记类型、运营商名称关键词，以及 ipwho.is、ipquery.io、proxycheck.io（及可选 ipapi.is）的多源标记交叉判定。是否机房按来源投票，每家一票：至少两家、或唯一回答的一家标记为机房才判成机房，扣分随赞成票占比加重；只有一家标记、其余都说不是时只轻扣分。既非机房又无家宽证据的商业或专线自治系统归为商业网络。同时满足 ASN 与登记机构均为电信宽带运营商时，标记为「双 ISP」。地址段的 RDAP 登记方与宣告它的 ASN 不是同一家，且该 ASN 注册不满两年或没有 PeeringDB 登记时，视为租用地址段：按商业网络计，另扣分，不显示家庭宽带或双 ISP。内置 ASN 表里的运营商不做这项判断。',
-      en: 'Cross-classified from the curated ASN table, PeeringDB network type, operator keywords, and hosting / mobile flags from ipwho.is, ipquery.io and proxycheck.io (plus optional ipapi.is). Data center status is a vote, one per source: it takes two sources, or the only source that answered, to call it a data center, and the deduction grows with the share of sources that agree; a lone dissenting flag only costs a small deduction. Registered networks that are neither hosting nor consumer broadband are classified as business networks. When both the origin ASN and the range registrant are consumer carriers, Dual ISP is shown. When the RDAP registrant of the range and the announcing ASN are different organizations and the ASN is under two years old or absent from PeeringDB, the range counts as leased: it is scored as a business network with an extra deduction and never shown as residential or Dual ISP. Operators in the curated ASN table are exempt.',
+      zh: '综合本站 ASN 库、PeeringDB 自治系统登记类型、运营商名称关键词，以及 ipwho.is、ipquery.io、proxycheck.io（及可选 ipapi.is）的多源标记交叉判定。是否机房按来源加权投票 E = H / (H + N)，缺失值不计入分母：至少两家、或唯一回答的一家标记为机房才判成机房，扣分随赞成票占比加重；只有一家标记、其余都说不是时只轻扣分。当 PeeringDB 或运营商自称家宽/企业而独立情报库或 Radar 机器人占比强烈指向机房时，标记「!」自称冲突并额外扣分、同时取消双 ISP。相反，经低机器人占比或多源佐证的高信誉消费级 ASN，对纯数据库型轻扣分给予最多 25% 减免（不影响硬实测与黑名单）。地址段的 RDAP 登记方与宣告它的 ASN 不是同一家，且该 ASN 注册不满两年或没有 PeeringDB 登记时，视为租用地址段：按商业网络计，另扣分，不显示家庭宽带或双 ISP。内置 ASN 表里的运营商不做这项判断。',
+      en: 'Cross-classified from the curated ASN table, PeeringDB network type, operator keywords, and hosting / mobile flags from ipwho.is, ipquery.io and proxycheck.io (plus optional ipapi.is). Data center status uses weighted voting E = H / (H + N) with missing values excluded from both numerator and denominator: it takes two sources, or the only source that answered, to call it a data center, and the deduction scales with agreement; a lone dissenting flag only costs a small deduction. When self-declared metadata (PeeringDB or org name) claims residential/ISP/enterprise while independent DBs or Radar bot share point to hosting, a "!" conflict badge and extra penalty apply and Dual ISP is suppressed. Conversely, reputable consumer ASNs corroborated by low Radar bot share or clean opposing sources receive up to 25% relief on DB-only soft flags (never on hard observations or blocklists). When the RDAP registrant and announcing ASN differ and the ASN is under two years old or absent from PeeringDB, the range counts as leased: scored as business with an extra deduction and never residential or Dual ISP.',
     },
     sources: [{ zh: 'JudgeIP ASN 表', en: 'JudgeIP ASN table' }, 'PeeringDB', 'RDAP', 'ipwho.is', 'ipquery.io', 'proxycheck.io'],
   },
@@ -109,8 +111,8 @@ export const SCORE_RULES: ScoreRule[] = [
       { when: { zh: '失陷/恶意软件标记、当天 IPsum 至少 5 份底层名单或严重风险阈值', en: 'Compromise/malware tag, same-day IPsum count at least 5, or severe risk threshold' }, delta: SCORE_DELTAS.reputationSevere },
     ],
     basis: {
-      zh: '四个 DNSBL、IPsum 聚合名单、Shodan 与可选 AbuseIPDB/ipapi.is 分级取最严重一档，不把相关名单逐项累加。AbuseIPDB ≥25/75、ipquery ≥65/90、proxycheck ≥75/90 分别为中度/重度；ipapi.is 滥用标记为中度。中度最高 49，重度最高 29。IPsum 的底层名单数不是独立来源票数；规则未经标注样本校准。',
-      en: 'Takes the strongest tier across four DNSBLs, the IPsum aggregate, Shodan and optional AbuseIPDB/ipapi.is, without adding correlated hits. Moderate/severe thresholds: AbuseIPDB 25/75, ipquery 65/90, proxycheck 75/90; ipapi.is abuser flags are moderate. Moderate caps at 49, severe at 29. IPsum counts are not independent votes. These rules are not calibrated against labeled outcomes.',
+      zh: '四个 DNSBL、IPsum 聚合名单（含同 /24 邻居命中数）、Shodan 与可选 AbuseIPDB/ipapi.is 分级取最严重一档，不把相关名单逐项累加。AbuseIPDB ≥25/75、ipquery ≥65/90、proxycheck ≥75/90 分别为中度/重度；当代理/机房维度已扣分时，纯数据库风险分应用重叠折扣 1 − 0.4·max(代理权重, Tor 权重, 0.5·机房权重) 避免重复扣分（硬黑名单与实测漏洞不打折）。中度最高 49，重度最高 29。IPsum 的底层名单数不是独立来源票数；规则未经标注样本校准。',
+      en: 'Takes the strongest tier across four DNSBLs, the IPsum aggregate (plus same-/24 neighbor count), Shodan and optional AbuseIPDB/ipapi.is, without stacking correlated hits. Moderate/severe thresholds: AbuseIPDB 25/75, ipquery 65/90, proxycheck 75/90; DB-only risk scores apply an overlap discount 1 − 0.4·max(anonE, torE, 0.5·hostingE) when proxy/hosting already penalized the IP (hard blocklists and CVEs are never discounted). Moderate caps at 49, severe at 29. IPsum counts are not independent votes. These rules are not calibrated against labeled outcomes.',
     },
     sources: ['SpamCop', 'DroneBL', 'Barracuda', 'UCEPROTECT', 'IPsum', 'Shodan InternetDB', 'proxycheck.io', 'ipquery.io', 'AbuseIPDB (optional)', 'ipapi.is (optional)'],
   },

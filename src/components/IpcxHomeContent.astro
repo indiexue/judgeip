@@ -53,6 +53,8 @@ const tier = info.score !== null && info.reputationCoverage !== 'complete' && in
   ? { cls: 'muted', badge: 'gray', label: t('信誉证据不足', 'Limited reputation evidence'), desc: t('分数受证据上限限制；不代表已发现滥用，也不能判为纯净', 'Score capped for missing evidence; neither proof of abuse nor a clean verdict') }
   : scoreRiskTier(info.score);
 const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'clamp');
+const sourceDetails = info.sourceDetails ?? [];
+const sourceOkCount = sourceDetails.filter((s) => s.status === 'ok').length;
 ---
 
 <!-- Section Jump Bar + Compact Search (ipfinal style) -->
@@ -141,7 +143,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
         </svg>
       </button>
 
-      <span class="current__ip mono" id="current-ip">{info.ip}</span>
+      <span class="current__ip mono" id="current-ip" data-mask-kind="ip">{info.ip}</span>
 
       <button class="hero-icon-copy copy" type="button" data-copy-target="current-ip" data-copy-done={t('已复制', 'Copied')} title={t('复制 IP 地址', 'Copy IP address')}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -154,10 +156,44 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
     </div>
 
     <div class="hero-box__pills" data-field="ipType">
-        <span class={`badge badge--solid badge--${info.ipTypeTone}`}>{info.ipTypeLabel}</span>
+        <span class={`badge badge--solid badge--${info.ipTypeTone}`}>
+          {info.ipTypeLabel}
+          {info.typeMix?.uncertain && (
+            <span class="micro-badge micro-badge--uncertain" title={t('多库类型判定存在分歧或样本偏少', 'Sources disagree or evidence is sparse')}>?</span>
+          )}
+        </span>
+        {info.typeMix?.split && (
+          <span
+            class="mix-pill"
+            style={`--mix-res:${info.typeMix.resPct}%;--mix-dc:${info.typeMix.dcPct}%`}
+            title={t(
+              `加权投票：住宅/非机房 ${info.typeMix.resPct}% vs 机房 ${info.typeMix.dcPct}%`,
+              `Weighted votes: Residential/ISP ${info.typeMix.resPct}% vs Hosting ${info.typeMix.dcPct}%`
+            )}
+          >
+            {lang === 'en' ? info.typeMix.labelEn : info.typeMix.label}
+          </span>
+        )}
+        {info.asnConflict && (
+          <span
+            class="badge badge--solid badge--amber badge--conflict"
+            title={lang === 'en' ? info.asnConflict.summaryEn : info.asnConflict.summary}
+          >
+            <span class="micro-badge micro-badge--conflict">!</span>
+            {t('ASN 声明冲突', 'ASN Conflict')}
+          </span>
+        )}
         {info.isDualIsp && (
           <span class="badge badge--solid badge--green" title={t('ASN 与地址段登记机构均为电信/宽带运营商', 'Both origin ASN and range registrant are consumer ISPs')}>
             {t('双 ISP', 'Dual ISP')}
+          </span>
+        )}
+        {info.asnTrust && info.asnTrust.relief > 0 && (
+          <span
+            class="badge badge--green"
+            title={lang === 'en' ? info.asnTrust.basisEn : info.asnTrust.basis}
+          >
+            {t(`高信誉 ASN (-${Math.round(info.asnTrust.relief * 100)}%)`, `Trusted ASN (-${Math.round(info.asnTrust.relief * 100)}%)`)}
           </span>
         )}
         {!info.isBogon && (
@@ -411,7 +447,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
           {info.bgpPrefix && info.bgpPrefix !== '—' && (
             <>
               <span class="dim"> · </span>
-              <a class="asn-link mono" href={lp(`/ip-calc?q=${encodeURIComponent(info.bgpPrefix)}`)}>{info.bgpPrefix}</a>
+              <a class="asn-link mono" data-mask-kind="cidr" href={lp(`/ip-calc?q=${encodeURIComponent(info.bgpPrefix)}`)}>{info.bgpPrefix}</a>
             </>
           )}
         </span>
@@ -426,6 +462,30 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
           <span data-field="threat">
             <span class={`badge badge--${info.hasThreat === null ? 'gray' : info.hasThreat ? 'danger' : 'green'}`}>{info.threatLabel}</span>
           </span>
+        </span>
+      </div>
+
+      <div class="hero-meta__row" data-sharing-row hidden={!info.deviceSharing && info.subnetNeighbors === null}>
+        <span class="hero-meta__label">{t('共享与同段', 'Sharing & /24')}</span>
+        <span class="hero-meta__val tags" data-field="sharingSubnet">
+          {info.deviceSharing && (
+            <span
+              class={`badge badge--${info.deviceSharing.tone === 'ok' ? 'green' : info.deviceSharing.tone === 'warn' ? 'amber' : info.deviceSharing.tone === 'leak' ? 'danger' : 'gray'}`}
+              title={lang === 'en' ? info.deviceSharing.noteEn : info.deviceSharing.note}
+            >
+              {lang === 'en' ? info.deviceSharing.labelEn : info.deviceSharing.label}
+              {info.deviceSharing.tier === 'unobserved' && <span class="micro-badge micro-badge--uncertain">?</span>}
+            </span>
+          )}
+          {typeof info.subnetNeighbors === 'number' && info.subnetCidr && (
+            <span
+              class={`badge badge--${info.subnetNeighbors >= 10 ? 'danger' : info.subnetNeighbors >= 3 ? 'amber' : info.subnetNeighbors > 0 ? 'gray' : 'green'}`}
+              data-mask-kind="text"
+              title={t('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')}
+            >
+              {t(`${info.subnetCidr} 同段命中 ${info.subnetNeighbors}`, `${info.subnetCidr} · ${info.subnetNeighbors} /24 hits`)}
+            </span>
+          )}
         </span>
       </div>
 
@@ -477,11 +537,50 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
         <span class="hero-meta__label">PTR</span>
         <span class="hero-meta__val" data-field="heroPtr">
           {info.ptrStatus === 'found'
-            ? <span class="current__host mono">{info.ptrRecord}</span>
+            ? <span class="current__host mono" data-mask-kind="ptr">{info.ptrRecord}</span>
             : <span class="geo__note">{info.ptrStatus === 'none' ? t('未设置', 'Not set') : t('查询失败', 'Lookup failed')}</span>}
         </span>
       </div>
       </div>
+
+      <details class="lookup-details" data-lookup-details hidden={sourceDetails.length === 0}>
+        <summary class="lookup-details__summary">
+          <span class="lookup-details__title" data-lookup-summary-text>
+            {t(
+              `查询明细 · ${sourceOkCount}/${sourceDetails.length} 个数据源成功`,
+              `Lookup Details · ${sourceOkCount}/${sourceDetails.length} sources ok`
+            )}
+          </span>
+          <span class="lookup-details__chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="lookup-details__body">
+          <table class="lookup-details__table">
+            <thead>
+              <tr>
+                <th>{t('数据源', 'Source')}</th>
+                <th>{t('状态', 'Status')}</th>
+                <th class="is-num">{t('耗时', 'Latency')}</th>
+                <th>{t('说明', 'Detail')}</th>
+              </tr>
+            </thead>
+            <tbody data-lookup-details-body>
+              {sourceDetails.map((sd) => (
+                <tr class={`is-${sd.status}`}>
+                  <td class="mono">{sd.label}</td>
+                  <td>
+                    <span class={`ld-badge ld-badge--${sd.status}`}>
+                      {sd.status === 'ok' ? 'ok' : sd.status === 'skip' ? 'skip' : 'fail'}
+                    </span>
+                    {sd.cached && <span class="ld-cache">cache</span>}
+                  </td>
+                  <td class="mono is-num">{typeof sd.ms === 'number' ? `${sd.ms} ms` : '—'}</td>
+                  <td class="dim">{sd.detail || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   </div>
 
@@ -531,7 +630,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
         </a>
       )}
     </div>
-    <span class="hero-box__stamp mono" data-field="cliCmd">
+    <span class="hero-box__stamp mono" data-field="cliCmd" data-mask-kind="text">
       curl -sL judgeip.com/{info.ip}
     </span>
   </div>
@@ -567,6 +666,14 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
         <span class="env-item__v" data-env-lang><span class="geo__note">{t('等待检测…', 'Waiting…')}</span></span>
       </div>
     </div>
+
+    <div class="egress-split" data-egress-split hidden>
+      <div class="egress-split__head">
+        <span class="egress-split__title">{t('分流与按站出口探测', 'Per-Site Egress Split-Routing')}</span>
+        <span class="egress-split__summary" data-egress-summary></span>
+      </div>
+      <div class="egress-split__grid" data-egress-grid></div>
+    </div>
   </section>
 
   <!-- 场景化异常修复建议（命中风控/代理/黑名单/环境不一致时自动展开条目） -->
@@ -596,7 +703,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
     <div class="ip-hist__list" data-ip-history-list></div>
   </section>
 
-  <!-- Full-Width Box: 场景适配 (ipfinal circular ring cards) -->
+  <!-- Full-Width Box: 场景适配 (quantified 0-100 gradient gauges) -->
   <section class="panel group--span2" id="scene-fit" data-public-panel hidden={info.isBogon}>
     <div class="panel__head">
       <h2 class="panel__title">
@@ -604,21 +711,38 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
         {t('场景适配', 'Fit by Use Case')}
       </h2>
       <span class="panel__sub">
-        {t('规则参考，非平台实测或成功率 · ', 'Rules only, not platform tests or success rates · ')}
+        {t('0–100 规则量化分与硬性门槛，非平台实测 · ', '0–100 rule scores & hard gates, not live platform probes · ')}
         <a href={lp('/platforms')}>{t('逐平台测试 ›', 'Per-platform check ›')}</a>
       </span>
     </div>
     <div class="scene-grid" data-field="scenes">
       {info.scenes.length === 0 && <p class="geo__note">{t('数据不足，暂不提供用途判断', 'Insufficient data for use-case estimates')}</p>}
       {info.scenes.map((sc) => {
+        const clampedScore = Math.max(0, Math.min(100, sc.score ?? 0));
         return (
-          <div class={`scene-card is-${sc.tone}`}>
+          <div class={`scene-card is-${sc.tone}${sc.gated ? ' is-gated' : ''}`}>
             <div class="scene-card__top">
               <span class="scene-card__name">{sc.label}</span>
-              <span class={`tag tag--${sc.tone}`}>{sc.status}</span>
+              <span class="scene-card__score-wrap">
+                <span class={`scene-card__score mono is-${sc.tone}`}>{clampedScore}</span>
+                <span class={`tag tag--${sc.tone}`}>{sc.status}</span>
+              </span>
+            </div>
+            <div class="scene-gauge" aria-hidden="true">
+              <div class="scene-gauge__track">
+                <span class="scene-gauge__marker" style={`left: ${Math.max(2, Math.min(98, clampedScore))}%`}></span>
+              </div>
             </div>
             <div class="scene-card__mid">
-              <span class="scene-card__note">{sc.note}</span>
+              {sc.reasons && sc.reasons.length > 0 ? (
+                <ul class="scene-card__reasons">
+                  {sc.reasons.slice(0, 2).map((reason) => (
+                    <li>{reason}</li>
+                  ))}
+                </ul>
+              ) : (
+                <span class="scene-card__note">{sc.note}</span>
+              )}
             </div>
           </div>
         );
@@ -694,7 +818,11 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
       {info.factors.map((f) => (
         <details class="factor">
           <summary>
-            <span class="factor__name">{f.label}</span>
+            <span class="factor__name">
+              {f.label}
+              {f.badge === 'conflict' && <span class="micro-badge micro-badge--conflict" title={t('存在声明冲突或硬告警', 'Conflict or hard alert')}>!</span>}
+              {f.badge === 'uncertain' && <span class="micro-badge micro-badge--uncertain" title={t('多库分歧或样本不足', 'Sources split or sparse evidence')}>?</span>}
+            </span>
             <span class={`tag tag--${f.tone}`}>{f.status}</span>
             <span class={`factor__delta mono${f.delta < 0 ? ' is-minus' : f.delta > 0 ? ' is-plus' : ''}`}>{formatDelta(f.delta)}</span>
           </summary>
@@ -704,7 +832,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
               <div class="factor__ev">
                 <span>{e.source}</span>
                 <span class="mono">{e.field}</span>
-                <span class="mono">{e.value}</span>
+                <span class="mono" data-mask-kind="text">{e.value}</span>
               </div>
             ))}
           </div>
@@ -728,20 +856,31 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
       </h2>
       <span class="panel__sub">{t('多源威胁标记与 BGP/RPKI', 'Threat feeds & BGP')}</span>
     </div>
+    <div class="risk-tiles" data-field="riskTiles">
+      {info.riskChecks.map((rc) => {
+        const hasPenalty = typeof rc.penalty === 'number' && rc.penalty < 0;
+        return (
+          <div class={`risk-tile is-${rc.tone}${hasPenalty ? ' has-penalty' : ''}`} title={rc.detail || undefined}>
+            {hasPenalty && <span class="risk-tile__penalty mono">{rc.penalty}</span>}
+            <div class="risk-tile__head">
+              <span class="risk-tile__label">{rc.label}</span>
+              {rc.badge === 'conflict' && <span class="micro-badge micro-badge--conflict" title={t('存在声明冲突或硬告警', 'Conflict or hard alert')}>!</span>}
+              {rc.badge === 'uncertain' && <span class="micro-badge micro-badge--uncertain" title={t('未观测到记录或样本不足', 'Unobserved or sparse evidence')}>?</span>}
+            </div>
+            <div class="risk-tile__val">
+              <span class={`tag tag--${rc.tone}`}>{rc.status}</span>
+            </div>
+            {rc.detail && <p class="risk-tile__detail" data-mask-kind="text">{rc.detail}</p>}
+          </div>
+        );
+      })}
+    </div>
     <div class="rows rows--flush" data-field="riskTech">
-      {info.riskChecks.map((rc) => (
-        <div class="row">
-          <span class="row__label">{rc.label}</span>
-          <span class="row__value">
-            <span class={`tag tag--${rc.tone}`}>{rc.status}</span>
-          </span>
-        </div>
-      ))}
       <div class="row">
         <span class="row__label">{t('BGP 路由前缀', 'BGP prefix')}</span>
         <span class="row__value">
           {info.bgpPrefix !== '—' ? (
-            <a class="asn-link mono" href={lp(`/ip-calc?q=${encodeURIComponent(info.bgpPrefix)}`)} title={t('在子网计算器中查看该网段', 'View this range in the CIDR calculator')}>
+            <a class="asn-link mono" data-mask-kind="cidr" href={lp(`/ip-calc?q=${encodeURIComponent(info.bgpPrefix)}`)} title={t('在子网计算器中查看该网段', 'View this range in the CIDR calculator')}>
               {info.bgpPrefix}
             </a>
           ) : (
@@ -761,7 +900,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
         <span class="row__label">{t('反向解析 (PTR)', 'Reverse DNS (PTR)')}</span>
         <span class="row__value">
           {info.ptrStatus === 'found'
-            ? <span class="mono">{info.ptrRecord}</span>
+            ? <span class="mono" data-mask-kind="ptr">{info.ptrRecord}</span>
             : <span class="geo__note">{info.ptrStatus === 'none' ? t('未设置', 'Not set') : t('查询失败', 'Lookup failed')}</span>}
         </span>
       </div>
@@ -798,7 +937,14 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 14s4.5-4.1 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 9.9 8 14 8 14z"></path><circle cx="8" cy="6.5" r="1.5"></circle></svg>
             {t('多库定位对照', 'Geolocation by Database')}
           </h2>
-          <span class="panel__sub">{t('5 个地理库交叉比对', '5 databases compared')}</span>
+          <span class="panel__sub" data-field="geoConsensus">
+            {info.geoConsensus && info.geoConsensus.country
+              ? t(
+                  `按库族去重：${info.geoConsensus.familiesAgreed}/${info.geoConsensus.familiesTotal} 一致 (${info.geoConsensus.country})`,
+                  `By DB family: ${info.geoConsensus.familiesAgreed}/${info.geoConsensus.familiesTotal} agree (${info.geoConsensus.country})`
+                )
+              : t('5 个地理库交叉比对', '5 databases compared')}
+          </span>
         </div>
         <div class="rows rows--flush">
           <div

@@ -155,6 +155,13 @@ const LABELS: Record<string, string> = {
   '证据不足，待验证': 'Insufficient evidence; verify',
   '未见明显风险，待实测': 'No clear risk observed; test directly',
   '基于已查证据的规则参考，非平台实测或成功率': 'Evidence-based rules only, not platform tests or success rates',
+  'ASN 自称类型与独立情报库冲突': 'ASN self-declared type conflicts with independent intel',
+  '信誉数据不完整，上限 68': 'Incomplete reputation data (cap 68)',
+  '机房网络（偶有地区限制）': 'Hosting network (occasional region limits)',
+  '存在次要风险信号': 'Minor risk signals present',
+  '重度滥用 / 威胁记录（门禁上限 12）': 'Severe abuse / threat records (hard cap 12)',
+  '单源机房标记': 'Single-source hosting flag',
+  '多源一致': 'Multi-source consensus',
   // 大洲
   亚洲: 'Asia',
   北美洲: 'North America',
@@ -178,6 +185,13 @@ const PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
   [/^0\/(\d+) 全部通过$/, (_, b) => `0/${b} clean`],
   [/^(\d+) 个历史 CVE$/, (_, n) => `${n} past CVE${n === '1' ? '' : 's'}`],
   [/^(\d+) 个开放端口$/, (_, n) => `${n} open port${n === '1' ? '' : 's'}`],
+  [/^(.+)（自报与实测冲突）$/, (_, t) => `${labelEn(t)} (self-declared vs observed conflict)`],
+  [/^Tor 出口（门禁上限 (\d+)）$/, (_, c) => `Tor exit (hard cap ${c})`],
+  [/^地区 ([A-Z]{2}) 不在 AI 官方支持范围（门禁上限 0）$/, (_, cc) => `Region ${cc} is outside official AI support (hard cap 0)`],
+  [/^同 \/24 段有 (\d+) 个黑名单邻居$/, (_, n) => `${n} blocklisted neighbors in same /24`],
+  [/^分歧 \((\d+) 家非机房 \/ (\d+) 家机房\)$/, (_, a, b) => `Split (${a} non-DC / ${b} DC)`],
+  [/^(\d+)\/(\d+) 家一致判定机房$/, (_, a, b) => `${a}/${b} agree: hosting`],
+  [/^(\d+)\/(\d+) 家一致判定非机房$/, (_, a, b) => `${a}/${b} agree: non-hosting`],
 ];
 
 const SHORT_COUNTRY_EN: Record<string, string> = { CN: 'Mainland China', HK: 'Hong Kong', MO: 'Macau', TW: 'Taiwan' };
@@ -226,13 +240,35 @@ export function localizeLookup(info: HomeIpLookupResult, lang: Lang): HomeIpLook
     continentZh: labelEn(info.continentZh),
     region: info.regionEn || '—',
     city: info.cityEn || '—',
-    scenes: info.scenes.map((s) => ({ ...s, label: labelEn(s.label), status: labelEn(s.status), note: labelEn(s.note) })),
+    scenes: info.scenes.map((s) => ({
+      ...s,
+      label: labelEn(s.label),
+      status: labelEn(s.status),
+      note: labelEn(s.note),
+      ...(s.reasons ? { reasons: s.reasons.map((r) => labelEn(r)) } : {}),
+    })),
     riskChecks: info.riskChecks.map((r) => ({ ...r, label: labelEn(r.label), status: labelEn(r.status) })),
+    asnConflict: info.asnConflict
+      ? { ...info.asnConflict, summary: info.asnConflict.summaryEn }
+      : info.asnConflict,
+    asnTrust: info.asnTrust
+      ? { ...info.asnTrust, basis: info.asnTrust.basisEn }
+      : info.asnTrust,
+    typeMix: info.typeMix
+      ? { ...info.typeMix, label: info.typeMix.labelEn }
+      : info.typeMix,
+    deviceSharing: info.deviceSharing
+      ? { ...info.deviceSharing, label: info.deviceSharing.labelEn, note: info.deviceSharing.noteEn }
+      : info.deviceSharing,
     factors: (info.factors || []).map((f) => ({
       ...f,
       label: labelEn(f.label),
       status: labelEn(f.status),
-      evidence: f.evidence.map((e) => ({ source: labelEn(e.source), field: labelEn(e.field), value: labelEn(e.value) })),
+      evidence: f.evidence.map((e) => ({
+        source: labelEn(e.source),
+        field: labelEn(e.field),
+        value: labelEn(e.value),
+      })),
     })),
   };
 }

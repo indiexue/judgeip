@@ -66,6 +66,7 @@ export const GET: APIRoute = async ({ url, request }) => {
               status: ev.status,
               ...(ev.detail ? { detail: ev.detail } : {}),
               ...(ev.cached ? { cached: true } : {}),
+              ...(typeof ev.ms === 'number' ? { ms: ev.ms } : {}),
               elapsedMs: Date.now() - startedAt,
             });
           },

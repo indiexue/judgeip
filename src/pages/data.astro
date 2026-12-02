@@ -102,8 +102,8 @@ const timeout = (ms: number) => (ms > 0 ? `${(ms / 1000).toFixed(1)} s` : '—')
         </p>
         <p>
           {t(
-            '城市级定位是各库根据注册信息和测量数据推断出来的，几个库给出不同城市很常见。国家一级通常一致，不一致时多半是广播 IP。',
-            'City-level location is inferred by each database from registry and measurement data, so different cities across databases are common. Countries usually agree; when they do not, the IP is most likely geo-announced.',
+            '城市级定位是各库根据注册信息和测量数据推断出来的，几个库给出不同城市很常见。国家一级通常一致，不一致时多半是广播 IP。统计国家共识时会对底层同源地理库（如基于 GeoLite2 / MaxMind 家族的多个接口）先按家族去重，避免同源数据重复计票。',
+            'City-level location is inferred by each database from registry and measurement data, so different cities across databases are common. Countries usually agree; when they do not, the IP is most likely geo-announced. Country consensus deduplicates providers sharing an upstream database family (such as GeoLite2 / MaxMind derivatives) so one source is not double-counted.',
           )}
         </p>
       </div>

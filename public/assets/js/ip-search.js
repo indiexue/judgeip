@@ -70,6 +70,68 @@
   var elapsedStartedAt = 0;
   var queryGeneration = 0;
   var finishTimer = null;
+  var streamSourceRecords = {};
+
+  function resetStreamRecords() {
+    streamSourceRecords = {};
+  }
+
+  function recordStreamSource(msg) {
+    if (!msg || !msg.id) return;
+    streamSourceRecords[msg.id] = {
+      id: msg.id,
+      label: msg.label || msg.id,
+      status: msg.status === 'ok' ? 'ok' : msg.status === 'skip' ? 'skip' : 'fail',
+      detail: msg.detail || '',
+      cached: !!msg.cached,
+      ms: typeof msg.ms === 'number' ? msg.ms : null
+    };
+  }
+
+  function renderLookupDetails(info) {
+    var box = document.querySelector('[data-lookup-details]');
+    if (!box) return;
+    var tbody = box.querySelector('[data-lookup-details-body]');
+    var summaryEl = box.querySelector('[data-lookup-summary-text]');
+    var details = Array.isArray(info && info.sourceDetails) && info.sourceDetails.length > 0
+      ? info.sourceDetails.map(function (sd) {
+          var live = streamSourceRecords[sd.id];
+          return {
+            id: sd.id,
+            label: sd.label || (live && live.label) || sd.id,
+            status: sd.status || (live && live.status) || 'fail',
+            detail: sd.detail || (live && live.detail) || '',
+            cached: typeof sd.cached === 'boolean' ? sd.cached : !!(live && live.cached),
+            ms: typeof sd.ms === 'number' ? sd.ms : (live && typeof live.ms === 'number' ? live.ms : null)
+          };
+        })
+      : Object.keys(streamSourceRecords).map(function (k) { return streamSourceRecords[k]; });
+
+    if (!details.length) {
+      box.hidden = true;
+      return;
+    }
+    var okCount = details.filter(function (d) { return d.status === 'ok'; }).length;
+    if (summaryEl) {
+      summaryEl.textContent = T(
+        '查询明细 · ' + okCount + '/' + details.length + ' 个数据源成功',
+        'Lookup Details · ' + okCount + '/' + details.length + ' sources ok'
+      );
+    }
+    if (tbody) {
+      tbody.innerHTML = details.map(function (sd) {
+        var st = sd.status === 'ok' ? 'ok' : sd.status === 'skip' ? 'skip' : 'fail';
+        var msText = typeof sd.ms === 'number' ? sd.ms + ' ms' : '—';
+        return '<tr class="is-' + st + '">' +
+          '<td class="mono">' + esc(sd.label) + '</td>' +
+          '<td><span class="ld-badge ld-badge--' + st + '">' + st + '</span>' + (sd.cached ? '<span class="ld-cache">cache</span>' : '') + '</td>' +
+          '<td class="mono is-num">' + esc(msText) + '</td>' +
+          '<td class="dim">' + esc(sd.detail || '—') + '</td>' +
+        '</tr>';
+      }).join('');
+    }
+    box.hidden = false;
+  }
 
   /* 浏览器后退专属结果缓存（按页签存 sessionStorage，最多保留 8 条，有效期 30 分钟）。
      仅在 spa.js 确认本次导航为浏览器“后退”时读取并瞬间恢复 DOM，
@@ -153,7 +215,7 @@
 
   function ptrCell(info, cls) {
     if (info.ptrStatus === 'found' || (!info.ptrStatus && info.ptrRecord && info.ptrRecord !== '—')) {
-      return '<span class="' + (cls || 'mono') + '">' + esc(info.ptrRecord) + '</span>';
+      return '<span class="' + (cls || 'mono') + '" data-mask-kind="ptr">' + esc(info.ptrRecord) + '</span>';
     }
     return '<span class="geo__note">' + (info.ptrStatus === 'none' ? T('未设置', 'Not set') : T('查询失败', 'Lookup failed')) + '</span>';
   }
@@ -300,6 +362,14 @@
           if (item && item.status === 'ok') fillGeoRow(key, item, '');
           else fillGeoRow(key, null, item && item.reason === 'limited' ? T('查询额度已用完', 'Lookup quota used up') : T('查询失败', 'Lookup failed'));
         });
+        var consensusEl = geoSec.querySelector('[data-field="geoConsensus"]');
+        if (consensusEl && data.consensus && data.consensus.country) {
+          var c = data.consensus;
+          consensusEl.textContent = T(
+            '按库族去重：' + c.familiesAgreed + '/' + c.familiesTotal + ' 一致 (' + c.country + ')',
+            'By DB family: ' + c.familiesAgreed + '/' + c.familiesTotal + ' agree (' + c.country + ')'
+          );
+        }
       })
       .catch(function () {});
   }
@@ -307,16 +377,19 @@
   function applyReportToDom(info, isSelfMode) {
     var currentIpEl = document.getElementById('current-ip');
     if (currentIpEl) {
-      if (isMasked()) {
-        currentIpEl.setAttribute('data-copy-value', info.ip);
-        currentIpEl.textContent = maskIp(info.ip);
-      } else {
-        currentIpEl.removeAttribute('data-copy-value');
-        currentIpEl.textContent = info.ip;
-      }
+      currentIpEl.setAttribute('data-mask-kind', 'ip');
+      currentIpEl.setAttribute('data-mask-raw', info.ip);
+      currentIpEl.removeAttribute('data-copy-value');
+      currentIpEl.textContent = info.ip;
     }
     setFieldText('protoVersion', 'IPv' + info.version);
-    setFieldText('cliCmd', 'curl -sL judgeip.com/' + info.ip);
+    var cliEl = document.querySelector('[data-field="cliCmd"]');
+    if (cliEl) {
+      var rawCli = 'curl -sL judgeip.com/' + info.ip;
+      cliEl.setAttribute('data-mask-kind', 'text');
+      cliEl.setAttribute('data-mask-raw', rawCli);
+      cliEl.textContent = rawCli;
+    }
     setFieldText('eyebrowTag', isSelfMode ? T('当前出口', 'Your Egress') : T('指定查询', 'Queried IP'));
     var backLink = document.querySelector('[data-field="backMyIp"]');
     if (backLink) backLink.hidden = !!isSelfMode;
@@ -332,22 +405,51 @@
     }
 
     var cardLink = document.getElementById('share-card-link');
-    if (cardLink) cardLink.href = lp('/card') + '?ip=' + encodeURIComponent(info.ip);
+    if (cardLink) {
+      var rawCardHref = lp('/card') + '?ip=' + encodeURIComponent(info.ip);
+      cardLink.setAttribute('data-raw-href', rawCardHref);
+      cardLink.href = rawCardHref;
+    }
     var pfLink = document.getElementById('platforms-check-link');
     if (pfLink) pfLink.href = lp('/platforms') + '?ip=' + encodeURIComponent(info.ip);
     var cmpLink = document.getElementById('compare-ips-link');
     if (cmpLink) cmpLink.href = lp('/compare') + '?ips=' + encodeURIComponent(info.ip) + ',8.8.8.8,1.1.1.1';
-    document.title = info.ip + T(' 的 IP 归属与威胁情报查询 · JudgeIP', ': owner, network type and threat data · JudgeIP');
+    document.title = (isMasked() ? maskIp(info.ip) : info.ip) + T(' 的 IP 归属与威胁情报查询 · JudgeIP', ': owner, network type and threat data · JudgeIP');
 
-    setFieldHtml(
-      'ipType',
-      '<span class="badge badge--solid badge--' + esc(info.ipTypeTone) + '">' + esc(info.ipTypeLabel) + '</span>' +
-      (info.isDualIsp ? '<span class="badge badge--solid badge--green">' + T('双 ISP', 'Dual ISP') + '</span>' : '') +
-      (!info.isBogon
-        ? '<span class="badge badge--solid badge--' + (info.isNative === null ? 'gray' : info.isNative ? 'green' : 'amber') + '">' + (info.isNative === null ? T('原生未知', 'Origin unknown') : info.isNative ? T('原生 IP', 'Native IP') : T('广播 IP', 'Geo-announced')) + '</span>'
-        : '') +
-      (info.isProxy ? '<span class="badge badge--solid badge--danger">' + esc(info.proxyLabel) + '</span>' : '')
-    );
+    var ipTypeHtml =
+      '<span class="badge badge--solid badge--' + esc(info.ipTypeTone) + '">' +
+        esc(info.ipTypeLabel) +
+        (info.typeMix && info.typeMix.uncertain
+          ? '<span class="micro-badge micro-badge--uncertain" title="' + esc(T('多库类型判定存在分歧或样本偏少', 'Sources disagree or evidence is sparse')) + '">?</span>'
+          : '') +
+      '</span>';
+    if (info.typeMix && info.typeMix.split) {
+      var mixLabel = isEn ? info.typeMix.labelEn : info.typeMix.label;
+      var mixTitle = T(
+        '加权投票：住宅/非机房 ' + info.typeMix.resPct + '% vs 机房 ' + info.typeMix.dcPct + '%',
+        'Weighted votes: Residential/ISP ' + info.typeMix.resPct + '% vs Hosting ' + info.typeMix.dcPct + '%'
+      );
+      ipTypeHtml += '<span class="mix-pill" style="--mix-res:' + Number(info.typeMix.resPct) + '%;--mix-dc:' + Number(info.typeMix.dcPct) + '%" title="' + esc(mixTitle) + '">' + esc(mixLabel) + '</span>';
+    }
+    if (info.asnConflict) {
+      var confTitle = isEn ? (info.asnConflict.summaryEn || info.asnConflict.summary) : info.asnConflict.summary;
+      ipTypeHtml += '<span class="badge badge--solid badge--amber badge--conflict" title="' + esc(confTitle) + '"><span class="micro-badge micro-badge--conflict">!</span>' + T('ASN 声明冲突', 'ASN Conflict') + '</span>';
+    }
+    if (info.isDualIsp) {
+      ipTypeHtml += '<span class="badge badge--solid badge--green" title="' + esc(T('ASN 与地址段登记机构均为电信/宽带运营商', 'Both origin ASN and range registrant are consumer ISPs')) + '">' + T('双 ISP', 'Dual ISP') + '</span>';
+    }
+    if (info.asnTrust && info.asnTrust.relief > 0) {
+      var trustPct = Math.round(info.asnTrust.relief * 100);
+      var trustTitle = isEn ? (info.asnTrust.basisEn || info.asnTrust.basis) : info.asnTrust.basis;
+      ipTypeHtml += '<span class="badge badge--green" title="' + esc(trustTitle) + '">' + T('高信誉 ASN (-' + trustPct + '%)', 'Trusted ASN (-' + trustPct + '%)') + '</span>';
+    }
+    if (!info.isBogon) {
+      ipTypeHtml += '<span class="badge badge--solid badge--' + (info.isNative === null ? 'gray' : info.isNative ? 'green' : 'amber') + '">' + (info.isNative === null ? T('原生未知', 'Origin unknown') : info.isNative ? T('原生 IP', 'Native IP') : T('广播 IP', 'Geo-announced')) + '</span>';
+    }
+    if (info.isProxy) {
+      ipTypeHtml += '<span class="badge badge--solid badge--danger">' + esc(info.proxyLabel) + '</span>';
+    }
+    setFieldHtml('ipType', ipTypeHtml);
 
     setFieldText('isp', info.isp);
     setFieldText('org', info.org);
@@ -372,7 +474,7 @@
     var rirPrefixHtml = '<span data-field="rirName">' + esc(info.rirName) + '</span>' +
       (info.rirCountry ? '<span class="dim mono"> (' + esc(info.rirCountry) + ')</span>' : '') +
       (info.bgpPrefix && info.bgpPrefix !== '—'
-        ? '<span class="dim"> · </span><a class="asn-link mono" href="' + lp('/ip-calc') + '?q=' + encodeURIComponent(info.bgpPrefix) + '">' + esc(info.bgpPrefix) + '</a>'
+        ? '<span class="dim"> · </span><a class="asn-link mono" data-mask-kind="cidr" href="' + lp('/ip-calc') + '?q=' + encodeURIComponent(info.bgpPrefix) + '">' + esc(info.bgpPrefix) + '</a>'
         : '');
     setFieldHtml('rirPrefix', rirPrefixHtml);
 
@@ -380,7 +482,31 @@
     setFieldHtml('threat', '<span class="badge badge--' + (info.hasThreat === null ? 'gray' : info.hasThreat ? 'danger' : 'green') + '">' + esc(info.threatLabel) + '</span>');
     setFieldHtml('proxy', '<span class="badge badge--' + (info.isProxy === null ? 'gray' : info.isProxy ? 'amber' : 'green') + '">' + esc(info.proxyLabel) + '</span>');
 
+    var sharingRow = document.querySelector('[data-sharing-row]');
+    if (sharingRow) {
+      var hasSharing = !!(info.deviceSharing || (typeof info.subnetNeighbors === 'number' && info.subnetCidr));
+      sharingRow.hidden = !hasSharing;
+      var shHtml = '';
+      if (info.deviceSharing) {
+        var ds = info.deviceSharing;
+        var dsBadge = ds.tone === 'ok' ? 'green' : ds.tone === 'warn' ? 'amber' : ds.tone === 'leak' ? 'danger' : 'gray';
+        shHtml += '<span class="badge badge--' + dsBadge + '" title="' + esc(isEn ? ds.noteEn : ds.note) + '">' +
+          esc(isEn ? ds.labelEn : ds.label) +
+          (ds.tier === 'unobserved' ? '<span class="micro-badge micro-badge--uncertain">?</span>' : '') +
+          '</span>';
+      }
+      if (typeof info.subnetNeighbors === 'number' && info.subnetCidr) {
+        var nb = info.subnetNeighbors;
+        var nbBadge = nb >= 10 ? 'danger' : nb >= 3 ? 'amber' : nb > 0 ? 'gray' : 'green';
+        shHtml += '<span class="badge badge--' + nbBadge + '" data-mask-kind="text" title="' + esc(T('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')) + '">' +
+          esc(T(info.subnetCidr + ' 同段命中 ' + nb, info.subnetCidr + ' · ' + nb + ' /24 hits')) +
+          '</span>';
+      }
+      setFieldHtml('sharingSubnet', shHtml);
+    }
+
     setFieldHtml('heroPtr', ptrCell(info, 'current__host mono'));
+    renderLookupDetails(info);
 
     var tier = typeof info.score === 'number' && info.reputationCoverage !== 'complete' && info.hasThreat !== true
           ? { cls: 'muted', badge: 'gray', label: T('信誉证据不足', 'Limited reputation evidence'), desc: T('分数受证据上限限制；不代表已发现滥用，也不能判为纯净', 'Score capped for missing evidence; neither proof of abuse nor a clean verdict') }
@@ -469,13 +595,23 @@
     setFieldText('continent', info.continentZh);
 
     if (Array.isArray(info.scenes)) {
-var scenesHtml = info.scenes.map(function (sc) {
-return '<div class="scene-card is-' + esc(sc.tone) + '">' +
-          '<div class="scene-card__top"><span class="scene-card__name">' + esc(sc.label) + '</span>' +
-          '<span class="tag tag--' + esc(sc.tone) + '">' + esc(sc.status) + '</span></div>' +
-          '<div class="scene-card__mid">' +
-'<span class="scene-card__note">' + esc(sc.note) + '</span>' +
-          '</div></div>';
+      var scenesHtml = info.scenes.map(function (sc) {
+        var scoreVal = typeof sc.score === 'number' ? Math.max(0, Math.min(100, sc.score)) : 0;
+        var markerPos = Math.max(2, Math.min(98, scoreVal));
+        var reasonsHtml = Array.isArray(sc.reasons) && sc.reasons.length > 0
+          ? '<ul class="scene-card__reasons">' + sc.reasons.slice(0, 2).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>'
+          : '<span class="scene-card__note">' + esc(sc.note) + '</span>';
+        return '<div class="scene-card is-' + esc(sc.tone) + (sc.gated ? ' is-gated' : '') + '">' +
+          '<div class="scene-card__top">' +
+            '<span class="scene-card__name">' + esc(sc.label) + '</span>' +
+            '<span class="scene-card__score-wrap">' +
+              '<span class="scene-card__score mono is-' + esc(sc.tone) + '">' + esc(scoreVal) + '</span>' +
+              '<span class="tag tag--' + esc(sc.tone) + '">' + esc(sc.status) + '</span>' +
+            '</span>' +
+          '</div>' +
+          '<div class="scene-gauge" aria-hidden="true"><div class="scene-gauge__track"><span class="scene-gauge__marker" style="left:' + markerPos + '%"></span></div></div>' +
+          '<div class="scene-card__mid">' + reasonsHtml + '</div>' +
+        '</div>';
       }).join('');
       setFieldHtml('scenes', scenesHtml || '<p class="geo__note">' + T('数据不足，暂不提供用途判断', 'Insufficient data for use-case estimates') + '</p>');
     }
@@ -487,9 +623,14 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
         info.factors.map(function (f) {
           var rows = (f.evidence || []).map(function (e) {
             return '<div class="factor__ev"><span>' + esc(e.source) + '</span><span class="mono">' + esc(e.field) +
-              '</span><span class="mono">' + esc(e.value) + '</span></div>';
+              '</span><span class="mono" data-mask-kind="text">' + esc(e.value) + '</span></div>';
           }).join('');
-          return '<details class="factor"><summary><span class="factor__name">' + esc(f.label) + '</span>' +
+          var badgeHtml = f.badge === 'conflict'
+            ? '<span class="micro-badge micro-badge--conflict" title="' + esc(T('存在声明冲突或硬告警', 'Conflict or hard alert')) + '">!</span>'
+            : f.badge === 'uncertain'
+              ? '<span class="micro-badge micro-badge--uncertain" title="' + esc(T('多库分歧或样本不足', 'Sources split or sparse evidence')) + '">?</span>'
+              : '';
+          return '<details class="factor"><summary><span class="factor__name">' + esc(f.label) + badgeHtml + '</span>' +
             '<span class="tag tag--' + esc(f.tone) + '">' + esc(f.status) + '</span>' +
             '<span class="factor__delta mono' + (f.delta < 0 ? ' is-minus' : f.delta > 0 ? ' is-plus' : '') + '">' + sign(f.delta) + '</span></summary>' +
             '<div class="factor__body">' + (rows || '<p class="geo__note">' + T('这一项没有拿到原始数据', 'No raw data was returned for this item') + '</p>') + '</div></details>';
@@ -502,23 +643,45 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     }
 
     if (Array.isArray(info.riskChecks)) {
-      var rtHtml = info.riskChecks.map(function (rc) {
-        return '<div class="row"><span class="row__label">' + esc(rc.label) + '</span>' +
-          '<span class="row__value"><span class="tag tag--' + esc(rc.tone) + '">' + esc(rc.status) + '</span></span></div>';
+      var tilesHtml = info.riskChecks.map(function (rc) {
+        var hasPenalty = typeof rc.penalty === 'number' && rc.penalty < 0;
+        var badgeHtml = rc.badge === 'conflict'
+          ? '<span class="micro-badge micro-badge--conflict" title="' + esc(T('存在声明冲突或硬告警', 'Conflict or hard alert')) + '">!</span>'
+          : rc.badge === 'uncertain'
+            ? '<span class="micro-badge micro-badge--uncertain" title="' + esc(T('未观测到记录或样本不足', 'Unobserved or sparse evidence')) + '">?</span>'
+            : '';
+        return '<div class="risk-tile is-' + esc(rc.tone) + (hasPenalty ? ' has-penalty' : '') + '"' + (rc.detail ? ' title="' + esc(rc.detail) + '"' : '') + '>' +
+          (hasPenalty ? '<span class="risk-tile__penalty mono">' + esc(rc.penalty) + '</span>' : '') +
+          '<div class="risk-tile__head"><span class="risk-tile__label">' + esc(rc.label) + '</span>' + badgeHtml + '</div>' +
+          '<div class="risk-tile__val"><span class="tag tag--' + esc(rc.tone) + '">' + esc(rc.status) + '</span></div>' +
+          (rc.detail ? '<p class="risk-tile__detail" data-mask-kind="text">' + esc(rc.detail) + '</p>' : '') +
+        '</div>';
       }).join('');
+      setFieldHtml('riskTiles', tilesHtml);
+
       var bgpCell = info.bgpPrefix && info.bgpPrefix !== '—'
-        ? '<a class="asn-link mono" href="' + lp('/ip-calc') + '?q=' + encodeURIComponent(info.bgpPrefix) + '">' + esc(info.bgpPrefix) + '</a>'
+        ? '<a class="asn-link mono" data-mask-kind="cidr" href="' + lp('/ip-calc') + '?q=' + encodeURIComponent(info.bgpPrefix) + '">' + esc(info.bgpPrefix) + '</a>'
         : '<span class="mono">—</span>';
       var rpkiTone = info.rpkiStatus === 'valid' ? 'ok' : info.rpkiStatus === 'invalid' ? 'leak' : 'muted';
       var portsCell = info.openPorts && info.openPorts.length > 0
         ? '<span class="mono">' + esc(info.openPorts.join(', ')) + '</span>'
         : '<span class="geo__note">' + (info.version !== 4 ? T('仅支持 IPv4', 'IPv4 only') : !info.portsKnown ? T('端口数据未取得', 'Port data unavailable') : T('已查来源未见开放端口', 'No open ports in checked source')) + '</span>';
-      rtHtml +=
+      var rtHtml =
         '<div class="row"><span class="row__label">' + T('BGP 路由前缀', 'BGP prefix') + '</span><span class="row__value">' + bgpCell + '</span></div>' +
         '<div class="row"><span class="row__label">' + T('RPKI 路由授权', 'RPKI') + '</span><span class="row__value"><span class="tag tag--' + rpkiTone + '">' + esc(info.rpkiLabel) + '</span></span></div>' +
         '<div class="row"><span class="row__label">' + T('反向解析 (PTR)', 'Reverse DNS (PTR)') + '</span><span class="row__value">' + ptrCell(info) + '</span></div>' +
         '<div class="row"><span class="row__label">' + T('公网开放端口', 'Open ports') + '</span><span class="row__value">' + portsCell + '</span></div>';
       setFieldHtml('riskTech', rtHtml);
+    }
+
+    if (info.geoConsensus && info.geoConsensus.country) {
+      setFieldText(
+        'geoConsensus',
+        T(
+          '按库族去重：' + info.geoConsensus.familiesAgreed + '/' + info.geoConsensus.familiesTotal + ' 一致 (' + info.geoConsensus.country + ')',
+          'By DB family: ' + info.geoConsensus.familiesAgreed + '/' + info.geoConsensus.familiesTotal + ' agree (' + info.geoConsensus.country + ')'
+        )
+      );
     }
 
     var dnsblStrip = document.querySelector('[data-field="dnsblStrip"]');
@@ -548,11 +711,17 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
       maskedCardLink.setAttribute('href', lp('/card?ip=' + encodeURIComponent(info.ip) + '&mask=1'));
     }
 
+    if (window.JudgeMask && typeof window.JudgeMask.applyToDom === 'function') {
+      window.JudgeMask.applyToDom();
+    }
+
     try {
       window.dispatchEvent(new CustomEvent('judgeip:report', { detail: { info: info, isSelf: isSelfMode } }));
     } catch (e) {}
     window.__judgeipLastReport = { info: info, isSelf: isSelfMode, url: window.location.pathname + window.location.search };
   }
+
+  window.JudgeApplyReport = applyReportToDom;
 
   function enterLoading() {
     showError('');
@@ -619,6 +788,7 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     activeController = window.AbortController ? new AbortController() : null;
 
     var startedAt = Date.now();
+    resetStreamRecords();
     /* 公网地址的首屏 HTML 直接以加载骨架渲染（is-boot-loading，无 JS 时自动回退占位快照）：
        自动补全查询接管这块骨架——从现在开始跑秒表，把结果字段的隐藏权移交给 is-loading，
        避免闪烁出「暂未评分」的半成品内容。内网地址 SSR 已是完整判定，无需过场。 */
@@ -660,6 +830,7 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
               var msg = JSON.parse(line);
               if (msg.type === 'source') {
                 doneCount++;
+                recordStreamSource(msg);
                 markSourceChip(msg.id, msg.status, doneCount, totalSources);
               } else if (msg.type === 'done') {
                 finalEvent = msg;
@@ -700,6 +871,7 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
                 total = msg.total;
               } else if (msg.type === 'source') {
                 completed++;
+                recordStreamSource(msg);
                 markSourceChip(msg.id, msg.status, completed, total);
               } else if (msg.type === 'done') {
                 finalPayload = msg;
@@ -782,11 +954,20 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
   if (refreshBtn) {
     refreshBtn.addEventListener('click', function () {
       var currentIpEl = document.getElementById('current-ip');
-      var currentIp = currentIpEl ? (currentIpEl.getAttribute('data-copy-value') || currentIpEl.textContent || '').trim() : '';
+      var currentIp = currentIpEl ? (currentIpEl.getAttribute('data-mask-raw') || currentIpEl.getAttribute('data-copy-value') || currentIpEl.textContent || '').trim() : '';
       var isSelfNow = heroBox.getAttribute('data-is-self') === '1' && (!searchInput || !searchInput.value.trim());
       runStreamQuery(isSelfNow ? 'me' : currentIp, { fresh: true, skipHistory: true });
     });
   }
+
+  var onMaskChangeTitle = function () {
+    var currentIpEl = document.getElementById('current-ip');
+    if (!currentIpEl) return;
+    var rawIp = (currentIpEl.getAttribute('data-mask-raw') || currentIpEl.textContent || '').trim();
+    if (!rawIp) return;
+    document.title = (isMasked() ? maskIp(rawIp) : rawIp) + T(' 的 IP 归属与威胁情报查询 · JudgeIP', ': owner, network type and threat data · JudgeIP');
+  };
+  document.addEventListener('judgeip:mask-change', onMaskChangeTitle);
 
   var onPopState = function (event) {
     if (!heroBox.isConnected) return;
@@ -824,6 +1005,7 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
       elapsedTimer = null;
     }
     window.removeEventListener('popstate', onPopState);
+    document.removeEventListener('judgeip:mask-change', onMaskChangeTitle);
     document.removeEventListener('judgeip:before-swap', onBeforeSwap);
   };
   document.addEventListener('judgeip:before-swap', onBeforeSwap);

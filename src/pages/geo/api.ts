@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { extractVisitorIp, parseIp } from '../../lib/ip-utils';
-import { lookupIpFull } from '../../lib/ipcx-lookup';
+import { computeGeoConsensus, GEO_FAMILY, lookupIpFull } from '../../lib/ipcx-lookup';
 import { localizeLookup } from '../../lib/lookup-en';
 import { getLang } from '../../lib/i18n';
 import { lookupLimitedResponse, rateLimit } from '../../lib/rate-limit';
@@ -93,45 +93,49 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     ? onlyParam.split(',').map((s) => s.trim()).filter(Boolean)
     : ['ip2location', 'dbip', 'ipinfo', 'maxmind'];
 
-  const sources: Record<string, { status: string; country?: string; region?: string; city?: string; reason?: string }> = {};
+  const sources: Record<string, { status: string; family?: string; country?: string; region?: string; city?: string; reason?: string }> = {};
 
   await Promise.all(
     requestedKeys.map(async (key) => {
+      const family = GEO_FAMILY[key]?.family || key;
       if (key === 'ip2location') {
         const r = await fetchJsonSafe(`https://api.ip2location.io/?ip=${encodeURIComponent(targetIp)}&format=json`);
         if (r && r.status === 200 && r.data && !r.data.error) {
           sources[key] = {
             status: 'ok',
+            family,
             country: cleanField(r.data.country_code).toUpperCase(),
             region: cleanField(r.data.region_name),
             city: cleanField(r.data.city_name),
           };
         } else {
-          sources[key] = { status: 'fail', reason: r?.status === 429 ? 'limited' : 'error' };
+          sources[key] = { status: 'fail', family, reason: r?.status === 429 ? 'limited' : 'error' };
         }
       } else if (key === 'dbip') {
         const r = await fetchJsonSafe(`https://api.db-ip.com/v2/free/${encodeURIComponent(targetIp)}`);
         if (r && r.status === 200 && r.data && !r.data.errorCode && !r.data.error) {
           sources[key] = {
             status: 'ok',
+            family,
             country: cleanField(r.data.countryCode).toUpperCase(),
             region: cleanField(r.data.stateProv),
             city: cleanField(r.data.city),
           };
         } else {
-          sources[key] = { status: 'fail', reason: 'limited' };
+          sources[key] = { status: 'fail', family, reason: 'limited' };
         }
       } else if (key === 'ipinfo') {
         const r = await fetchJsonSafe(`https://ipinfo.io/${encodeURIComponent(targetIp)}/json`);
         if (r && r.status === 200 && r.data && r.data.country && !r.data.error) {
           sources[key] = {
             status: 'ok',
+            family,
             country: cleanField(r.data.country).toUpperCase(),
             region: cleanField(r.data.region),
             city: cleanField(r.data.city),
           };
         } else {
-          sources[key] = { status: 'fail', reason: r?.status === 429 ? 'limited' : 'error' };
+          sources[key] = { status: 'fail', family, reason: r?.status === 429 ? 'limited' : 'error' };
         }
       } else if (key === 'maxmind') {
         // Query GeoJS (powered by MaxMind GeoLite2) for authentic MaxMind DB comparison
@@ -139,15 +143,23 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
         if (r && r.status === 200 && r.data && r.data.country_code) {
           sources[key] = {
             status: 'ok',
+            family,
             country: cleanField(r.data.country_code).toUpperCase(),
             region: cleanField(r.data.region),
             city: cleanField(r.data.city),
           };
         } else {
-          sources[key] = { status: 'fail', reason: 'error' };
+          sources[key] = { status: 'fail', family, reason: 'error' };
         }
       }
     })
+  );
+
+  const consensus = computeGeoConsensus(
+    Object.entries(sources).map(([key, s]) => ({
+      source: key,
+      country: s.status === 'ok' ? s.country : undefined,
+    })),
   );
 
   return new Response(
@@ -155,6 +167,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
       ok: true,
       ip: targetIp,
       sources,
+      consensus,
     }),
     {
       status: 200,

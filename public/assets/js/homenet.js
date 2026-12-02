@@ -79,12 +79,18 @@
   var ipNodes = [];
 
   function maskIp(value) {
+    if (window.JudgeMask && typeof window.JudgeMask.maskIp === 'function') {
+      return window.JudgeMask.maskIp(value);
+    }
     if (value.indexOf(':') !== -1) return value.split(':').slice(0, 2).join(':') + ':*:*';
     var octets = value.split('.');
     return octets.length === 4 ? octets[0] + '.' + octets[1] + '.*.*' : '*.*.*.*';
   }
 
   function isMasked() {
+    if (window.JudgeMask && typeof window.JudgeMask.isMasked === 'function') {
+      return window.JudgeMask.isMasked();
+    }
     var button = document.querySelector('[data-mask-toggle]');
     return !!button && button.getAttribute('aria-pressed') === 'true';
   }
@@ -94,24 +100,25 @@
   }
 
   function ipSpan(ip) {
-    var entry = { node: P.el('span', 'mono'), ip: ip };
+    var node = P.el('span', 'mono');
+    node.setAttribute('data-mask-kind', 'ip');
+    node.setAttribute('data-mask-raw', ip);
+    var entry = { node: node, ip: ip };
     ipNodes.push(entry);
     paintIp(entry);
     return entry.node;
   }
 
-  var onMaskClick = function (event) {
+  var onMaskChange = function () {
     if (!root.isConnected) {
-      document.removeEventListener('click', onMaskClick);
+      document.removeEventListener('judgeip:mask-change', onMaskChange);
       return;
     }
-    var target = event.target;
-    if (!target || !target.closest || !target.closest('[data-mask-toggle]')) return;
-    window.setTimeout(function () { ipNodes.forEach(paintIp); }, 0);
+    ipNodes.forEach(paintIp);
   };
-  document.addEventListener('click', onMaskClick);
+  document.addEventListener('judgeip:mask-change', onMaskChange);
   document.addEventListener('judgeip:before-swap', function onLeave() {
-    document.removeEventListener('click', onMaskClick);
+    document.removeEventListener('judgeip:mask-change', onMaskChange);
     document.removeEventListener('judgeip:before-swap', onLeave);
   });
 
@@ -272,6 +279,14 @@
           var item = data.sources[key];
           if (item && item.status === 'ok') fillGeoRow(key, item, '');
         });
+        var consensusEl = geoSec.querySelector('[data-field="geoConsensus"]');
+        if (consensusEl && data.consensus && data.consensus.country) {
+          var c = data.consensus;
+          consensusEl.textContent = T(
+            '按库族去重：' + c.familiesAgreed + '/' + c.familiesTotal + ' 一致 (' + c.country + ')',
+            'By DB family: ' + c.familiesAgreed + '/' + c.familiesTotal + ' agree (' + c.country + ')'
+          );
+        }
       })
       .catch(function () {});
   }
@@ -303,23 +318,34 @@
   function promoteIpv4ToMainCard(v4) {
     var currentIpEl = document.getElementById('current-ip');
     if (currentIpEl) {
-      if (isMasked()) {
-        currentIpEl.setAttribute('data-copy-value', v4);
-        currentIpEl.textContent = maskIp(v4);
-      } else {
-        currentIpEl.removeAttribute('data-copy-value');
-        currentIpEl.textContent = v4;
-      }
+      currentIpEl.setAttribute('data-mask-kind', 'ip');
+      currentIpEl.setAttribute('data-mask-raw', v4);
+      currentIpEl.textContent = isMasked() ? maskIp(v4) : v4;
+      if (isMasked()) currentIpEl.setAttribute('data-copy-value', v4);
+      else currentIpEl.removeAttribute('data-copy-value');
     }
     setFieldText('protoVersion', 'IPv4');
-    setFieldText('cliCmd', 'curl -sL judgeip.com/' + v4);
+    var cliEl = document.querySelector('[data-field="cliCmd"]');
+    if (cliEl) {
+      var rawCli = 'curl -sL judgeip.com/' + v4;
+      cliEl.setAttribute('data-mask-kind', 'text');
+      cliEl.setAttribute('data-mask-raw', rawCli);
+      cliEl.textContent = rawCli;
+    }
     var cardLink = document.getElementById('share-card-link');
-    if (cardLink) cardLink.href = lp('/card') + '?ip=' + encodeURIComponent(v4);
+    if (cardLink) {
+      var rawCardHref = lp('/card') + '?ip=' + encodeURIComponent(v4);
+      cardLink.setAttribute('data-raw-href', rawCardHref);
+      cardLink.href = rawCardHref;
+    }
     var pfLink = document.getElementById('platforms-check-link');
     if (pfLink) pfLink.href = lp('/platforms') + '?ip=' + encodeURIComponent(v4);
     var cmpLink = document.getElementById('compare-ips-link');
     if (cmpLink) cmpLink.href = lp('/compare') + '?ips=' + encodeURIComponent(v4) + ',8.8.8.8,1.1.1.1';
-    document.title = v4 + T(' 的 IP 归属与威胁情报查询 · JudgeIP', ': owner, network type and threat data · JudgeIP');
+    document.title = (isMasked() ? maskIp(v4) : v4) + T(' 的 IP 归属与威胁情报查询 · JudgeIP', ': owner, network type and threat data · JudgeIP');
+    if (window.JudgeMask && typeof window.JudgeMask.applyToDom === 'function') {
+      window.JudgeMask.applyToDom();
+    }
 
     window.fetch('/api/ipinfo?ip=' + encodeURIComponent(v4) + (window.I18N && I18N.lang === 'en' ? '&lang=en' : ''), {
       credentials: 'same-origin',
@@ -329,6 +355,10 @@
       .then(function (res) {
         if (!res || !res.ok || !res.info) return;
         var info = res.info;
+        if (typeof window.JudgeApplyReport === 'function') {
+          window.JudgeApplyReport(info, true);
+          return;
+        }
 
         setFieldHtml(
           'ipType',

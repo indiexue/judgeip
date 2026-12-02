@@ -704,7 +704,7 @@ test('legacy verdict API shares the evidence engine and never publishes a fraud 
     assert.equal(response.status, 200);
     assert.equal(report.score, 98);
     assert.equal(report.fraudRisk, null);
-    assert.equal(report.scoringVersion, '2026-11-23');
+    assert.equal(report.scoringVersion, '2026-12-02');
     assert.equal(report.scoreBase + report.factors.reduce((sum, f) => sum + f.delta, 0), report.score);
     assert.ok(report.platforms.every((item) => item.status === 'warn'));
   });
