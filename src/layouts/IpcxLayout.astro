@@ -376,6 +376,14 @@ const footCols = [
             <span class="mono">API · MCP</span>
           </a>
 
+          <a class={`nav-mail-btn${activeNav === '/contact' ? ' is-active' : ''}`} href={href('/contact')} title={t('联系邮箱：hi@judgeip.com（点击查看联系与反馈方式）', 'Contact: hi@judgeip.com (feedback, corrections & inquiries)')} aria-label={t('联系邮箱 hi@judgeip.com', 'Contact email hi@judgeip.com')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
+              <path d="m3 6 9 7 9-7"></path>
+            </svg>
+            <span class="nav-mail-btn__label">{t('联系', 'Contact')}</span>
+          </a>
+
           <a class="lang-switch" href={switchHref} hreflang={en ? 'zh-CN' : 'en'} lang={en ? 'zh-CN' : 'en'} title={en ? '切换到中文' : 'Switch to English'}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"></path>
@@ -440,7 +448,23 @@ const footCols = [
             <p class="foot__about">{t('打开即测、无需注册，查清 IP 纯净度、原始证据、分流与泄露。', 'Instant IP purity, raw evidence, routing and leak checks — no sign-up.')}</p>
             <div class="foot__meta">
               <span class="foot__cli"><span class="dim">$</span> <span class="mono">curl -sL judgeip.com</span></span>
-              <span class="foot__contact">hi@judgeip.com</span>
+              <div class="foot__contact-card">
+                <a class="foot__contact-mail" href="mailto:hi@judgeip.com" title={t('发送邮件给 hi@judgeip.com', 'Email hi@judgeip.com')}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
+                    <path d="m3 6 9 7 9-7"></path>
+                  </svg>
+                  <span class="mono">hi@judgeip.com</span>
+                </a>
+                <button class="foot__contact-copy copy" type="button" data-copy="hi@judgeip.com" data-copy-done={t('已复制', 'Copied')} aria-label={t('复制联系邮箱 hi@judgeip.com', 'Copy contact email hi@judgeip.com')}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span class="copy__label">{t('复制', 'Copy')}</span>
+                </button>
+              </div>
+              <span class="foot__contact-hint">{t('数据勘误、功能建议或商务合作，直达维护者', 'Corrections, feedback & partnerships — direct to maintainer')}</span>
             </div>
           </div>
 

@@ -10,9 +10,30 @@
   </p>
 
   <h2>Email</h2>
-  <p>
-    <a href="mailto:hi@judgeip.com" class="mono">hi@judgeip.com</a>
-  </p>
+  <div class="contact-card">
+    <div class="contact-card__main">
+      <span class="contact-card__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
+          <path d="m3 6 9 7 9-7"></path>
+        </svg>
+      </span>
+      <div class="contact-card__info">
+        <a href="mailto:hi@judgeip.com" class="contact-card__addr mono">hi@judgeip.com</a>
+        <span class="contact-card__meta">Direct to maintainer · usually answered within 1–3 working days</span>
+      </div>
+    </div>
+    <div class="contact-card__actions">
+      <a href="mailto:hi@judgeip.com" class="contact-card__btn contact-card__btn--primary">Send email</a>
+      <button type="button" class="contact-card__btn copy" data-copy="hi@judgeip.com" data-copy-done="Copied">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <span class="copy__label">Copy email</span>
+      </button>
+    </div>
+  </div>
   <p>
     To help us locate the problem quickly, please include:
   </p>

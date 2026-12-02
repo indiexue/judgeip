@@ -61,7 +61,7 @@
     { path: '/guides/ip-timezone-language-mismatch', group: 'docs', zh: '指南：IP、时区与语言不一致的风控影响', en: 'Guide: IP, Time Zone & Language Mismatch', zhDesc: '为什么乱装防指纹插件反而更显眼，以及最小化环境对齐建议', enDesc: 'Why aggressive anti-fingerprint extensions backfire & minimal alignment tips', kw: 'timezone language fingerprint mismatch guide 时区 语言 指纹 不一致' },
     { path: '/guides/proxy-split-routing-ai-cli', group: 'docs', zh: '指南：代理分流与终端 AI CLI 排障', en: 'Guide: Proxy Split Routing & AI CLI', zhDesc: '解决浏览器能开但 Claude Code / Codex / Gemini CLI 不通的完整方案', enDesc: 'Fix Claude Code, Codex & Gemini CLI timeouts with TUN, env vars & rules', kw: 'proxy split routing tun claude code codex gemini cli 终端 代理 分流 排障' },
     { path: '/about', group: 'docs', zh: '关于 JudgeIP', en: 'About JudgeIP', zhDesc: '项目定位、透明原则与架构说明', enDesc: 'About JudgeIP, design principles & architecture', kw: 'about 关于 介绍' },
-    { path: '/contact', group: 'docs', zh: '联系与反馈', en: 'Contact', zhDesc: '反馈误报、建议功能或商务合作', enDesc: 'Report false positives, suggest features or reach out', kw: 'contact feedback 联系 反馈 纠错' }
+    { path: '/contact', group: 'docs', zh: '联系与反馈 · hi@judgeip.com', en: 'Contact · hi@judgeip.com', zhDesc: '发邮件至 hi@judgeip.com 反馈误报、建议功能或商务合作', enDesc: 'Email hi@judgeip.com to report false positives, suggest features or partner', kw: 'contact feedback email mail hi@judgeip.com 联系 反馈 纠错 邮箱 邮件' }
   ];
 
   var GROUP_TITLES = {

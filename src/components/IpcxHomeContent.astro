@@ -1139,4 +1139,35 @@ const sourceOkCount = sourceDetails.filter((s) => s.status === 'ok').length;
       ))}
     </div>
   </section>
+
+  <!-- Direct Maintainer Contact / Feedback Strip -->
+  <section class="panel group--span2 contact-strip" aria-label={t('联系与数据勘误', 'Contact and data corrections')}>
+    <div class="contact-strip__body">
+      <div class="contact-strip__text">
+        <span class="contact-strip__badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
+            <path d="m3 6 9 7 9-7"></path>
+          </svg>
+          {t('联系维护者', 'Direct Contact')}
+        </span>
+        <p class="contact-strip__desc">
+          {t('归属地或评分有误、有功能建议或合作需求？直接发邮件，一般 1–3 个工作日内回复。', 'Spot wrong geolocation or scoring, want a new feature, or looking to partner? Email the maintainer directly.')}
+        </p>
+      </div>
+      <div class="contact-strip__actions">
+        <a class="contact-strip__mail" href="mailto:hi@judgeip.com">
+          <span class="mono">hi@judgeip.com</span>
+        </a>
+        <button class="contact-strip__copy copy" type="button" data-copy="hi@judgeip.com" data-copy-done={t('已复制', 'Copied')}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span class="copy__label">{t('复制邮箱', 'Copy email')}</span>
+        </button>
+        <a class="contact-strip__more" href={lp('/contact')}>{t('联系说明 ›', 'Details ›')}</a>
+      </div>
+    </div>
+  </section>
 </div>
