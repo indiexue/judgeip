@@ -1,5 +1,6 @@
 /* JudgeIP — 实时多数据源流式聚合查询（/ 与 /ip/<ip>）。
-   提交搜索框或点击「重新聚合」时，立即将 Hero 大卡片切为 IPFinal 同款骨架屏 + 右侧多源聚合进度面板，
+   公网地址的首屏 HTML 以加载骨架直出（无 JS 时自动回退为占位快照），本脚本接管计时与徽标推进；
+   提交搜索框或点击「重新聚合」时也会切回同款骨架屏 + 右侧多源聚合进度面板，
    通过 /api/ipinfo/stream 逐行读取每个上游数据源的真实完成状态并点亮对应徽标、推进进度条与秒表，
    聚合完成后无刷新更新整页全部卡片（含评分、场景圆环、证据明细、风险路由、多库定位）并同步 URL。 */
 (function () {
@@ -66,8 +67,19 @@
 
   var activeController = null;
   var elapsedTimer = null;
+  var elapsedStartedAt = 0;
   var queryGeneration = 0;
   var finishTimer = null;
+
+  function startElapsedTicker(startedAt) {
+    elapsedStartedAt = startedAt;
+    if (aggElapsed) aggElapsed.textContent = '0.0s';
+    window.clearInterval(elapsedTimer);
+    elapsedTimer = window.setInterval(function () {
+      var sec = ((Date.now() - elapsedStartedAt) / 1000).toFixed(1);
+      if (aggElapsed) aggElapsed.textContent = sec + 's';
+    }, 100);
+  }
 
   function ptrCell(info, cls) {
     if (info.ptrStatus === 'found' || (!info.ptrStatus && info.ptrRecord && info.ptrRecord !== '—')) {
@@ -474,20 +486,14 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     if (aggTitle) {
       aggTitle.textContent = T('正在聚合 ' + totalSources + ' 个数据源并计算评分…', 'Aggregating ' + totalSources + ' data sources & scoring…');
     }
-
-    var started = Date.now();
-    if (aggElapsed) aggElapsed.textContent = '0.0s';
-    window.clearInterval(elapsedTimer);
-    elapsedTimer = window.setInterval(function () {
-      var sec = ((Date.now() - started) / 1000).toFixed(1);
-      if (aggElapsed) aggElapsed.textContent = sec + 's';
-    }, 100);
+    startElapsedTicker(Date.now());
   }
 
   function exitLoading() {
     window.clearInterval(elapsedTimer);
     elapsedTimer = null;
     heroBox.classList.remove('is-loading');
+    heroBox.classList.remove('is-boot-loading');
     form.classList.remove('is-loading');
     if (searchBtn) searchBtn.disabled = false;
     if (refreshBtn) refreshBtn.disabled = false;
@@ -528,8 +534,22 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     activeController = window.AbortController ? new AbortController() : null;
 
     var startedAt = Date.now();
-    /* 基础快照已经在 HTML 中可见；自动补全不先切成骨架，用户主动查询才显示过场。 */
-    if (!opts.initial) enterLoading();
+    /* 公网地址的首屏 HTML 直接以加载骨架渲染（is-boot-loading，无 JS 时自动回退占位快照）：
+       自动补全查询接管这块骨架——从现在开始跑秒表，把结果字段的隐藏权移交给 is-loading，
+       避免闪烁出「暂未评分」的半成品内容。内网地址 SSR 已是完整判定，无需过场。 */
+    var handoffBoot = heroBox.classList.contains('is-boot-loading');
+    if (handoffBoot) {
+      heroBox.classList.add('is-loading');
+      heroBox.classList.remove('is-boot-loading');
+    }
+    if (!opts.initial) {
+      enterLoading();
+    } else if (handoffBoot) {
+      form.classList.add('is-loading');
+      if (searchBtn) searchBtn.disabled = true;
+      if (refreshBtn) refreshBtn.disabled = true;
+      startElapsedTicker(startedAt);
+    }
 
     var streamUrl = '/api/ipinfo/stream?ip=' + encodeURIComponent(isSelfMode ? 'me' : trimmed) +
       (isEn ? '&lang=en' : '') +

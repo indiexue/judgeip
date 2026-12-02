@@ -1527,7 +1527,6 @@ main:focus {
   min-width: 0;
 }
 
-.hero-box__top-skel,
 .hero-score__skel,
 .agg-loader {
   display: none;
@@ -1547,16 +1546,6 @@ main:focus {
   100% { transform: translateX(420%); }
 }
 
-.hero-box__top-skel {
-  width: 210px;
-  max-width: 65%;
-  height: 30px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--surface-2) 25%, color-mix(in srgb, var(--border-strong) 45%, var(--surface-2)) 50%, var(--surface-2) 75%);
-  background-size: 200% 100%;
-  animation: jip-shimmer 1.5s ease-in-out infinite;
-}
-
 .hero-score__skel {
   width: 148px;
   height: 62px;
@@ -1566,30 +1555,43 @@ main:focus {
   animation: jip-shimmer 1.5s ease-in-out infinite;
 }
 
-/* IPFinal-style Live Aggregator State (.hero-box.is-loading) */
-.hero-box.is-loading {
+/* IPFinal-style Live Aggregator State (.hero-box.is-loading)
+   首屏骨架由 .is-boot-loading 直出在 HTML 里；boot.js 会给 <html> 加 has-js，
+   因此加载态只在 JavaScript 可用时出现，无 JS 浏览器与爬虫直接读占位快照。 */
+.hero-box.is-loading,
+:root.has-js .hero-box.is-boot-loading {
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--accent) 11%, transparent), transparent 150px),
     var(--surface);
   border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
 }
 
-.hero-box.is-loading .hero-box__identity,
+/* 加载期间保留 IP 顶条与「当前出口」状态行，隐藏尚未求值的徽章、评分与归属明细。
+   徽章区骨架跟随整条徽章容器，不单独留空位。 */
+.hero-box.is-loading .hero-box__pills,
 .hero-box.is-loading [data-field="gradeBadge"],
 .hero-box.is-loading .hero-score__main,
 .hero-box.is-loading .spectrum__thumb,
 .hero-box.is-loading .hero-reasons,
 .hero-box.is-loading .hero-rankings,
-.hero-box.is-loading .hero-meta {
+.hero-box.is-loading .hero-meta,
+:root.has-js .hero-box.is-boot-loading .hero-box__pills,
+:root.has-js .hero-box.is-boot-loading [data-field="gradeBadge"],
+:root.has-js .hero-box.is-boot-loading .hero-score__main,
+:root.has-js .hero-box.is-boot-loading .spectrum__thumb,
+:root.has-js .hero-box.is-boot-loading .hero-reasons,
+:root.has-js .hero-box.is-boot-loading .hero-rankings,
+:root.has-js .hero-box.is-boot-loading .hero-meta {
   display: none !important;
 }
 
-.hero-box.is-loading .hero-box__top-skel,
-.hero-box.is-loading .hero-score__skel {
+.hero-box.is-loading .hero-score__skel,
+:root.has-js .hero-box.is-boot-loading .hero-score__skel {
   display: block;
 }
 
-.hero-box.is-loading .agg-loader {
+.hero-box.is-loading .agg-loader,
+:root.has-js .hero-box.is-boot-loading .agg-loader {
   display: flex;
   flex-direction: column;
   justify-content: center;

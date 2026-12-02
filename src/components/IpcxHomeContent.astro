@@ -14,9 +14,12 @@ interface Props {
   isSelf: boolean;
   queryValue?: string;
   errorMsg?: string;
+  /* 公网地址首屏直出加载骨架：JS 可用时 <html> 已带 has-js，等待期间由多源聚合面板汇报进度；
+     无 JS 的浏览器与爬虫看不到 is-loading，直接读占位快照。 */
+  bootLoading?: boolean;
 }
 
-const { info, isSelf, queryValue = '', errorMsg: queryError = '' } = Astro.props;
+const { info, isSelf, queryValue = '', errorMsg: queryError = '', bootLoading = false } = Astro.props;
 const errorMsg = queryError || limitedNotice(info, lang);
 const encodedIp = encodeURIComponent(info.ip);
 
@@ -120,7 +123,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
 <SiteStatsBar />
 
 <!-- Unified Hero Inspection Box (ipfinal style) -->
-<section class="hero-box current" id="ip-hero" data-current-card data-is-self={isSelf ? '1' : '0'} data-initial-version={String(info.version)}>
+<section class:list={['hero-box', 'current', { 'is-boot-loading': bootLoading }]} id="ip-hero" data-current-card data-is-self={isSelf ? '1' : '0'} data-initial-version={String(info.version)}>
   <!-- Top IP Strip -->
   <div class="hero-box__top">
     <div class="hero-box__identity">
@@ -148,7 +151,9 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
         <span class="copy__label sr-only">{t('复制', 'Copy')}</span>
       </button>
 
-      <span class="hero-box__pills" data-field="ipType">
+    </div>
+
+    <div class="hero-box__pills" data-field="ipType">
         <span class={`badge badge--solid badge--${info.ipTypeTone}`}>{info.ipTypeLabel}</span>
         {info.isDualIsp && (
           <span class="badge badge--solid badge--green" title={t('ASN 与地址段登记机构均为电信/宽带运营商', 'Both origin ASN and range registrant are consumer ISPs')}>
@@ -161,10 +166,7 @@ const activeDeductions = info.factors.filter((f) => f.delta < 0 && f.key !== 'cl
           </span>
         )}
         {info.isProxy && <span class="badge badge--solid badge--danger">{info.proxyLabel}</span>}
-      </span>
     </div>
-
-    <div class="hero-box__top-skel" aria-hidden="true"></div>
 
     <div class="hero-box__status" data-field="heroStatusWrap">
       <span class="eyebrow-tag" data-field="eyebrowTag">{isSelf ? t('当前出口', 'Your Egress') : t('指定查询', 'Queried IP')}</span>

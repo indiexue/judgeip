@@ -34,5 +34,5 @@ const description = pick(lang, `${info.ip} 的 IP 归属地、ISP、ASN、网络
   activeNav="/"
   extraJs={['/assets/js/ip-search.js', '/assets/js/stats.js']}
 >
-  <IpcxHomeContent info={info} isSelf={false} queryValue={info.ip} />
+  <IpcxHomeContent info={info} isSelf={false} queryValue={info.ip} bootLoading={!info.isBogon} />
 </IpcxLayout>
