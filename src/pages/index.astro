@@ -2,7 +2,7 @@
 import IpcxLayout from '../layouts/IpcxLayout.astro';
 import IpcxHomeContent from '../components/IpcxHomeContent.astro';
 import { extractVisitorIp, parseIp } from '../lib/ip-utils';
-import { lookupIpFull } from '../lib/ipcx-lookup';
+import { lookupIpBasic } from '../lib/ipcx-lookup';
 import { localizeLookup } from '../lib/lookup-en';
 import { getLang, pick } from '../lib/i18n';
 
@@ -35,7 +35,8 @@ if (rawQuery) {
 }
 
 const isSelf = targetIp === visitorIp && !rawQuery;
-const info = localizeLookup(await lookupIpFull(targetIp, cfMeta, targetIp === visitorIp, null, { visitorIp }), lang);
+/* 首页首屏只生成本机 IP 与 Cloudflare 已有元数据；完整情报由浏览器流式补全。 */
+const info = localizeLookup(lookupIpBasic(targetIp, targetIp === visitorIp ? cfMeta : null), lang);
 
 // 标题和分享文案固定，不带访客或抓取方的 IP
 const title = pick(lang, 'JudgeIP · 本机 IP 查询：归属地、网络类型与风险证据', 'JudgeIP · What is my IP: location, network type and risk evidence');

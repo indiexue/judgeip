@@ -50,7 +50,7 @@
 
   var heroBox = document.getElementById('ip-hero');
   var form = document.querySelector('[data-ip-search-form]');
-  if (!heroBox || !form || !window.fetch || !window.ReadableStream) return;
+  if (!heroBox || !form || !window.fetch) return;
 
   var searchInput = form.querySelector('[data-ip-search-input]');
   var searchBtn = form.querySelector('[data-ip-search-btn]');
@@ -66,6 +66,8 @@
 
   var activeController = null;
   var elapsedTimer = null;
+  var queryGeneration = 0;
+  var finishTimer = null;
 
   function ptrCell(info, cls) {
     if (info.ptrStatus === 'found' || (!info.ptrStatus && info.ptrRecord && info.ptrRecord !== '—')) {
@@ -514,14 +516,20 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     var opts = options || {};
     var trimmed = String(rawTarget || '').trim();
     var isSelfMode = trimmed === '' || trimmed.toLowerCase() === 'me';
+    var generation = ++queryGeneration;
 
     if (activeController) {
       try { activeController.abort(); } catch (e) {}
     }
+    if (finishTimer) {
+      window.clearTimeout(finishTimer);
+      finishTimer = null;
+    }
     activeController = window.AbortController ? new AbortController() : null;
 
     var startedAt = Date.now();
-    enterLoading();
+    /* 基础快照已经在 HTML 中可见；自动补全不先切成骨架，用户主动查询才显示过场。 */
+    if (!opts.initial) enterLoading();
 
     var streamUrl = '/api/ipinfo/stream?ip=' + encodeURIComponent(isSelfMode ? 'me' : trimmed) +
       (isEn ? '&lang=en' : '') +
@@ -607,15 +615,23 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
       }
       // 超出查询预算时服务端没有请求上游，保留页面上现有的结果，只提示稍后再试
       if (finalMsg.info.lookupStatus === 'limited') {
-        throw { status: 429, data: { retryAfter: finalMsg.info.retryAfter } };
+        throw { status: 429, data: { retryAfter: finalMsg.info.retryAfter }, keepSnapshot: true };
       }
       // 命中节点内存缓存时（< 280ms），给 280ms 最小过场让全绿徽标与满格进度条平滑呈现，避免生硬闪烁
       var elapsed = Date.now() - startedAt;
       var waitMs = elapsed < 280 ? 280 - elapsed : 0;
       return new Promise(function (resolve) {
-        window.setTimeout(function () { resolve(finalMsg.info); }, waitMs);
+        if (!waitMs) {
+          resolve(finalMsg.info);
+          return;
+        }
+        finishTimer = window.setTimeout(function () {
+          finishTimer = null;
+          resolve(finalMsg.info);
+        }, waitMs);
       });
     }).then(function (info) {
+      if (generation !== queryGeneration || !heroBox.isConnected) return;
       applyReportToDom(info, isSelfMode);
       if (searchInput && !isSelfMode) searchInput.value = info.ip;
       if (!opts.skipHistory && window.history && window.history.pushState) {
@@ -627,6 +643,7 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
       exitLoading();
     }).catch(function (err) {
       if (err && err.name === 'AbortError') return;
+      if (generation !== queryGeneration || !heroBox.isConnected) return;
       exitLoading();
       if (err && err.status === 400) {
         showError(
@@ -675,9 +692,14 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
   window.addEventListener('popstate', onPopState);
 
   var onBeforeSwap = function () {
+    queryGeneration++;
     if (activeController) {
       try { activeController.abort(); } catch (e) {}
       activeController = null;
+    }
+    if (finishTimer) {
+      window.clearTimeout(finishTimer);
+      finishTimer = null;
     }
     if (elapsedTimer) {
       window.clearInterval(elapsedTimer);
@@ -687,4 +709,15 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     document.removeEventListener('judgeip:before-swap', onBeforeSwap);
   };
   document.addEventListener('judgeip:before-swap', onBeforeSwap);
+
+  /* 首屏不再等待服务端完整聚合；HTML 到达后立即在浏览器中流式补全报告。 */
+  var initialParams = new URLSearchParams(window.location.search);
+  var initialQuery = (initialParams.get('ip') || initialParams.get('q') || '').trim();
+  if (!initialQuery) {
+    var pathMatch = window.location.pathname.match(/^\/(?:en\/)?ip\/([^/]+)\/?$/);
+    if (pathMatch) {
+      try { initialQuery = decodeURIComponent(pathMatch[1]); } catch (e) { initialQuery = pathMatch[1]; }
+    }
+  }
+  runStreamQuery(initialQuery || 'me', { fresh: false, skipHistory: true, initial: true });
 })();

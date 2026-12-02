@@ -1021,6 +1021,33 @@ export const STREAM_SOURCES: Array<{ id: string; label: string }> = [
   { id: 'ranges', label: 'X4B / DROP / FireHOL' },
 ];
 
+/**
+ * Returns a no-network first-paint snapshot for the visitor homepage.
+ * The complete report is fetched by the browser through the NDJSON endpoint,
+ * so the initial HTML never waits for third-party intelligence feeds.
+ */
+export function lookupIpBasic(rawIp: string, cfMeta?: Record<string, unknown> | null): HomeIpLookupResult {
+  const parsed = parseIp(rawIp);
+  if (!parsed) throw new Error('无效的 IP 地址');
+  const base = limitedLookup(parsed, cfMeta || null, 0);
+  if (parsed.isBogon) {
+    return {
+      ...base,
+      isBogon: true,
+      lookupStatus: 'unavailable',
+      retryAfter: undefined,
+      ipTypeLabel: '保留地址',
+      ipTypeTone: 'gray',
+      usageType: 'reserved',
+      isp: parsed.bogonReason || 'IANA Reserved',
+      org: '本地 / 内网保留网段',
+      threatLabel: '不适用',
+      proxyLabel: '不适用',
+    };
+  }
+  return { ...base, lookupStatus: 'unavailable', retryAfter: undefined, threatLabel: '查询中…', proxyLabel: '查询中…' };
+}
+
 export async function lookupIpFull(
   rawIp: string,
   cfMeta?: Record<string, unknown> | null,

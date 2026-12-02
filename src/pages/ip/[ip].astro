@@ -2,7 +2,7 @@
 import IpcxLayout from '../../layouts/IpcxLayout.astro';
 import IpcxHomeContent from '../../components/IpcxHomeContent.astro';
 import { extractVisitorIp, parseIp } from '../../lib/ip-utils';
-import { lookupIpFull } from '../../lib/ipcx-lookup';
+import { lookupIpBasic } from '../../lib/ipcx-lookup';
 import { localizeLookup } from '../../lib/lookup-en';
 import { getLang, localePath, pick } from '../../lib/i18n';
 
@@ -17,7 +17,8 @@ if (!parsed) {
 const visitorIp = extractVisitorIp(Astro.request);
 const cfMeta = (Astro.request as Request & { cf?: Record<string, unknown> }).cf || null;
 const isVisitor = parsed.normalized === visitorIp;
-const info = localizeLookup(await lookupIpFull(parsed.normalized, cfMeta, isVisitor, null, { visitorIp }), lang);
+/* 查询页也只输出无网络基础快照；完整情报由同一条浏览器流式路径补全，避免 SSR 与客户端重复聚合。 */
+const info = localizeLookup(lookupIpBasic(parsed.normalized, isVisitor ? cfMeta : null), lang);
 
 const title = pick(lang, `${info.ip} 的 IP 归属与威胁情报查询 · JudgeIP`, `${info.ip}: owner, network type and threat data · JudgeIP`);
 const description = pick(lang, `${info.ip} 的 IP 归属地、ISP、ASN、网络类型、威胁情报与代理情报查询结果。`, `Location, ISP, ASN, network type, threat and proxy data for ${info.ip}.`);
