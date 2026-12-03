@@ -5,7 +5,10 @@ import path from 'node:path';
 import { loadTs } from './load-ts.mjs';
 import { GUIDES } from '../src/lib/guides.ts';
 import { KNOWN_ASN_PROFILES } from '../src/lib/asn-intelligence.ts';
-import { HOME_FAQS, buildFaqLd } from '../src/lib/home-faq.ts';
+
+/* home-faq 经过 loadTs 动态加载：它内部用裸相对导入（'./score-rules'）引用常量，
+   顶层静态 import 会在 registerHooks 生效前同步解析失败；loadTs 的重写才能补全 .ts 后缀。 */
+const { HOME_FAQS, buildFaqLd } = await loadTs('../src/lib/home-faq.ts');
 
 const {
   renderLlmsTxt,
@@ -17,7 +20,7 @@ const {
   htmlSnippetToMarkdown,
 } = await loadTs('../src/lib/geo-markdown.ts');
 
-import { SCORE_BASE } from '../src/lib/score-rules.ts';
+import { SCORE_BASE, SCORE_MAX, SCORE_MIN } from '../src/lib/score-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const HAN = /\p{Script=Han}/u;
@@ -34,6 +37,12 @@ test('robots.txt: Content-Signal, ordered Allow before Disallow /api/, SEO scrap
     lines.indexOf('Allow: /api/stats') < lines.indexOf('Disallow: /api/'),
     'Allow: /api/stats should appear before Disallow: /api/',
   );
+  /* /en/* 改写到同一批处理器，英文别名必须覆盖每个受保护路径，否则爬虫可绕过抓取预算与上游配额控制 */
+  assert.ok(robots.includes('Disallow: /en/api/'), 'robots.txt missing Disallow: /en/api/ (English alias bypasses /api/ block)');
+  assert.ok(robots.includes('Disallow: /en/geo/api'), 'robots.txt missing Disallow: /en/geo/api');
+  assert.ok(robots.includes('Disallow: /en/dnsleak/api'), 'robots.txt missing Disallow: /en/dnsleak/api');
+  assert.ok(robots.includes('Allow: /en/llms.txt'), 'robots.txt missing Allow: /en/llms.txt');
+  assert.ok(robots.includes('Allow: /en/guides/'), 'robots.txt missing Allow: /en/guides/');
   assert.ok(robots.includes('Disallow: /ip/'));
   assert.ok(robots.includes('Sitemap: https://judgeip.com/sitemap.xml'));
   assert.ok(robots.includes('https://judgeip.com/llms.txt'));
@@ -52,6 +61,11 @@ test('llms.txt & markdown GEO generators: bilingual clean output and full guide 
   assert.ok(llms.includes('https://judgeip.com/mcp'));
   for (const g of GUIDES) {
     assert.ok(llms.includes(`/guides/${g.slug}.md`), `llms.txt missing guide markdown link for ${g.slug}`);
+    /* 英文 llms 的指南行必须并列英文 Markdown 入口，不能让读英文描述的消费者只跳到中文正文 */
+    assert.ok(
+      llms.includes(`/en/guides/${g.slug}.md`),
+      `llms.txt missing English markdown entry /en/guides/${g.slug}.md`,
+    );
   }
 
   for (const lang of ['zh', 'en']) {
@@ -80,6 +94,33 @@ test('llms.txt & markdown GEO generators: bilingual clean output and full guide 
   assert.ok(guideMd.includes(`https://judgeip.com/en/guides/${sampleGuide.slug}`));
   assert.equal(HAN.test(guideMd), false, 'English guide markdown contains Han');
   assert.equal(/<\/?[a-z][^>]*>/i.test(htmlSnippetToMarkdown(sampleHtml)), false, 'converted markdown still contains raw HTML tags');
+});
+
+test('htmlSnippetToMarkdown preserves entity-encoded placeholders like <port> instead of stripping them as tags', () => {
+  /* 回归问题 5：片段源码把 <port> 实体编码为 &lt;port&gt;，转换器必须先剥离真实 HTML 标签、
+     再解码实体，否则占位符会在解码后被误当标签删除，丢失语义。 */
+  const inlineFrag =
+    '优先设置 <span class="mono">HTTP_PROXY</span> 为 <span class="mono">http://127.0.0.1:&lt;port&gt;</span>，或直接开启 TUN 模式。';
+  const inlineOut = htmlSnippetToMarkdown(`<p>${inlineFrag}</p>`);
+  assert.ok(inlineOut.includes('http://127.0.0.1:<port>'), `inline placeholder lost: ${inlineOut}`);
+  assert.equal(/<span/.test(inlineOut), false, 'real <span> tags should be stripped');
+
+  const preFrag = '<pre class="guide-code"><code>export HTTP_PROXY="http://127.0.0.1:&lt;port&gt;" &amp;&amp; echo done</code></pre>';
+  const preOut = htmlSnippetToMarkdown(preFrag);
+  assert.ok(preOut.includes('http://127.0.0.1:<port>'), `pre placeholder lost: ${preOut}`);
+  assert.ok(preOut.includes('&& echo done'), 'pre entity &amp; should decode to &&');
+  assert.ok(preOut.includes('```'), 'pre should become a fenced code block');
+
+  /* 真实指南片段端到端验证：proxy-split-routing-ai-cli 的 <port> 必须出现在中文 Markdown 产物里。
+     注意该占位符仅存在于中文片段（英文片段对应句用具体端口 7890），故英文断言验证其真实内容完整、
+     且无 <span>/<code> 真实标签残留即可。 */
+  const zhSplit = fs.readFileSync(path.join(ROOT, 'src/snippets/guides/proxy-split-routing-ai-cli.html'), 'utf8');
+  const zhSplitMd = htmlSnippetToMarkdown(zhSplit);
+  assert.ok(zhSplitMd.includes('<port>'), 'real zh split-routing guide markdown lost the <port> placeholder');
+  const enSplit = fs.readFileSync(path.join(ROOT, 'src/snippets/en/guides/proxy-split-routing-ai-cli.html'), 'utf8');
+  const enSplitMd = htmlSnippetToMarkdown(enSplit);
+  assert.ok(enSplitMd.includes('export HTTP_PROXY="http://127.0.0.1:7890"'), 'real en guide markdown mangled its export code block');
+  assert.equal(/<span|<code/.test(enSplitMd), false, 'real en guide markdown should not leak real HTML tags');
 });
 
 test('GEO markdown route endpoints exist', () => {
@@ -135,6 +176,20 @@ test('homepage FAQ data, JSON-LD, semantic H1 and layout @graph schema', () => {
     assert.ok(item.questionEn.length > 5 && item.answerEn.length > 20);
     assert.equal(HAN.test(item.questionEn), false, 'FAQ questionEn contains Han');
     assert.equal(HAN.test(item.answerEn), false, 'FAQ answerEn contains Han');
+  }
+
+  /* FAQ 必须与真实评分常量一致：从 SCORE_BASE 起算、钳制在 SCORE_MIN–SCORE_MAX。
+     不能再出现写死的 100 起算或 0–100 区间，与 /scoring 页和实际计分冲突。 */
+  const scoringFaq = HOME_FAQS.find((item) => item.questionZh.includes('纯净度评分') || item.questionEn.includes('purity score'));
+  assert.ok(scoringFaq, 'missing the scoring FAQ item');
+  assert.ok(scoringFaq.answerZh.includes(`从 ${SCORE_BASE} 分起算`), `zh FAQ should start at SCORE_BASE ${SCORE_BASE}`);
+  assert.ok(scoringFaq.answerEn.includes(`starts at ${SCORE_BASE}`), `en FAQ should start at SCORE_BASE ${SCORE_BASE}`);
+  assert.ok(scoringFaq.answerZh.includes(`${SCORE_MIN}–${SCORE_MAX}`), `zh FAQ should clamp to ${SCORE_MIN}–${SCORE_MAX}`);
+  assert.ok(scoringFaq.answerEn.includes(`${SCORE_MIN}–${SCORE_MAX}`), `en FAQ should clamp to ${SCORE_MIN}–${SCORE_MAX}`);
+  for (const item of HOME_FAQS) {
+    assert.equal(/从 100 分起算/.test(item.answerZh), false, 'zh FAQ still hardcodes the stale 100-point base');
+    assert.equal(/starts at 100\b/.test(item.answerEn), false, 'en FAQ still hardcodes the stale 100-point base');
+    assert.equal(/0–100/.test(item.answerZh + item.answerEn), false, 'FAQ still hardcodes the stale 0–100 clamp');
   }
   const faqLd = buildFaqLd(HOME_FAQS, 'en', 'https://judgeip.com/en');
   assert.equal(faqLd['@type'], 'FAQPage');

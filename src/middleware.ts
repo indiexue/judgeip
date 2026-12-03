@@ -45,17 +45,21 @@ function withSecurityHeaders(response: Response): Response {
 export const onRequest = defineMiddleware(async (context, next) => {
   const { request, url } = context;
 
-  /* 统一将 www.judgeip.com 301 规范化重定向到主域名 judgeip.com */
-  if (url.hostname === 'www.judgeip.com') {
+  /* 仅规范化生产域名；一次跳到 HTTPS 主域，保留路径和参数，不影响本地开发。
+     GET/HEAD 沿用 301，其他方法用 308，避免 API/MCP 的 POST 被改成 GET。 */
+  const isRead = request.method === 'GET' || request.method === 'HEAD';
+  const isProductionHost = url.hostname === 'judgeip.com' || url.hostname === 'www.judgeip.com';
+  if (isProductionHost && (url.protocol === 'http:' || url.hostname === 'www.judgeip.com')) {
     const canonical = new URL(url.toString());
+    canonical.protocol = 'https:';
     canonical.hostname = 'judgeip.com';
+    canonical.port = '';
     return new Response(null, {
-      status: 301,
+      status: isRead ? 301 : 308,
       headers: { Location: canonical.toString(), ...SECURITY_HEADERS },
     });
   }
 
-  const isRead = request.method === 'GET' || request.method === 'HEAD';
   const isHead = request.method === 'HEAD';
   const isCli =
     isRead && CLI_UA_REGEX.test(request.headers.get('user-agent') || '') && !(request.headers.get('accept') || '').includes('text/html');

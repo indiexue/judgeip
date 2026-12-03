@@ -50,7 +50,7 @@ export function renderLlmsTxt(): string {
   const asnCount = Object.keys(KNOWN_ASN_PROFILES).length;
   const guideLines = GUIDES.map(
     (g) =>
-      `- [${g.titleEn}](${ORIGIN}/en/guides/${g.slug}) ([中文](${ORIGIN}/guides/${g.slug}), [Markdown](${ORIGIN}/guides/${g.slug}.md)): ${g.descEn}`,
+      `- [${g.titleEn}](${ORIGIN}/en/guides/${g.slug}) ([中文](${ORIGIN}/guides/${g.slug}), [EN Markdown](${ORIGIN}/en/guides/${g.slug}.md), [中文 Markdown](${ORIGIN}/guides/${g.slug}.md)): ${g.descEn}`,
   ).join('\n');
 
   return `# JudgeIP
@@ -334,21 +334,23 @@ export function htmlSnippetToMarkdown(html: string): string {
       .replace(/&#39;/g, "'")
       .replace(/&nbsp;/g, ' ');
 
+  /* 关键顺序：所有实体解码推迟到 htmlSnippetToMarkdown 管线的最末端统一执行。
+     在处理中途，占位符始终维持 &lt;port&gt; 的实体形态，因此任何 `.replace(/<[^>]+>/g,'')`
+     （不论是这里内层的内容清理，还是末尾的兜底剥离）都不会把它误当真实标签删掉；
+     只有在全部结构转换完成后才一次性 decode 还原成 <port>。inline 本身不再解码。 */
   const inline = (s: string) =>
-    decode(
-      s
-        .replace(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, text: string) => {
-          const abs = href.startsWith('/') ? `${ORIGIN}${href}` : href;
-          return `[${text.replace(/<[^>]+>/g, '').trim()}](${abs})`;
-        })
-        .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_m, c: string) => `\`${c.replace(/<[^>]+>/g, '').trim()}\``)
-        .replace(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, (_m, c: string) => `**${c.replace(/<[^>]+>/g, '').trim()}**`)
-        .replace(/<(?:em|i)\b[^>]*>([\s\S]*?)<\/(?:em|i)>/gi, (_m, c: string) => `*${c.replace(/<[^>]+>/g, '').trim()}*`)
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/[ \t]+/g, ' ')
-        .trim(),
-    );
+    s
+      .replace(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, text: string) => {
+        const abs = href.startsWith('/') ? `${ORIGIN}${href}` : href;
+        return `[${text.replace(/<[^>]+>/g, '').trim()}](${abs})`;
+      })
+      .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_m, c: string) => `\`${c.replace(/<[^>]+>/g, '').trim()}\``)
+      .replace(/<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, (_m, c: string) => `**${c.replace(/<[^>]+>/g, '').trim()}**`)
+      .replace(/<(?:em|i)\b[^>]*>([\s\S]*?)<\/(?:em|i)>/gi, (_m, c: string) => `*${c.replace(/<[^>]+>/g, '').trim()}*`)
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/[ \t]+/g, ' ')
+      .trim();
 
   // Convert tables first so nested cells don't get mangled
   let out = html.replace(/<table\b[^>]*>([\s\S]*?)<\/table>/gi, (_m, tbl: string) => {
@@ -366,9 +368,9 @@ export function htmlSnippetToMarkdown(html: string): string {
     return `\n\n| ${head.join(' | ')} |\n| ${sep.join(' | ')} |\n${body.map((r) => `| ${r.join(' | ')} |`).join('\n')}\n\n`;
   });
 
-  // Code blocks
+  // Code blocks — 保持实体形态，解码留给末尾统一进行
   out = out.replace(/<pre\b[^>]*>(?:<code\b[^>]*>)?([\s\S]*?)(?:<\/code>)?<\/pre>/gi, (_m, code: string) => {
-    return `\n\n\`\`\`\n${decode(code.replace(/<[^>]+>/g, '')).trim()}\n\`\`\`\n\n`;
+    return `\n\n\`\`\`\n${code.replace(/<[^>]+>/g, '').trim()}\n\`\`\`\n\n`;
   });
 
   // Headings
@@ -395,14 +397,15 @@ export function htmlSnippetToMarkdown(html: string): string {
     return `\n\n${items.join('\n')}\n\n`;
   });
 
-  // Paragraphs & remaining tags
+  // Paragraphs & remaining tags — 最后的兜底剥离仍作用于实体形态文本，
+  // 不会碰到占位符；全部结构转换结束后才统一 decode，把 &lt;port&gt; 还原成 <port>。
   out = out
     .replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, (_m, c: string) => `\n\n${inline(c)}\n\n`)
     .replace(/<[^>]+>/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-  return `${out}\n`;
+  return `${decode(out)}\n`;
 }
 
 export function renderGuideMd(meta: GuideMeta, html: string, lang: Lang): string {

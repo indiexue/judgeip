@@ -9,22 +9,35 @@ Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /api/stats
 Allow: /api/status
 Allow: /llms.txt
+Allow: /en/llms.txt
 Allow: /scoring.md
+Allow: /en/scoring.md
 Allow: /data.md
+Allow: /en/data.md
 Allow: /api-docs.md
+Allow: /en/api-docs.md
 Allow: /guides.md
+Allow: /en/guides.md
 Allow: /guides/
+Allow: /en/guides/
 Allow: /assets/
 Allow: /
-# Keep dynamic/rate-limited APIs, query-string states and arbitrary IP reports out of crawl budget
+# Keep dynamic/rate-limited APIs, query-string states and arbitrary IP reports out of crawl budget.
+# /en/* is rewritten onto the same handlers, so every protected path needs its English alias too.
 Disallow: /api/
+Disallow: /en/api/
 Disallow: /geo/api
+Disallow: /en/geo/api
 Disallow: /dnsleak/api
+Disallow: /en/dnsleak/api
 Disallow: /cloudflare/turnstile
+Disallow: /en/cloudflare/turnstile
 Disallow: /ip/
 Disallow: /en/ip/
 Disallow: /ip-lookup
+Disallow: /en/ip-lookup
 Disallow: /card.svg
+Disallow: /en/card.svg
 Disallow: /*?*
 
 # Block commercial SEO scrapers from burning upstream IP-intelligence quotas

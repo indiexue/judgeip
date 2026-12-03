@@ -393,22 +393,35 @@
   }
 
   function syncHeadMeta(nextDoc) {
-    document.title = nextDoc.title || document.title;
+    document.title = nextDoc.title;
 
-    var selectors = [
+    /* 只替换页级 SEO 数据，不动常驻脚本、样式、站点验证或运行时主题设置。
+       整组替换才能处理缺失标签、重复 OG 图片、多个 alternate / JSON-LD，以及离页后的清理。 */
+    var selector = [
       'meta[name="description"]',
-      'link[rel="canonical"]',
-      'meta[property="og:url"]',
-      'meta[property="og:title"]',
-      'meta[property="og:description"]'
-    ];
-    selectors.forEach(function (sel) {
-      var cur = document.head.querySelector(sel);
-      var nxt = nextDoc.head.querySelector(sel);
-      if (cur && nxt) {
-        var attr = cur.tagName === 'LINK' ? 'href' : 'content';
-        cur.setAttribute(attr, nxt.getAttribute(attr) || '');
+      'meta[name="keywords"]',
+      'meta[name="robots"]',
+      'link[rel~="canonical"]',
+      'link[rel~="alternate"][hreflang]',
+      'link[rel~="alternate"][type="text/markdown"]',
+      'meta[property^="og:"]',
+      'meta[name^="twitter:"]',
+      'script[type="application/ld+json"]'
+    ].join(',');
+    Array.prototype.forEach.call(document.head.querySelectorAll(selector), function (node) {
+      node.parentNode.removeChild(node);
+    });
+    Array.prototype.forEach.call(nextDoc.head.querySelectorAll(selector), function (node) {
+      var copy;
+      if (node.tagName === 'SCRIPT') {
+        /* JSON-LD 仅作为惰性数据插入；不复制 src、事件处理器，也不执行任何 head 内联脚本。 */
+        copy = document.createElement('script');
+        copy.setAttribute('type', 'application/ld+json');
+        copy.textContent = node.textContent;
+      } else {
+        copy = node.cloneNode(true);
       }
+      document.head.appendChild(copy);
     });
   }
 

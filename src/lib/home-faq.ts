@@ -1,4 +1,5 @@
 import type { Lang } from './i18n';
+import { SCORE_BASE, SCORE_MAX, SCORE_MIN } from './score-rules';
 
 export interface FaqItem {
   questionZh: string;
@@ -11,10 +12,8 @@ export const HOME_FAQS: FaqItem[] = [
   {
     questionZh: 'JudgeIP 的 IP 纯净度评分是如何计算的？',
     questionEn: 'How does JudgeIP calculate the IP purity score?',
-    answerZh:
-      '评分从 100 分起算，按网络类型（住宅、移动、企业、机房/CDN）、是否原生 IP、代理与 VPN 标记、公开黑名单与威胁情报、以及开放端口数量逐项扣分，最终钳制在 0–100 分区间。每一项加减分和背后的数据源都直接列在结果页与评分规则页中，任何缺失或超时的信誉源不会被默许为安全。',
-    answerEn:
-      'Scoring starts at 100 and applies published deductions for network type (residential, mobile, business, datacenter/CDN), native vs geo-announced status, proxy/VPN flags, blocklist and threat feeds, and open ports, clamped to 0–100. Every point and source is shown transparently on the page and in the scoring rules; failed or missing reputation feeds are never treated as clean evidence.',
+    answerZh: `评分从 ${SCORE_BASE} 分起算，按网络类型（住宅、移动、企业、机房/CDN）、是否原生 IP、代理与 VPN 标记、公开黑名单与威胁情报、以及开放端口数量逐项扣分，最终钳制在 ${SCORE_MIN}–${SCORE_MAX} 分区间。每一项加减分和背后的数据源都直接列在结果页与评分规则页中，任何缺失或超时的信誉源不会被默许为安全。`,
+    answerEn: `Scoring starts at ${SCORE_BASE} and applies published deductions for network type (residential, mobile, business, datacenter/CDN), native vs geo-announced status, proxy/VPN flags, blocklist and threat feeds, and open ports, clamped to ${SCORE_MIN}–${SCORE_MAX}. Every point and source is shown transparently on the page and in the scoring rules; failed or missing reputation feeds are never treated as clean evidence.`,
   },
   {
     questionZh: '住宅 IP、原生 IP 和机房 IP 有什么区别？',
