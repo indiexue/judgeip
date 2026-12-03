@@ -133,12 +133,128 @@
     box.hidden = false;
   }
 
-  /* 浏览器后退专属结果缓存（按页签存 sessionStorage，最多保留 8 条，有效期 30 分钟）。
-     仅在 spa.js 确认本次导航为浏览器“后退”时读取并瞬间恢复 DOM，
-     正常点击、前进、刷新、表单提交、点击「重新聚合」均照常发起流式查询。 */
+  /* 首页本机 IP 结果持久化缓存（按当前访客 IP + 语言存 localStorage，回退 sessionStorage）：
+     全站任意跳转后只要访客 IP 未变，回到首页直接恢复上次结果，不再触发流式重新检测；
+     若访客 IP 发生变化、或用户点击「重新聚合」、或搜索其他 IP，则照常发起流式检测。
+     同时保留后退缓存（BACK_CACHE_KEY）用于非本机查询页（/?ip=...、/ip/...）的浏览器后退瞬时恢复。 */
+  var SELF_CACHE_KEY = 'judgeip_self_report_cache_v1';
+  var SELF_CACHE_MAX = 4;
   var BACK_CACHE_KEY = 'judgeip_back_report_cache_v1';
   var BACK_CACHE_TTL_MS = 30 * 60 * 1000;
   var BACK_CACHE_MAX = 8;
+
+  function normalizeIpKey(ip) {
+    var raw = String(ip || '').trim().toLowerCase();
+    if (!raw) return '';
+    var mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(raw);
+    if (mapped) return mapped[1];
+    if (raw.indexOf(':') === -1) return raw;
+    var halves = raw.split('::');
+    var head = halves[0] ? halves[0].split(':') : [];
+    var tail = halves.length > 1 && halves[1] ? halves[1].split(':') : [];
+    var fill = [];
+    if (halves.length > 1) {
+      for (var n = head.length + tail.length; n < 8; n++) fill.push('0');
+    }
+    return head.concat(fill, tail).map(function (g) { return ('0000' + g).slice(-4); }).join(':');
+  }
+
+  function readInitialVisitorIp() {
+    var netEl = document.querySelector('[data-homenet]');
+    var vis = netEl ? (netEl.getAttribute('data-visible-ip') || '').trim() : '';
+    if (vis) return vis;
+    if (heroBox.getAttribute('data-is-self') === '1') {
+      var ipEl = document.getElementById('current-ip');
+      var cur = ipEl ? (ipEl.getAttribute('data-mask-raw') || ipEl.getAttribute('data-copy-value') || ipEl.textContent || '').trim() : '';
+      if (cur && cur.indexOf('*') === -1) return cur;
+    }
+    return '';
+  }
+
+  var initialVisitorIp = readInitialVisitorIp();
+
+  function getPersistentStorage() {
+    try {
+      if (window.localStorage) return window.localStorage;
+    } catch (e) {}
+    try {
+      if (window.sessionStorage) return window.sessionStorage;
+    } catch (e) {}
+    return null;
+  }
+
+  function buildSelfCacheKey(visitorIp) {
+    var langKey = isEn ? 'en' : 'zh';
+    var norm = normalizeIpKey(visitorIp);
+    return norm ? (langKey + '|' + norm) : '';
+  }
+
+  function readSelfCacheMap() {
+    var store = getPersistentStorage();
+    if (!store) return {};
+    try {
+      var raw = store.getItem(SELF_CACHE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeSelfCacheMap(map) {
+    var store = getPersistentStorage();
+    if (!store) return;
+    try {
+      store.setItem(SELF_CACHE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function saveSelfSnapshot(visitorIp, info) {
+    if (!info || !info.ip || info.lookupStatus === 'limited') return;
+    var primaryKey = buildSelfCacheKey(visitorIp || info.ip);
+    var reportKey = buildSelfCacheKey(info.ip);
+    if (!primaryKey && !reportKey) return;
+    var map = readSelfCacheMap();
+    var now = Date.now();
+    var record = {
+      info: info,
+      isSelfMode: true,
+      visitorIp: visitorIp || info.ip,
+      savedAt: now
+    };
+    if (primaryKey) map[primaryKey] = record;
+    if (reportKey && reportKey !== primaryKey) map[reportKey] = record;
+
+    var keys = Object.keys(map).filter(function (k) {
+      var entry = map[k];
+      return entry && entry.info && typeof entry.savedAt === 'number';
+    });
+    keys.sort(function (a, b) { return (map[b].savedAt || 0) - (map[a].savedAt || 0); });
+    var trimmedMap = {};
+    for (var i = 0; i < Math.min(keys.length, SELF_CACHE_MAX); i++) {
+      trimmedMap[keys[i]] = map[keys[i]];
+    }
+    writeSelfCacheMap(trimmedMap);
+  }
+
+  function loadSelfSnapshot(visitorIp) {
+    var key = buildSelfCacheKey(visitorIp);
+    if (!key) return null;
+    var map = readSelfCacheMap();
+    var entry = map[key];
+    if (!entry || !entry.info) return null;
+    return entry;
+  }
+
+  function clearSelfSnapshot(visitorIp) {
+    var map = readSelfCacheMap();
+    var key = buildSelfCacheKey(visitorIp);
+    if (key && map[key]) {
+      delete map[key];
+      writeSelfCacheMap(map);
+    }
+  }
 
   function buildBackCacheKey(rawTarget, isSelfMode) {
     var langKey = isEn ? 'en' : 'zh';
@@ -165,10 +281,13 @@
 
   function saveBackSnapshot(rawTarget, isSelfMode, info) {
     if (!info || !info.ip || info.lookupStatus === 'limited') return;
+    if (isSelfMode) {
+      saveSelfSnapshot(initialVisitorIp || info.ip, info);
+    }
     var map = readBackCacheMap();
     var now = Date.now();
     var key = buildBackCacheKey(rawTarget, isSelfMode);
-    map[key] = { info: info, isSelfMode: !!isSelfMode, savedAt: now };
+    map[key] = { info: info, isSelfMode: !!isSelfMode, visitorIp: isSelfMode ? (initialVisitorIp || info.ip) : info.ip, savedAt: now };
 
     /* 清理过期项并限制条目上限，避免占满 sessionStorage */
     var keys = Object.keys(map).filter(function (k) {
@@ -188,14 +307,22 @@
     var entry = map[buildBackCacheKey(rawTarget, isSelfMode)];
     if (!entry || !entry.info) return null;
     if (Date.now() - (entry.savedAt || 0) >= BACK_CACHE_TTL_MS) return null;
+    if (isSelfMode && initialVisitorIp) {
+      var curKey = normalizeIpKey(initialVisitorIp);
+      var entryVisitorKey = normalizeIpKey(entry.visitorIp || entry.info.ip);
+      var entryInfoKey = normalizeIpKey(entry.info.ip);
+      if (curKey && curKey !== entryVisitorKey && curKey !== entryInfoKey) {
+        return null;
+      }
+    }
     return entry;
   }
 
-  function restoreFromBackSnapshot(entry, rawTarget) {
+  function restoreFromBackSnapshot(entry, rawTarget, restoreOpts) {
     if (!entry || !entry.info || !heroBox.isConnected) return false;
     var isSelfMode = !!entry.isSelfMode;
     heroBox.setAttribute('data-is-self', isSelfMode ? '1' : '0');
-    applyReportToDom(entry.info, isSelfMode);
+    applyReportToDom(entry.info, isSelfMode, { restored: true, refreshMultiGeo: !!(restoreOpts && restoreOpts.refreshMultiGeo) });
     if (searchInput) {
       searchInput.value = isSelfMode ? '' : (rawTarget && rawTarget !== 'me' ? rawTarget : entry.info.ip);
     }
@@ -284,10 +411,15 @@
     return { cls: 'danger', badge: 'danger', label: T('高风险', 'High risk'), desc: desc };
   }
 
-  function refreshMultiGeo(ip) {
+  function refreshMultiGeo(ip, fresh) {
     var geoSec = document.querySelector('[data-geo]');
     if (!geoSec) return;
     geoSec.setAttribute('data-ip', ip);
+
+    if (window.JudgeGeo && typeof window.JudgeGeo.refresh === 'function') {
+      window.JudgeGeo.refresh({ ip: ip, isSelf: false, force: !!fresh });
+      return;
+    }
 
     var cfVal = geoSec.querySelector('[data-geo-source="cloudflare"] .row__value');
     if (cfVal) {
@@ -374,7 +506,7 @@
       .catch(function () {});
   }
 
-  function applyReportToDom(info, isSelfMode) {
+  function applyReportToDom(info, isSelfMode, reportOpts) {
     var currentIpEl = document.getElementById('current-ip');
     if (currentIpEl) {
       currentIpEl.setAttribute('data-mask-kind', 'ip');
@@ -394,7 +526,8 @@
     if (cliCopyBtn) {
       cliCopyBtn.setAttribute('data-copy', rawCli);
     }
-    setFieldText('eyebrowTag', isSelfMode ? T('当前出口', 'Your Egress') : T('指定查询', 'Queried IP'));
+    var statusWrap = document.querySelector('[data-field="heroStatusWrap"]');
+    if (statusWrap) statusWrap.hidden = !!isSelfMode;
     var backLink = document.querySelector('[data-field="backMyIp"]');
     if (backLink) backLink.hidden = !!isSelfMode;
 
@@ -420,11 +553,12 @@
     if (cmpLink) cmpLink.href = lp('/compare') + '?ips=' + encodeURIComponent(info.ip) + ',8.8.8.8,1.1.1.1';
     document.title = (isMasked() ? maskIp(info.ip) : info.ip) + T(' 的 IP 归属与威胁情报查询 · JudgeIP', ': owner, network type and threat data · JudgeIP');
 
+    var uncertainTip = T('多库类型判定存在分歧或样本偏少', 'Sources disagree or evidence is sparse');
     var ipTypeHtml =
       '<span class="badge badge--solid badge--' + esc(info.ipTypeTone) + '">' +
         esc(info.ipTypeLabel) +
         (info.typeMix && info.typeMix.uncertain
-          ? '<span class="micro-badge micro-badge--uncertain" title="' + esc(T('多库类型判定存在分歧或样本偏少', 'Sources disagree or evidence is sparse')) + '">?</span>'
+          ? '<span class="micro-badge micro-badge--uncertain" tabindex="0" data-tip="' + esc(uncertainTip) + '" aria-label="' + esc(uncertainTip) + '">?</span>'
           : '') +
       '</span>';
     if (info.typeMix && info.typeMix.split) {
@@ -433,19 +567,19 @@
         '加权投票：住宅/非机房 ' + info.typeMix.resPct + '% vs 机房 ' + info.typeMix.dcPct + '%',
         'Weighted votes: Residential/ISP ' + info.typeMix.resPct + '% vs Hosting ' + info.typeMix.dcPct + '%'
       );
-      ipTypeHtml += '<span class="mix-pill" style="--mix-res:' + Number(info.typeMix.resPct) + '%;--mix-dc:' + Number(info.typeMix.dcPct) + '%" title="' + esc(mixTitle) + '">' + esc(mixLabel) + '</span>';
+      ipTypeHtml += '<span class="mix-pill" style="--mix-res:' + Number(info.typeMix.resPct) + '%;--mix-dc:' + Number(info.typeMix.dcPct) + '%" tabindex="0" data-tip="' + esc(mixTitle) + '">' + esc(mixLabel) + '</span>';
     }
     if (info.asnConflict) {
       var confTitle = isEn ? (info.asnConflict.summaryEn || info.asnConflict.summary) : info.asnConflict.summary;
-      ipTypeHtml += '<span class="badge badge--solid badge--amber badge--conflict" title="' + esc(confTitle) + '"><span class="micro-badge micro-badge--conflict">!</span>' + T('ASN 声明冲突', 'ASN Conflict') + '</span>';
+      ipTypeHtml += '<span class="badge badge--solid badge--amber badge--conflict" tabindex="0" data-tip="' + esc(confTitle) + '"><span class="micro-badge micro-badge--conflict" aria-hidden="true">!</span>' + T('ASN 声明冲突', 'ASN Conflict') + '</span>';
     }
     if (info.isDualIsp) {
-      ipTypeHtml += '<span class="badge badge--solid badge--green" title="' + esc(T('ASN 与地址段登记机构均为电信/宽带运营商', 'Both origin ASN and range registrant are consumer ISPs')) + '">' + T('双 ISP', 'Dual ISP') + '</span>';
+      ipTypeHtml += '<span class="badge badge--solid badge--green" tabindex="0" data-tip="' + esc(T('ASN 与地址段登记机构均为电信/宽带运营商', 'Both origin ASN and range registrant are consumer ISPs')) + '">' + T('双 ISP', 'Dual ISP') + '</span>';
     }
     if (info.asnTrust && info.asnTrust.relief > 0) {
       var trustPct = Math.round(info.asnTrust.relief * 100);
       var trustTitle = isEn ? (info.asnTrust.basisEn || info.asnTrust.basis) : info.asnTrust.basis;
-      ipTypeHtml += '<span class="badge badge--green" title="' + esc(trustTitle) + '">' + T('高信誉 ASN (-' + trustPct + '%)', 'Trusted ASN (-' + trustPct + '%)') + '</span>';
+      ipTypeHtml += '<span class="badge badge--green" tabindex="0" data-tip="' + esc(trustTitle) + '">' + T('高信誉 ASN (-' + trustPct + '%)', 'Trusted ASN (-' + trustPct + '%)') + '</span>';
     }
     if (!info.isBogon) {
       ipTypeHtml += '<span class="badge badge--solid badge--' + (info.isNative === null ? 'gray' : info.isNative ? 'green' : 'amber') + '">' + (info.isNative === null ? T('原生未知', 'Origin unknown') : info.isNative ? T('原生 IP', 'Native IP') : T('广播 IP', 'Geo-announced')) + '</span>';
@@ -506,15 +640,15 @@
     if (info.deviceSharing) {
       var ds = info.deviceSharing;
       var dsBadge = ds.tone === 'ok' ? 'green' : ds.tone === 'warn' ? 'amber' : ds.tone === 'leak' ? 'danger' : 'gray';
-      shHtml += '<span class="badge badge--' + dsBadge + '" title="' + esc(isEn ? ds.noteEn : ds.note) + '">' +
+      shHtml += '<span class="badge badge--' + dsBadge + '" tabindex="0" data-tip="' + esc(isEn ? ds.noteEn : ds.note) + '">' +
         esc(isEn ? ds.labelEn : ds.label) +
-        (ds.tier === 'unobserved' ? '<span class="micro-badge micro-badge--uncertain">?</span>' : '') +
+        (ds.tier === 'unobserved' ? '<span class="micro-badge micro-badge--uncertain" aria-hidden="true">?</span>' : '') +
         '</span>';
     }
     if (typeof info.subnetNeighbors === 'number' && info.subnetCidr) {
       var nb = info.subnetNeighbors;
       var nbBadge = nb >= 10 ? 'danger' : nb >= 3 ? 'amber' : nb > 0 ? 'gray' : 'green';
-      shHtml += '<span class="badge badge--' + nbBadge + '" data-mask-kind="text" title="' + esc(T('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')) + '">' +
+      shHtml += '<span class="badge badge--' + nbBadge + '" data-mask-kind="text" tabindex="0" data-tip="' + esc(T('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')) + '">' +
         esc(T(info.subnetCidr + ' 同段命中 ' + nb, info.subnetCidr + ' · ' + nb + ' /24 hits')) +
         '</span>';
     }
@@ -652,10 +786,12 @@
             return '<div class="factor__ev"><span>' + esc(e.source) + '</span><span class="mono">' + esc(e.field) +
               '</span><span class="mono" data-mask-kind="text">' + esc(e.value) + '</span></div>';
           }).join('');
+          var conflictTip = T('存在声明冲突或硬告警', 'Conflict or hard alert');
+          var splitTip = T('多库分歧或样本不足', 'Sources split or sparse evidence');
           var badgeHtml = f.badge === 'conflict'
-            ? '<span class="micro-badge micro-badge--conflict" title="' + esc(T('存在声明冲突或硬告警', 'Conflict or hard alert')) + '">!</span>'
+            ? '<span class="micro-badge micro-badge--conflict" tabindex="0" data-tip="' + esc(conflictTip) + '" aria-label="' + esc(conflictTip) + '">!</span>'
             : f.badge === 'uncertain'
-              ? '<span class="micro-badge micro-badge--uncertain" title="' + esc(T('多库分歧或样本不足', 'Sources split or sparse evidence')) + '">?</span>'
+              ? '<span class="micro-badge micro-badge--uncertain" tabindex="0" data-tip="' + esc(splitTip) + '" aria-label="' + esc(splitTip) + '">?</span>'
               : '';
           return '<details class="factor"><summary><span class="factor__name">' + esc(f.label) + badgeHtml + '</span>' +
             '<span class="tag tag--' + esc(f.tone) + '">' + esc(f.status) + '</span>' +
@@ -672,10 +808,12 @@
     if (Array.isArray(info.riskChecks)) {
       var tilesHtml = info.riskChecks.map(function (rc) {
         var hasPenalty = typeof rc.penalty === 'number' && rc.penalty < 0;
+        var rcConflictTip = T('存在声明冲突或硬告警', 'Conflict or hard alert');
+        var rcUncertainTip = T('未观测到记录或样本不足', 'Unobserved or sparse evidence');
         var badgeHtml = rc.badge === 'conflict'
-          ? '<span class="micro-badge micro-badge--conflict" title="' + esc(T('存在声明冲突或硬告警', 'Conflict or hard alert')) + '">!</span>'
+          ? '<span class="micro-badge micro-badge--conflict" tabindex="0" data-tip="' + esc(rcConflictTip) + '" aria-label="' + esc(rcConflictTip) + '">!</span>'
           : rc.badge === 'uncertain'
-            ? '<span class="micro-badge micro-badge--uncertain" title="' + esc(T('未观测到记录或样本不足', 'Unobserved or sparse evidence')) + '">?</span>'
+            ? '<span class="micro-badge micro-badge--uncertain" tabindex="0" data-tip="' + esc(rcUncertainTip) + '" aria-label="' + esc(rcUncertainTip) + '">?</span>'
             : '';
         return '<div class="risk-tile is-' + esc(rc.tone) + (hasPenalty ? ' has-penalty' : '') + '"' + (rc.detail ? ' title="' + esc(rc.detail) + '"' : '') + '>' +
           (hasPenalty ? '<span class="risk-tile__penalty mono">' + esc(rc.penalty) + '</span>' : '') +
@@ -724,8 +862,13 @@
       }
     }
 
-    if (!info.isBogon && !isSelfMode) {
-      refreshMultiGeo(info.ip);
+    var opts = reportOpts || {};
+    if (isSelfMode && !opts.restored) {
+      saveSelfSnapshot(initialVisitorIp || info.ip, info);
+    }
+
+    if (!info.isBogon && (!isSelfMode || opts.refreshMultiGeo)) {
+      refreshMultiGeo(info.ip, !!opts.fresh);
     }
 
     var shareUrlBtn = document.getElementById('copy-share-link');
@@ -742,10 +885,22 @@
       window.JudgeMask.applyToDom();
     }
 
+    var reportDetail = {
+      info: info,
+      isSelf: isSelfMode,
+      restored: !!opts.restored,
+      fresh: !!opts.fresh
+    };
     try {
-      window.dispatchEvent(new CustomEvent('judgeip:report', { detail: { info: info, isSelf: isSelfMode } }));
+      window.dispatchEvent(new CustomEvent('judgeip:report', { detail: reportDetail }));
     } catch (e) {}
-    window.__judgeipLastReport = { info: info, isSelf: isSelfMode, url: window.location.pathname + window.location.search };
+    window.__judgeipLastReport = {
+      info: info,
+      isSelf: isSelfMode,
+      restored: !!opts.restored,
+      fresh: !!opts.fresh,
+      url: window.location.pathname + window.location.search
+    };
   }
 
   window.JudgeApplyReport = applyReportToDom;
@@ -937,7 +1092,7 @@
     }).then(function (info) {
       if (generation !== queryGeneration || !heroBox.isConnected) return;
       heroBox.setAttribute('data-is-self', isSelfMode ? '1' : '0');
-      applyReportToDom(info, isSelfMode);
+      applyReportToDom(info, isSelfMode, { fresh: !!opts.fresh });
       saveBackSnapshot(isSelfMode ? 'me' : info.ip, isSelfMode, info);
       if (searchInput && !isSelfMode) searchInput.value = info.ip;
       if (!opts.skipHistory && window.history && window.history.pushState) {
@@ -975,6 +1130,17 @@
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     var val = searchInput ? searchInput.value.trim() : '';
+    if (!val && tryRestoreSelfByIp()) {
+      var selfUrl = lp('/');
+      if (window.history && window.history.pushState && window.location.pathname + window.location.search !== selfUrl) {
+        if (window.JudgeSpa && typeof window.JudgeSpa.pushState === 'function') {
+          window.JudgeSpa.pushState({ ip: '' }, selfUrl);
+        } else {
+          window.history.pushState({ ip: '' }, '', selfUrl);
+        }
+      }
+      return;
+    }
     runStreamQuery(val, { fresh: false, skipHistory: false });
   });
 
@@ -983,6 +1149,15 @@
       var currentIpEl = document.getElementById('current-ip');
       var currentIp = currentIpEl ? (currentIpEl.getAttribute('data-mask-raw') || currentIpEl.getAttribute('data-copy-value') || currentIpEl.textContent || '').trim() : '';
       var isSelfNow = heroBox.getAttribute('data-is-self') === '1' && (!searchInput || !searchInput.value.trim());
+      if (isSelfNow) {
+        clearSelfSnapshot(initialVisitorIp);
+        if (currentIp) clearSelfSnapshot(currentIp);
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('judgeip:manual-refresh', {
+          detail: { ip: currentIp, visitorIp: initialVisitorIp, isSelf: isSelfNow }
+        }));
+      } catch (e) {}
       runStreamQuery(isSelfNow ? 'me' : currentIp, { fresh: true, skipHistory: true });
     });
   }
@@ -996,6 +1171,14 @@
   };
   document.addEventListener('judgeip:mask-change', onMaskChangeTitle);
 
+  function tryRestoreSelfByIp() {
+    if (!initialVisitorIp) return false;
+    var selfEntry = loadSelfSnapshot(initialVisitorIp);
+    if (!selfEntry) return false;
+    var promoted = normalizeIpKey(selfEntry.info.ip) !== normalizeIpKey(initialVisitorIp);
+    return restoreFromBackSnapshot(selfEntry, 'me', { refreshMultiGeo: promoted });
+  }
+
   var onPopState = function (event) {
     if (!heroBox.isConnected) return;
     /* 只有回到首页路径（/ 或 /en）才由 ip-search.js 就地更新；跨路由后退交给 spa.js */
@@ -1007,6 +1190,9 @@
       : (params.get('ip') || params.get('q') || '').trim();
     if (searchInput) searchInput.value = q;
     var isBack = !!(window.JudgeSpa && typeof window.JudgeSpa.consumeBackRestore === 'function' && window.JudgeSpa.consumeBackRestore());
+    if (!q && tryRestoreSelfByIp()) {
+      return;
+    }
     if (isBack) {
       var cached = loadBackSnapshot(q || 'me', !q);
       if (cached && restoreFromBackSnapshot(cached, q || 'me')) {
@@ -1038,7 +1224,8 @@
   document.addEventListener('judgeip:before-swap', onBeforeSwap);
 
   /* 首屏不再等待服务端完整聚合；HTML 到达后立即在浏览器中流式补全报告。
-     但当本次进入明确来自“浏览器后退”且命中有缓存快照时，直接原地恢复上次结果，不再重复触发查询。 */
+     本机首页若已检测过且当前访客 IP 未变，无论从站内哪一页返回，都直接恢复上次结果，不再触发重复检测；
+     非本机查询页（/?ip=...、/ip/...）在浏览器后退时也直接复用后退快照。 */
   var initialParams = new URLSearchParams(window.location.search);
   var initialQuery = (initialParams.get('ip') || initialParams.get('q') || '').trim();
   if (!initialQuery) {
@@ -1048,6 +1235,9 @@
     }
   }
   var initialIsBack = !!(window.JudgeSpa && typeof window.JudgeSpa.consumeBackRestore === 'function' && window.JudgeSpa.consumeBackRestore());
+  if (!initialQuery && tryRestoreSelfByIp()) {
+    return;
+  }
   if (initialIsBack) {
     var cachedEntry = loadBackSnapshot(initialQuery || 'me', !initialQuery);
     if (cachedEntry && restoreFromBackSnapshot(cachedEntry, initialQuery || 'me')) {

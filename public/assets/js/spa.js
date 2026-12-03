@@ -193,15 +193,21 @@
     htmlCache.set(key, { html: html, finalUrl: finalUrl, at: Date.now() });
   }
 
-  function fetchHtml(urlStr, signal) {
-    return fetch(urlStr, {
+  function isNoHtmlCacheRoute(pathname) {
+    return LOOKUP_ROUTE.test(pathname) || LIVE_STATUS_ROUTE.test(pathname);
+  }
+
+  function fetchHtml(urlStr, signal, noStore) {
+    var reqOpts = {
       credentials: 'same-origin',
       headers: {
         'Accept': 'text/html,application/xhtml+xml',
         'X-JudgeIP-SPA': '1'
       },
       signal: signal
-    }).then(function (res) {
+    };
+    if (noStore) reqOpts.cache = 'no-store';
+    return fetch(urlStr, reqOpts).then(function (res) {
       var ct = (res.headers.get('content-type') || '').toLowerCase();
       if (ct.indexOf('text/html') === -1) {
         throw { nonHtml: true, url: res.url || urlStr };
@@ -505,8 +511,11 @@
       clickedNav.classList.add('is-active');
     }
 
-    var cached = !opts.noCache ? getCached(key) : null;
-    var pending = !cached && !opts.noCache ? inflightPrefetch.get(key) : null;
+    /* 首页/IP 报告页/状态页不走 HTML 缓存，确保每次回到首页都能拿到服务端实时看到的访客 IP，
+       由客户端按「当前 IP 是否变化」决定直接复用本地缓存还是重新发起流式检测。 */
+    var skipHtmlCache = !!opts.noCache || isNoHtmlCacheRoute(targetUrl.pathname);
+    var cached = !skipHtmlCache ? getCached(key) : null;
+    var pending = !cached && !skipHtmlCache ? inflightPrefetch.get(key) : null;
     var htmlPromise;
 
     if (cached) {
@@ -516,17 +525,17 @@
         if (res && res.html) return res;
         var ctl = window.AbortController ? new AbortController() : null;
         activeNavController = ctl;
-        return fetchHtml(targetUrl.href, ctl ? ctl.signal : undefined);
+        return fetchHtml(targetUrl.href, ctl ? ctl.signal : undefined, skipHtmlCache);
       });
     } else {
       var ctl = window.AbortController ? new AbortController() : null;
       activeNavController = ctl;
-      htmlPromise = fetchHtml(targetUrl.href, ctl ? ctl.signal : undefined);
+      htmlPromise = fetchHtml(targetUrl.href, ctl ? ctl.signal : undefined, skipHtmlCache);
     }
 
     htmlPromise.then(function (res) {
       if (gen !== navGeneration) return;
-      if (res.ok) setCached(key, res.html, res.finalUrl);
+      if (res.ok && !skipHtmlCache) setCached(key, res.html, res.finalUrl);
 
       var parser = new DOMParser();
       var nextDoc = parser.parseFromString(res.html, 'text/html');

@@ -165,14 +165,20 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
         <span class={`badge badge--solid badge--${info.ipTypeTone}`}>
           {info.ipTypeLabel}
           {info.typeMix?.uncertain && (
-            <span class="micro-badge micro-badge--uncertain" title={t('多库类型判定存在分歧或样本偏少', 'Sources disagree or evidence is sparse')}>?</span>
+            <span
+              class="micro-badge micro-badge--uncertain"
+              tabindex="0"
+              data-tip={t('多库类型判定存在分歧或样本偏少', 'Sources disagree or evidence is sparse')}
+              aria-label={t('多库类型判定存在分歧或样本偏少', 'Sources disagree or evidence is sparse')}
+            >?</span>
           )}
         </span>
         {info.typeMix?.split && (
           <span
             class="mix-pill"
             style={`--mix-res:${info.typeMix.resPct}%;--mix-dc:${info.typeMix.dcPct}%`}
-            title={t(
+            tabindex="0"
+            data-tip={t(
               `加权投票：住宅/非机房 ${info.typeMix.resPct}% vs 机房 ${info.typeMix.dcPct}%`,
               `Weighted votes: Residential/ISP ${info.typeMix.resPct}% vs Hosting ${info.typeMix.dcPct}%`
             )}
@@ -183,21 +189,27 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
         {info.asnConflict && (
           <span
             class="badge badge--solid badge--amber badge--conflict"
-            title={lang === 'en' ? info.asnConflict.summaryEn : info.asnConflict.summary}
+            tabindex="0"
+            data-tip={lang === 'en' ? info.asnConflict.summaryEn : info.asnConflict.summary}
           >
-            <span class="micro-badge micro-badge--conflict">!</span>
+            <span class="micro-badge micro-badge--conflict" aria-hidden="true">!</span>
             {t('ASN 声明冲突', 'ASN Conflict')}
           </span>
         )}
         {info.isDualIsp && (
-          <span class="badge badge--solid badge--green" title={t('ASN 与地址段登记机构均为电信/宽带运营商', 'Both origin ASN and range registrant are consumer ISPs')}>
+          <span
+            class="badge badge--solid badge--green"
+            tabindex="0"
+            data-tip={t('ASN 与地址段登记机构均为电信/宽带运营商', 'Both origin ASN and range registrant are consumer ISPs')}
+          >
             {t('双 ISP', 'Dual ISP')}
           </span>
         )}
         {info.asnTrust && info.asnTrust.relief > 0 && (
           <span
             class="badge badge--green"
-            title={lang === 'en' ? info.asnTrust.basisEn : info.asnTrust.basis}
+            tabindex="0"
+            data-tip={lang === 'en' ? info.asnTrust.basisEn : info.asnTrust.basis}
           >
             {t(`高信誉 ASN (-${Math.round(info.asnTrust.relief * 100)}%)`, `Trusted ASN (-${Math.round(info.asnTrust.relief * 100)}%)`)}
           </span>
@@ -210,8 +222,7 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
         {info.isProxy && <span class="badge badge--solid badge--danger">{info.proxyLabel}</span>}
     </div>
 
-    <div class="hero-box__status" data-field="heroStatusWrap">
-      <span class="eyebrow-tag" data-field="eyebrowTag">{isSelf ? t('当前出口', 'Your Egress') : t('指定查询', 'Queried IP')}</span>
+    <div class="hero-box__status" data-field="heroStatusWrap" hidden={isSelf}>
       <a class="hero-back" href={lp('/')} data-field="backMyIp" hidden={isSelf}>{t('返回本机 ›', 'My IP ›')}</a>
     </div>
   </div>
@@ -490,17 +501,19 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
             {info.deviceSharing && (
               <span
                 class={`badge badge--${info.deviceSharing.tone === 'ok' ? 'green' : info.deviceSharing.tone === 'warn' ? 'amber' : info.deviceSharing.tone === 'leak' ? 'danger' : 'gray'}`}
-                title={lang === 'en' ? info.deviceSharing.noteEn : info.deviceSharing.note}
+                tabindex="0"
+                data-tip={lang === 'en' ? info.deviceSharing.noteEn : info.deviceSharing.note}
               >
                 {lang === 'en' ? info.deviceSharing.labelEn : info.deviceSharing.label}
-                {info.deviceSharing.tier === 'unobserved' && <span class="micro-badge micro-badge--uncertain">?</span>}
+                {info.deviceSharing.tier === 'unobserved' && <span class="micro-badge micro-badge--uncertain" aria-hidden="true">?</span>}
               </span>
             )}
             {typeof info.subnetNeighbors === 'number' && info.subnetCidr && (
               <span
                 class={`badge badge--${info.subnetNeighbors >= 10 ? 'danger' : info.subnetNeighbors >= 3 ? 'amber' : info.subnetNeighbors > 0 ? 'gray' : 'green'}`}
                 data-mask-kind="text"
-                title={t('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')}
+                tabindex="0"
+                data-tip={t('IPsum 威胁索引中同一 /24 网段的命中 IP 数', 'IPsum threat feed hits inside the same /24 subnet')}
               >
                 {t(`${info.subnetCidr} 同段命中 ${info.subnetNeighbors}`, `${info.subnetCidr} · ${info.subnetNeighbors} /24 hits`)}
               </span>
@@ -875,8 +888,22 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
           <summary>
             <span class="factor__name">
               {f.label}
-              {f.badge === 'conflict' && <span class="micro-badge micro-badge--conflict" title={t('存在声明冲突或硬告警', 'Conflict or hard alert')}>!</span>}
-              {f.badge === 'uncertain' && <span class="micro-badge micro-badge--uncertain" title={t('多库分歧或样本不足', 'Sources split or sparse evidence')}>?</span>}
+              {f.badge === 'conflict' && (
+                <span
+                  class="micro-badge micro-badge--conflict"
+                  tabindex="0"
+                  data-tip={t('存在声明冲突或硬告警', 'Conflict or hard alert')}
+                  aria-label={t('存在声明冲突或硬告警', 'Conflict or hard alert')}
+                >!</span>
+              )}
+              {f.badge === 'uncertain' && (
+                <span
+                  class="micro-badge micro-badge--uncertain"
+                  tabindex="0"
+                  data-tip={t('多库分歧或样本不足', 'Sources split or sparse evidence')}
+                  aria-label={t('多库分歧或样本不足', 'Sources split or sparse evidence')}
+                >?</span>
+              )}
             </span>
             <span class={`tag tag--${f.tone}`}>{f.status}</span>
             <span class={`factor__delta mono${f.delta < 0 ? ' is-minus' : f.delta > 0 ? ' is-plus' : ''}`}>{formatDelta(f.delta)}</span>
@@ -919,8 +946,22 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
             {hasPenalty && <span class="risk-tile__penalty mono">{rc.penalty}</span>}
             <div class="risk-tile__head">
               <span class="risk-tile__label">{rc.label}</span>
-              {rc.badge === 'conflict' && <span class="micro-badge micro-badge--conflict" title={t('存在声明冲突或硬告警', 'Conflict or hard alert')}>!</span>}
-              {rc.badge === 'uncertain' && <span class="micro-badge micro-badge--uncertain" title={t('未观测到记录或样本不足', 'Unobserved or sparse evidence')}>?</span>}
+              {rc.badge === 'conflict' && (
+                <span
+                  class="micro-badge micro-badge--conflict"
+                  tabindex="0"
+                  data-tip={t('存在声明冲突或硬告警', 'Conflict or hard alert')}
+                  aria-label={t('存在声明冲突或硬告警', 'Conflict or hard alert')}
+                >!</span>
+              )}
+              {rc.badge === 'uncertain' && (
+                <span
+                  class="micro-badge micro-badge--uncertain"
+                  tabindex="0"
+                  data-tip={t('未观测到记录或样本不足', 'Unobserved or sparse evidence')}
+                  aria-label={t('未观测到记录或样本不足', 'Unobserved or sparse evidence')}
+                >?</span>
+              )}
             </div>
             <div class="risk-tile__val">
               <span class={`tag tag--${rc.tone}`}>{rc.status}</span>

@@ -137,6 +137,12 @@
         }
         el.setAttribute('title', maskText(el.getAttribute('data-mask-title-raw') || ''));
       }
+      if (el.hasAttribute('data-tip')) {
+        if (!el.hasAttribute('data-mask-tip-raw')) {
+          el.setAttribute('data-mask-tip-raw', el.getAttribute('data-tip') || '');
+        }
+        el.setAttribute('data-tip', maskText(el.getAttribute('data-mask-tip-raw') || ''));
+      }
     } else {
       if (el.hasAttribute('data-mask-raw')) {
         el.textContent = el.getAttribute('data-mask-raw') || '';
@@ -145,6 +151,10 @@
       if (el.hasAttribute('data-mask-title-raw')) {
         el.setAttribute('title', el.getAttribute('data-mask-title-raw') || '');
         el.removeAttribute('data-mask-title-raw');
+      }
+      if (el.hasAttribute('data-mask-tip-raw')) {
+        el.setAttribute('data-tip', el.getAttribute('data-mask-tip-raw') || '');
+        el.removeAttribute('data-mask-tip-raw');
       }
     }
   }
@@ -529,11 +539,47 @@
 
      地址与字段名都从 data-* 读——它们和 CSP 放行的源出自同一份 PHP 常量（GeoSources）。
      每一条路都有时限，任何一行都不会停在「查询中…」。 */
-  var initGeoSection = function () {
+  var GEO_CACHE_KEY = 'judgeip_geo_cache_v1';
+  var GEO_CACHE_MAX = 6;
+  var geoRunSeq = 0;
+
+  var getGeoStorage = function () {
+    try { if (window.localStorage) return window.localStorage; } catch (e) {}
+    try { if (window.sessionStorage) return window.sessionStorage; } catch (e) {}
+    return null;
+  };
+
+  var readGeoCacheMap = function () {
+    var store = getGeoStorage();
+    if (!store) return {};
+    try {
+      var raw = store.getItem(GEO_CACHE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  };
+
+  var writeGeoCacheMap = function (map) {
+    var store = getGeoStorage();
+    if (!store) return;
+    try {
+      store.setItem(GEO_CACHE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  };
+
+  var initGeoSection = function (opts) {
   var geo = document.querySelector('[data-geo]');
   if (geo && window.fetch) {
-    var geoIp = geo.getAttribute('data-ip') || '';
-    var geoSelf = geo.getAttribute('data-self') === '1';
+    var runSeq = ++geoRunSeq;
+    var options = opts || {};
+    var geoIp = (options.ip || geo.getAttribute('data-ip') || '').trim();
+    var geoSelf = options.isSelf !== undefined ? !!options.isSelf : (geo.getAttribute('data-self') === '1');
+    var forceFresh = !!options.force;
+    if (geoIp) geo.setAttribute('data-ip', geoIp);
+    geo.setAttribute('data-self', geoSelf ? '1' : '0');
 
     /* 国家各库统一给 ISO 两位代码（IPinfo 只有代码），这里换成国旗 + 访客语言的国名，
        五行因此写法一致、能并排对照；州/省与城市保留各库原样的写法。 */
@@ -559,6 +605,7 @@
     /* place 为 {country, region, city}；为空时显示 note。tail 是跟在位置后面的一句压暗的补充。
        城邦类地址（新加坡、摩纳哥）常见州与城市同名，只留一个，免得「新加坡 / Singapore / Singapore」 */
     var fillGeo = function (key, place, note, tail) {
+      if (runSeq !== geoRunSeq || !geo.isConnected) return;
       var cell = geo.querySelector('[data-geo-source="' + key + '"] .row__value');
       if (!cell) return;
 
@@ -619,6 +666,113 @@
       }
       return head.concat(fill, tail).map(function (g) { return ('0000' + g).slice(-4); }).join(':');
     };
+
+    var geoCacheKey = (geoSelf ? '1' : '0') + '|' + ipKey(geoIp);
+
+    var noteByCode = function (code) {
+      if (code === 'limited') return T('查询额度已用完', 'Lookup quota used up');
+      if (code === 'timeout') return T('查询超时', 'Lookup timed out');
+      if (code === 'rate_limited') return T('查询过于频繁', 'Too many lookups');
+      if (code === 'self_only') return T('仅支持查询本机 IP', 'Only your own IP can be looked up');
+      if (code === 'mismatch') return T('出口 IP 不一致，无法对照', 'Exit IP differs, cannot compare');
+      if (code === 'no_country') return T('未给出国家', 'No country given');
+      return T('查询失败', 'Lookup failed');
+    };
+
+    var tailByCode = function (code) {
+      if (code === 'country_only') return T('仅提供国家', 'Country only');
+      return '';
+    };
+
+    var renderConsensus = function (consensus) {
+      if (runSeq !== geoRunSeq || !geo.isConnected) return;
+      var consEl = geo.querySelector('[data-field="geoConsensus"]');
+      if (consEl && consensus && consensus.familiesTotal > 0 && consensus.country) {
+        consEl.textContent = T(
+          '去重共识：' + consensus.country + ' (' + consensus.familiesAgreed + '/' + consensus.familiesTotal + ' 独立家族)',
+          'Deduped consensus: ' + consensus.country + ' (' + consensus.familiesAgreed + '/' + consensus.familiesTotal + ' families)'
+        );
+        consEl.hidden = false;
+      }
+    };
+
+    var saveGeoEntry = function (record) {
+      if (!geoIp) return;
+      var map = readGeoCacheMap();
+      var prev = map[geoCacheKey] && typeof map[geoCacheKey] === 'object' ? map[geoCacheKey] : { rows: {} };
+      var mergedRows = {};
+      if (prev.rows && typeof prev.rows === 'object') {
+        Object.keys(prev.rows).forEach(function (k) { mergedRows[k] = prev.rows[k]; });
+      }
+      if (record.rows) {
+        Object.keys(record.rows).forEach(function (k) { mergedRows[k] = record.rows[k]; });
+      }
+      map[geoCacheKey] = {
+        ip: geoIp,
+        isSelf: geoSelf,
+        rows: mergedRows,
+        consensus: record.consensus !== undefined ? record.consensus : (prev.consensus || null),
+        savedAt: Date.now()
+      };
+      var keys = Object.keys(map).filter(function (k) { return map[k] && map[k].rows; });
+      keys.sort(function (a, b) { return (map[b].savedAt || 0) - (map[a].savedAt || 0); });
+      var trimmed = {};
+      for (var i = 0; i < Math.min(keys.length, GEO_CACHE_MAX); i++) {
+        trimmed[keys[i]] = map[keys[i]];
+      }
+      writeGeoCacheMap(trimmed);
+    };
+
+    var clearGeoEntry = function (targetIp) {
+      var map = readGeoCacheMap();
+      var norm = ipKey(targetIp);
+      var changed = false;
+      Object.keys(map).forEach(function (k) {
+        if (!norm || k.slice(2) === norm) {
+          delete map[k];
+          changed = true;
+        }
+      });
+      if (changed) writeGeoCacheMap(map);
+    };
+
+    if (forceFresh) {
+      clearGeoEntry(geoIp);
+      var resetRows = geo.querySelectorAll('[data-geo-source] .row__value');
+      for (var r = 0; r < resetRows.length; r++) {
+        resetRows[r].innerHTML = '<span class="geo__note">' + T('查询中…', 'Looking up…') + '</span>';
+      }
+    }
+
+    var geoRows = geo.querySelectorAll('[data-geo-source]');
+    var allSourceKeys = [];
+    for (var sIdx = 0; sIdx < geoRows.length; sIdx++) {
+      var sKey = geoRows[sIdx].getAttribute('data-geo-source');
+      if (sKey) allSourceKeys.push(sKey);
+    }
+
+    /* 同一 IP 的多库定位结果命中本地缓存时直接恢复 DOM，不再重复请求第三方或 /geo/api */
+    if (!forceFresh && geoIp) {
+      var cachedMap = readGeoCacheMap();
+      var cachedEntry = cachedMap[geoCacheKey];
+      if (cachedEntry && cachedEntry.rows) {
+        var hasAllRows = allSourceKeys.length > 0 && allSourceKeys.every(function (k) {
+          return Object.prototype.hasOwnProperty.call(cachedEntry.rows, k);
+        });
+        if (hasAllRows) {
+          allSourceKeys.forEach(function (k) {
+            var item = cachedEntry.rows[k];
+            if (item && item.place) {
+              fillGeo(k, item.place, '', tailByCode(item.tailCode));
+            } else {
+              fillGeo(k, null, noteByCode(item && item.noteCode));
+            }
+          });
+          if (cachedEntry.consensus) renderConsensus(cachedEntry.consensus);
+          return;
+        }
+      }
+    }
 
     /* 浏览器直连拿到的字段与服务端走同一套规则（GeoSources::text() / place()），两边填出来的才是同一种写法：
        去掉首尾空白，「-」是 IP2Location 的「不可用」，名字限长 120 个字符（GeoSources::MAX_NAME；
@@ -721,6 +875,7 @@
         credentials: 'same-origin',
         headers: { Accept: 'application/json', 'X-Requested-With': 'ipcx' }
       }, 12000).then(function (result) {
+        if (runSeq !== geoRunSeq || !geo.isConnected) return;
         var data = null;
         try { data = JSON.parse(result.text); } catch (e) { data = null; }
 
@@ -738,27 +893,32 @@
           return;
         }
 
+        var cachePatch = {};
+        var anyOk = false;
         keys.forEach(function (key) {
           var item = data.sources[key];
-          if (item && item.status === 'ok') fillGeo(key, item, '');
-          else fillGeo(key, null, reasonNote(item && item.reason));
+          if (item && item.status === 'ok') {
+            var place = geoPlace(item.country, item.region, item.city);
+            fillGeo(key, place, '');
+            cachePatch[key] = { place: place };
+            anyOk = true;
+          } else {
+            var code = item && (item.reason === 'limited' || item.reason === 'timeout') ? item.reason : 'failed';
+            fillGeo(key, null, reasonNote(item && item.reason));
+            cachePatch[key] = { place: null, noteCode: code };
+          }
         });
         if (data.consensus) {
-          var consEl = geo.querySelector('[data-field="geoConsensus"]');
-          if (consEl && data.consensus.familiesTotal > 0) {
-            consEl.textContent = T(
-              '去重共识：' + data.consensus.country + ' (' + data.consensus.familiesAgreed + '/' + data.consensus.familiesTotal + ' 独立家族)',
-              'Deduped consensus: ' + data.consensus.country + ' (' + data.consensus.familiesAgreed + '/' + data.consensus.familiesTotal + ' families)'
-            );
-            consEl.hidden = false;
-          }
+          renderConsensus(data.consensus);
+        }
+        if (anyOk) {
+          saveGeoEntry({ rows: cachePatch, consensus: data.consensus || null });
         }
       }).catch(function (kind) {
         failAll(kind === 'timeout' ? T('查询超时', 'Lookup timed out') : T('查询失败', 'Lookup failed'));
       });
     };
 
-    var geoRows = geo.querySelectorAll('[data-geo-source]');
     var geoKeys = [];
     var needServer = {};
     var attempts = [];
@@ -766,8 +926,15 @@
     /* 一行的浏览器直连：成了就地填上，没成记下来等服务端 */
     var tryBrowser = function (row, key) {
       return askProvider(row).then(function (place) {
-        if (place) fillGeo(key, place, '');
-        else needServer[key] = true;
+        if (runSeq !== geoRunSeq || !geo.isConnected) return;
+        if (place) {
+          fillGeo(key, place, '');
+          var patch = {};
+          patch[key] = { place: place };
+          saveGeoEntry({ rows: patch });
+        } else {
+          needServer[key] = true;
+        }
       }).catch(function () {
         needServer[key] = true;
       });
@@ -793,6 +960,7 @@
       /* 等浏览器这几家都落定（各自最多 5 秒）再去问服务端，一次问完：看一页至多打一次 /geo/api，
          浏览器全问成了、又没有只能由服务端查的行时，一次都不打 */
       Promise.all(attempts).then(function () {
+        if (runSeq !== geoRunSeq || !geo.isConnected) return;
         var left = geoKeys.filter(function (key) { return needServer[key] === true; });
         askServer(left, geoQuery + '&only=' + left.join(','));
       });
@@ -801,8 +969,10 @@
     var cfRow = geo.querySelector('[data-geo-source="cloudflare"]');
     if (cfRow && !(geoSelf && cfRow.getAttribute('data-geo-url'))) {
       fillGeo('cloudflare', null, T('仅支持查询本机 IP', 'Only your own IP can be looked up'));
+      saveGeoEntry({ rows: { cloudflare: { place: null, noteCode: 'self_only' } } });
     } else if (cfRow) {
       geoFetch(cfRow.getAttribute('data-geo-url'), thirdParty(), 6000).then(function (result) {
+        if (runSeq !== geoRunSeq || !geo.isConnected) return;
         var trace = {};
         result.text.split('\n').forEach(function (line) {
           var at = line.indexOf('=');
@@ -811,20 +981,46 @@
 
         if (result.status !== 200 || !trace.ip) {
           fillGeo('cloudflare', null, T('查询失败', 'Lookup failed'));
+          saveGeoEntry({ rows: { cloudflare: { place: null, noteCode: 'failed' } } });
         } else if (ipKey(trace.ip) !== ipKey(geoIp)) {
           fillGeo('cloudflare', null, T('出口 IP 不一致，无法对照', 'Exit IP differs, cannot compare'));
+          saveGeoEntry({ rows: { cloudflare: { place: null, noteCode: 'mismatch' } } });
         } else {
           /* loc 查不到时是 XX，Tor 出口是 T1：都不是国家 */
           var loc = geoPlace(trace.loc === 'XX' ? '' : trace.loc, '', '');
-          if (loc.country) fillGeo('cloudflare', loc, '', T('仅提供国家', 'Country only'));
-          else fillGeo('cloudflare', null, T('未给出国家', 'No country given'));
+          if (loc.country) {
+            fillGeo('cloudflare', loc, '', T('仅提供国家', 'Country only'));
+            saveGeoEntry({ rows: { cloudflare: { place: loc, tailCode: 'country_only' } } });
+          } else {
+            fillGeo('cloudflare', null, T('未给出国家', 'No country given'));
+            saveGeoEntry({ rows: { cloudflare: { place: null, noteCode: 'no_country' } } });
+          }
         }
       }).catch(function (kind) {
         fillGeo('cloudflare', null, kind === 'timeout' ? T('查询超时', 'Lookup timed out') : T('查询失败', 'Lookup failed'));
+        saveGeoEntry({ rows: { cloudflare: { place: null, noteCode: kind === 'timeout' ? 'timeout' : 'failed' } } });
       });
     }
   }
   };
+
+  window.JudgeGeo = {
+    refresh: function (opts) {
+      initGeoSection(opts);
+    }
+  };
+
+  window.addEventListener('judgeip:manual-refresh', function (event) {
+    var detail = (event && event.detail) || {};
+    var geo = document.querySelector('[data-geo]');
+    if (!geo) return;
+    initGeoSection({
+      ip: detail.ip || geo.getAttribute('data-ip') || '',
+      isSelf: detail.isSelf !== undefined ? !!detail.isSelf : (geo.getAttribute('data-self') === '1'),
+      force: true
+    });
+  });
+
   initGeoSection();
 
   /* ---------------------------------------------------------------- 查询与人机验证
@@ -1196,7 +1392,163 @@
       if (t) t.focus();
     });
 
+    /* Floating instant tooltip for [data-tip] (hover, focus, click/tap) */
+    var tipEl = null;
+    var tipAnchor = null;
+    var tipPinned = false;
+
+    var ensureTipEl = function () {
+      if (tipEl && tipEl.parentNode) return tipEl;
+      tipEl = document.getElementById('jip-tooltip');
+      if (!tipEl) {
+        tipEl = document.createElement('div');
+        tipEl.id = 'jip-tooltip';
+        tipEl.className = 'jip-tooltip';
+        tipEl.setAttribute('role', 'tooltip');
+        tipEl.hidden = true;
+        document.body.appendChild(tipEl);
+      }
+      return tipEl;
+    };
+
+    var hideTip = function () {
+      if (tipAnchor) {
+        tipAnchor.removeAttribute('aria-describedby');
+        tipAnchor = null;
+      }
+      tipPinned = false;
+      if (tipEl) {
+        tipEl.classList.remove('is-open');
+        tipEl.hidden = true;
+      }
+    };
+
+    var positionTip = function (anchor) {
+      if (!tipEl || !anchor || !anchor.isConnected) {
+        hideTip();
+        return;
+      }
+      var rect = anchor.getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) {
+        hideTip();
+        return;
+      }
+      var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+      var vh = window.innerHeight || document.documentElement.clientHeight || 768;
+      var gap = 8;
+      var pad = 10;
+      var tipRect = tipEl.getBoundingClientRect();
+      var tipW = tipRect.width || 220;
+      var tipH = tipRect.height || 36;
+      var anchorCenterX = rect.left + rect.width / 2;
+
+      var placeBelow = rect.top - tipH - gap < pad && rect.bottom + tipH + gap <= vh - pad;
+      var top = placeBelow ? rect.bottom + gap : rect.top - tipH - gap;
+      if (top < pad) top = pad;
+      if (top + tipH > vh - pad) top = Math.max(pad, vh - pad - tipH);
+
+      var left = anchorCenterX - tipW / 2;
+      if (left < pad) left = pad;
+      if (left + tipW > vw - pad) left = Math.max(pad, vw - pad - tipW);
+
+      var arrowX = Math.max(12, Math.min(tipW - 12, anchorCenterX - left));
+      tipEl.style.left = Math.round(left) + 'px';
+      tipEl.style.top = Math.round(top) + 'px';
+      tipEl.style.setProperty('--tip-arrow-x', Math.round(arrowX) + 'px');
+      tipEl.setAttribute('data-placement', placeBelow ? 'bottom' : 'top');
+    };
+
+    var showTip = function (anchor, pinned) {
+      if (!anchor) return;
+      var text = anchor.getAttribute('data-tip');
+      if (!text) return;
+      var el = ensureTipEl();
+      if (tipAnchor && tipAnchor !== anchor) {
+        tipAnchor.removeAttribute('aria-describedby');
+      }
+      tipAnchor = anchor;
+      tipPinned = !!pinned;
+      el.textContent = text;
+      el.hidden = false;
+      positionTip(anchor);
+      el.classList.add('is-open');
+      anchor.setAttribute('aria-describedby', el.id);
+    };
+
+    var findTipAnchor = function (node) {
+      if (!node || !node.closest) return null;
+      return node.closest('[data-tip]');
+    };
+
+    document.addEventListener('mouseover', function (event) {
+      var anchor = findTipAnchor(event.target);
+      if (!anchor) return;
+      if (tipAnchor === anchor && tipEl && tipEl.classList.contains('is-open')) return;
+      showTip(anchor, false);
+    });
+
+    document.addEventListener('mouseout', function (event) {
+      if (!tipAnchor || tipPinned) return;
+      var fromAnchor = findTipAnchor(event.target);
+      if (fromAnchor !== tipAnchor) return;
+      var toAnchor = findTipAnchor(event.relatedTarget);
+      if (toAnchor === tipAnchor) return;
+      hideTip();
+    });
+
+    document.addEventListener('focusin', function (event) {
+      var anchor = findTipAnchor(event.target);
+      if (!anchor) return;
+      showTip(anchor, false);
+    });
+
+    document.addEventListener('focusout', function (event) {
+      if (!tipAnchor || tipPinned) return;
+      if (findTipAnchor(event.target) === tipAnchor) {
+        hideTip();
+      }
+    });
+
+    document.addEventListener('click', function (event) {
+      var anchor = findTipAnchor(event.target);
+      if (anchor) {
+        /* 避免在 <details><summary> 内点击 ?/! 徽章时误展开或折叠整行明细 */
+        if (anchor.closest('summary')) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        if (tipAnchor === anchor && tipPinned) {
+          hideTip();
+        } else {
+          showTip(anchor, true);
+        }
+        return;
+      }
+      if (tipAnchor && (!tipEl || !tipEl.contains(event.target))) {
+        hideTip();
+      }
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && tipAnchor) {
+        hideTip();
+      }
+    });
+
+    window.addEventListener('scroll', function () {
+      if (tipAnchor) hideTip();
+    }, true);
+
+    window.addEventListener('resize', function () {
+      if (tipAnchor) positionTip(tipAnchor);
+    });
+
+    document.addEventListener('judgeip:before-swap', function () {
+      hideTip();
+    });
+
     document.addEventListener('judgeip:after-swap', function (event) {
+      hideTip();
       closeHeroMore(null);
       if (event.detail && event.detail.langChanged) {
         initNavbarControls();

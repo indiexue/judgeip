@@ -7,6 +7,90 @@
   var lp = function (p) { return window.I18N ? window.I18N.path(p) : p; };
   var STORE_KEY = 'judgeip_ip_history_v1';
   var MAX_ITEMS = 12;
+  var ENV_CACHE_KEY = 'judgeip_env_probes_cache_v1';
+  var ENV_CACHE_MAX = 4;
+
+  function normalizeIpKey(ip) {
+    var raw = String(ip || '').trim().toLowerCase();
+    if (!raw) return '';
+    var mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(raw);
+    if (mapped) return mapped[1];
+    if (raw.indexOf(':') === -1) return raw;
+    var halves = raw.split('::');
+    var head = halves[0] ? halves[0].split(':') : [];
+    var tail = halves.length > 1 && halves[1] ? halves[1].split(':') : [];
+    var fill = [];
+    if (halves.length > 1) {
+      for (var n = head.length + tail.length; n < 8; n++) fill.push('0');
+    }
+    return head.concat(fill, tail).map(function (g) { return ('0000' + g).slice(-4); }).join(':');
+  }
+
+  function getEnvStorage() {
+    try { if (window.localStorage) return window.localStorage; } catch (e) {}
+    try { if (window.sessionStorage) return window.sessionStorage; } catch (e) {}
+    return null;
+  }
+
+  function readEnvCacheMap() {
+    var store = getEnvStorage();
+    if (!store) return {};
+    try {
+      var raw = store.getItem(ENV_CACHE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeEnvCacheMap(map) {
+    var store = getEnvStorage();
+    if (!store) return;
+    try {
+      store.setItem(ENV_CACHE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function loadEnvCache(ip) {
+    var key = normalizeIpKey(ip);
+    if (!key) return null;
+    var map = readEnvCacheMap();
+    return map[key] && typeof map[key] === 'object' ? map[key] : null;
+  }
+
+  function saveEnvCache(ip, patch) {
+    var key = normalizeIpKey(ip);
+    if (!key) return;
+    var map = readEnvCacheMap();
+    var prev = map[key] && typeof map[key] === 'object' ? map[key] : {};
+    map[key] = {
+      webrtc: patch.webrtc !== undefined ? patch.webrtc : (prev.webrtc || null),
+      egress: patch.egress !== undefined ? patch.egress : (prev.egress || null),
+      savedAt: Date.now()
+    };
+    var keys = Object.keys(map).filter(function (k) { return map[k] && typeof map[k].savedAt === 'number'; });
+    keys.sort(function (a, b) { return (map[b].savedAt || 0) - (map[a].savedAt || 0); });
+    var trimmed = {};
+    for (var i = 0; i < Math.min(keys.length, ENV_CACHE_MAX); i++) {
+      trimmed[keys[i]] = map[keys[i]];
+    }
+    writeEnvCacheMap(trimmed);
+  }
+
+  function clearEnvCache(ip) {
+    var map = readEnvCacheMap();
+    var key = normalizeIpKey(ip);
+    if (key) {
+      if (map[key]) {
+        delete map[key];
+        writeEnvCacheMap(map);
+      }
+      return;
+    }
+    writeEnvCacheMap({});
+  }
 
   function applyMask(root) {
     if (window.JudgeMask && typeof window.JudgeMask.applyToDom === 'function') {
@@ -240,7 +324,22 @@
     }, 1800);
   }
 
-  function renderEnvCheck(info, isSelf) {
+  function renderWebRtcResult(rtcRow, info, flags, res) {
+    if (!rtcRow || !rtcRow.isConnected) return;
+    if (res.status === 'leak') {
+      rtcRow.innerHTML = '<span class="tag tag--leak">' + T('疑似泄露', 'Leak detected') + '</span> <span class="mono" data-mask-kind="text">' + esc((res.ips || []).join(', ')) + '</span>';
+    } else if (res.status === 'match') {
+      rtcRow.innerHTML = '<span class="tag tag--ok">' + T('与出口一致', 'Matches exit') + '</span> <span class="mono" data-mask-kind="ip">' + esc((res.ips || [])[0] || '') + '</span>';
+    } else if (res.status === 'hidden') {
+      rtcRow.innerHTML = '<span class="tag tag--ok">' + T('未暴露公网 IP', 'No public IP exposed') + '</span>';
+    } else {
+      rtcRow.innerHTML = '<span class="tag tag--muted">' + T('已禁用 / 不支持', 'Disabled / N/A') + '</span>';
+    }
+    applyMask(rtcRow);
+    renderFixGuides(info, { tzMismatch: flags.tzMismatch, langMismatch: flags.langMismatch, webrtcLeak: res.status === 'leak' });
+  }
+
+  function renderEnvCheck(info, isSelf, opts) {
     var panel = document.getElementById('env-consistency');
     if (!panel) return;
     if (!isSelf || !info || info.isBogon) {
@@ -248,6 +347,12 @@
       return;
     }
     panel.hidden = false;
+    var forceFresh = !!(opts && opts.fresh);
+    if (forceFresh) {
+      clearEnvCache(info.ip);
+      lastEgressProbeIp = '';
+    }
+    var cachedEnv = !forceFresh ? loadEnvCache(info.ip) : null;
 
     var browserTz = '';
     try { browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
@@ -282,27 +387,25 @@
       }
     }
 
+    var envFlags = { tzMismatch: tzMismatch, langMismatch: langMismatch };
     var rtcRow = panel.querySelector('[data-env-webrtc]');
     if (rtcRow) {
-      rtcRow.innerHTML = '<span class="geo__note">' + T('STUN 探测中…', 'Probing STUN…') + '</span>';
-      runWebRtcQuickCheck(info.ip, function (res) {
-        if (!rtcRow.isConnected) return;
-        if (res.status === 'leak') {
-          rtcRow.innerHTML = '<span class="tag tag--leak">' + T('疑似泄露', 'Leak detected') + '</span> <span class="mono" data-mask-kind="text">' + esc(res.ips.join(', ')) + '</span>';
-        } else if (res.status === 'match') {
-          rtcRow.innerHTML = '<span class="tag tag--ok">' + T('与出口一致', 'Matches exit') + '</span> <span class="mono" data-mask-kind="ip">' + esc(res.ips[0]) + '</span>';
-        } else if (res.status === 'hidden') {
-          rtcRow.innerHTML = '<span class="tag tag--ok">' + T('未暴露公网 IP', 'No public IP exposed') + '</span>';
-        } else {
-          rtcRow.innerHTML = '<span class="tag tag--muted">' + T('已禁用 / 不支持', 'Disabled / N/A') + '</span>';
-        }
-        applyMask(rtcRow);
-        renderFixGuides(info, { tzMismatch: tzMismatch, langMismatch: langMismatch, webrtcLeak: res.status === 'leak' });
-      });
+      if (cachedEnv && cachedEnv.webrtc && cachedEnv.webrtc.status) {
+        renderWebRtcResult(rtcRow, info, envFlags, cachedEnv.webrtc);
+      } else {
+        rtcRow.innerHTML = '<span class="geo__note">' + T('STUN 探测中…', 'Probing STUN…') + '</span>';
+        runWebRtcQuickCheck(info.ip, function (res) {
+          if (!rtcRow.isConnected) return;
+          saveEnvCache(info.ip, { webrtc: res });
+          renderWebRtcResult(rtcRow, info, envFlags, res);
+        });
+      }
     }
 
-    runPerSiteEgressProbes(panel, info);
-    renderFixGuides(info, { tzMismatch: tzMismatch, langMismatch: langMismatch, webrtcLeak: false });
+    runPerSiteEgressProbes(panel, info, { fresh: forceFresh, cachedResults: cachedEnv && Array.isArray(cachedEnv.egress) ? cachedEnv.egress : null });
+    if (!(cachedEnv && cachedEnv.webrtc && cachedEnv.webrtc.status)) {
+      renderFixGuides(info, { tzMismatch: tzMismatch, langMismatch: langMismatch, webrtcLeak: false });
+    }
   }
 
   /* ── P1: 纯前端按站出口分流探测（仅在自检模式触发，不走后端代理） ── */
@@ -466,18 +569,140 @@
       });
   }
 
-  function runPerSiteEgressProbes(panel, info) {
+  function getEgressLabel(r) {
+    if (r && r.id === 'domestic') return T('国内分流 (IPIP)', 'Domestic (IPIP)');
+    return (r && r.label) || '';
+  }
+
+  function renderEgressResults(box, sumEl, gridEl, info, results) {
+    var baseIp = info.ip;
+    var baseCc = (info.countryCode || '').toUpperCase();
+    box.hidden = false;
+
+    /* 同一服务家族内出口分叉检测（如 ChatGPT Web vs OpenAI API 或 Claude Web vs Anthropic API） */
+    var familyMap = {};
+    results.forEach(function (r) {
+      if (!r || !r.ok || !r.family) return;
+      if (!familyMap[r.family]) familyMap[r.family] = [];
+      familyMap[r.family].push(r);
+    });
+    var mixedFamilies = {};
+    Object.keys(familyMap).forEach(function (fam) {
+      var list = familyMap[fam];
+      if (list.length < 2) return;
+      var ips = {};
+      var ccs = {};
+      list.forEach(function (item) {
+        if (item.ip) ips[item.ip] = true;
+        if (item.country) ccs[item.country] = true;
+      });
+      if (Object.keys(ips).length > 1 || Object.keys(ccs).length > 1) {
+        mixedFamilies[fam] = true;
+      }
+    });
+
+    var okCount = 0;
+    var routedCount = 0;
+    var mixedCount = 0;
+    var unsupportedCount = 0;
+
+    gridEl.innerHTML = results.map(function (r) {
+      var label = getEgressLabel(r);
+      if (!r || !r.ok) {
+        return (
+          '<div class="egress-card is-fail">' +
+            '<div class="egress-card__head">' +
+              '<span class="egress-card__name">' + esc(label) + '</span>' +
+              '<span class="tag tag--muted">' + T('不可达', 'Unreachable') + '</span>' +
+            '</div>' +
+            '<div class="egress-card__ip mono dim">—</div>' +
+          '</div>'
+        );
+      }
+      okCount++;
+      var isAiUnsupported = r.isAi && r.country && AI_UNSUPPORTED_REGIONS[r.country];
+      var isMixed = !!mixedFamilies[r.family];
+      var isDifferent = r.ip !== baseIp && (!r.subnet || r.ip !== baseIp.split('.').slice(0, 3).join('.') + '.0');
+      var statusCls = 'is-match';
+      var badgeCls = 'tag--ok';
+      var badgeText = T('同出口', 'Same exit');
+
+      if (isAiUnsupported) {
+        unsupportedCount++;
+        statusCls = 'is-unsupported';
+        badgeCls = 'tag--leak';
+        badgeText = T('AI 不支持地区', 'AI Unsupported');
+      } else if (isMixed) {
+        mixedCount++;
+        statusCls = 'is-mixed';
+        badgeCls = 'tag--warn';
+        badgeText = T('同服务分叉', 'Mixed');
+      } else if (isDifferent) {
+        routedCount++;
+        statusCls = 'is-routed';
+        badgeCls = 'tag--info';
+        badgeText = T('已分流', 'Routed');
+      }
+
+      var metaParts = [];
+      if (r.country) metaParts.push(r.country);
+      if (r.colo) metaParts.push(r.colo);
+      if (r.ms) metaParts.push(r.ms + 'ms');
+
+      var ipDisplay = r.subnet || r.ip;
+      var maskKind = r.subnet ? 'cidr' : 'ip';
+      return (
+        '<div class="egress-card ' + statusCls + '">' +
+          '<div class="egress-card__head">' +
+            '<span class="egress-card__name">' + esc(label) + '</span>' +
+            '<span class="tag ' + badgeCls + '">' + esc(badgeText) + '</span>' +
+          '</div>' +
+          '<div class="egress-card__ip mono" data-mask-kind="' + maskKind + '">' + esc(ipDisplay) + '</div>' +
+          '<div class="egress-card__meta dim mono">' + esc(metaParts.join(' · ') || baseCc || '—') + '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    if (sumEl) {
+      if (okCount === 0) {
+        sumEl.innerHTML = '<span class="tag tag--muted">' + T('浏览器拦截或均不可达（不影响评分）', 'Blocked or unreachable from browser') + '</span>';
+      } else if (unsupportedCount > 0) {
+        sumEl.innerHTML = '<span class="tag tag--leak">' + T('存在 AI 受限地区出口（' + unsupportedCount + ' 项）', 'AI-restricted exit detected (' + unsupportedCount + ')') + '</span>';
+      } else if (mixedCount > 0) {
+        sumEl.innerHTML = '<span class="tag tag--warn">' + T('检测到同服务多出口混流（Mixed），易触发会话风控', 'Mixed exits within same service — may trigger session checks') + '</span>';
+      } else if (routedCount > 0) {
+        sumEl.innerHTML = '<span class="tag tag--info">' + T('已启用分流（Routed · 信息提示，不扣分）', 'Split-routed cleanly (informational, no penalty)') + '</span>';
+      } else {
+        sumEl.innerHTML = '<span class="tag tag--ok">' + T('各站出口与当前 IP 一致', 'All reachable sites share this exit') + '</span>';
+      }
+    }
+
+    applyMask(gridEl);
+  }
+
+  function runPerSiteEgressProbes(panel, info, opts) {
+    var options = opts || {};
+    var forceFresh = !!options.fresh;
+    var cachedResults = !forceFresh && Array.isArray(options.cachedResults) && options.cachedResults.length ? options.cachedResults : null;
     var box = panel.querySelector('[data-egress-split]');
     var sumEl = panel.querySelector('[data-egress-summary]');
     var gridEl = panel.querySelector('[data-egress-grid]');
     if (!box || !gridEl || !info || !info.ip) return;
 
-    if (lastEgressProbeIp === info.ip && !box.hidden && gridEl.children.length > 0) return;
-    lastEgressProbeIp = info.ip;
+    if (!forceFresh && lastEgressProbeIp === info.ip && !box.hidden && gridEl.children.length > 0) return;
 
     if (egressAbortCtrl) {
       try { egressAbortCtrl.abort(); } catch (e) {}
+      egressAbortCtrl = null;
     }
+
+    if (cachedResults) {
+      lastEgressProbeIp = info.ip;
+      renderEgressResults(box, sumEl, gridEl, info, cachedResults);
+      return;
+    }
+
+    lastEgressProbeIp = info.ip;
     egressAbortCtrl = new AbortController();
     var signal = egressAbortCtrl.signal;
 
@@ -508,8 +733,6 @@
       );
     }).join('');
 
-    var baseIp = info.ip;
-    var baseCc = (info.countryCode || '').toUpperCase();
     var promises = cfDefs.map(function (d) { return probeCfTraceSite(d, signal); }).concat([
       probeGoogleEcs(signal),
       probeFastNetflix(signal),
@@ -518,105 +741,8 @@
 
     Promise.all(promises).then(function (results) {
       if (signal.aborted || !gridEl.isConnected) return;
-
-      /* 同一服务家族内出口分叉检测（如 ChatGPT Web vs OpenAI API 或 Claude Web vs Anthropic API） */
-      var familyMap = {};
-      results.forEach(function (r) {
-        if (!r.ok || !r.family) return;
-        if (!familyMap[r.family]) familyMap[r.family] = [];
-        familyMap[r.family].push(r);
-      });
-      var mixedFamilies = {};
-      Object.keys(familyMap).forEach(function (fam) {
-        var list = familyMap[fam];
-        if (list.length < 2) return;
-        var ips = {};
-        var ccs = {};
-        list.forEach(function (item) {
-          if (item.ip) ips[item.ip] = true;
-          if (item.country) ccs[item.country] = true;
-        });
-        if (Object.keys(ips).length > 1 || Object.keys(ccs).length > 1) {
-          mixedFamilies[fam] = true;
-        }
-      });
-
-      var okCount = 0;
-      var routedCount = 0;
-      var mixedCount = 0;
-      var unsupportedCount = 0;
-
-      gridEl.innerHTML = results.map(function (r) {
-        if (!r.ok) {
-          return (
-            '<div class="egress-card is-fail">' +
-              '<div class="egress-card__head">' +
-                '<span class="egress-card__name">' + esc(r.label) + '</span>' +
-                '<span class="tag tag--muted">' + T('不可达', 'Unreachable') + '</span>' +
-              '</div>' +
-              '<div class="egress-card__ip mono dim">—</div>' +
-            '</div>'
-          );
-        }
-        okCount++;
-        var isAiUnsupported = r.isAi && r.country && AI_UNSUPPORTED_REGIONS[r.country];
-        var isMixed = !!mixedFamilies[r.family];
-        var isDifferent = r.ip !== baseIp && (!r.subnet || r.ip !== baseIp.split('.').slice(0, 3).join('.') + '.0');
-        var statusCls = 'is-match';
-        var badgeCls = 'tag--ok';
-        var badgeText = T('同出口', 'Same exit');
-
-        if (isAiUnsupported) {
-          unsupportedCount++;
-          statusCls = 'is-unsupported';
-          badgeCls = 'tag--leak';
-          badgeText = T('AI 不支持地区', 'AI Unsupported');
-        } else if (isMixed) {
-          mixedCount++;
-          statusCls = 'is-mixed';
-          badgeCls = 'tag--warn';
-          badgeText = T('同服务分叉', 'Mixed');
-        } else if (isDifferent) {
-          routedCount++;
-          statusCls = 'is-routed';
-          badgeCls = 'tag--info';
-          badgeText = T('已分流', 'Routed');
-        }
-
-        var metaParts = [];
-        if (r.country) metaParts.push(r.country);
-        if (r.colo) metaParts.push(r.colo);
-        if (r.ms) metaParts.push(r.ms + 'ms');
-
-        var ipDisplay = r.subnet || r.ip;
-        var maskKind = r.subnet ? 'cidr' : 'ip';
-        return (
-          '<div class="egress-card ' + statusCls + '">' +
-            '<div class="egress-card__head">' +
-              '<span class="egress-card__name">' + esc(r.label) + '</span>' +
-              '<span class="tag ' + badgeCls + '">' + esc(badgeText) + '</span>' +
-            '</div>' +
-            '<div class="egress-card__ip mono" data-mask-kind="' + maskKind + '">' + esc(ipDisplay) + '</div>' +
-            '<div class="egress-card__meta dim mono">' + esc(metaParts.join(' · ') || baseCc || '—') + '</div>' +
-          '</div>'
-        );
-      }).join('');
-
-      if (sumEl) {
-        if (okCount === 0) {
-          sumEl.innerHTML = '<span class="tag tag--muted">' + T('浏览器拦截或均不可达（不影响评分）', 'Blocked or unreachable from browser') + '</span>';
-        } else if (unsupportedCount > 0) {
-          sumEl.innerHTML = '<span class="tag tag--leak">' + T('存在 AI 受限地区出口（' + unsupportedCount + ' 项）', 'AI-restricted exit detected (' + unsupportedCount + ')') + '</span>';
-        } else if (mixedCount > 0) {
-          sumEl.innerHTML = '<span class="tag tag--warn">' + T('检测到同服务多出口混流（Mixed），易触发会话风控', 'Mixed exits within same service — may trigger session checks') + '</span>';
-        } else if (routedCount > 0) {
-          sumEl.innerHTML = '<span class="tag tag--info">' + T('已启用分流（Routed · 信息提示，不扣分）', 'Split-routed cleanly (informational, no penalty)') + '</span>';
-        } else {
-          sumEl.innerHTML = '<span class="tag tag--ok">' + T('各站出口与当前 IP 一致', 'All reachable sites share this exit') + '</span>';
-        }
-      }
-
-      applyMask(gridEl);
+      saveEnvCache(info.ip, { egress: results });
+      renderEgressResults(box, sumEl, gridEl, info, results);
     });
   }
 
@@ -704,10 +830,24 @@
   var onReport = function (ev) {
     var detail = ev && ev.detail;
     if (!detail || !detail.info) return;
-    recordLookup(detail.info);
-    renderEnvCheck(detail.info, !!detail.isSelf);
+    if (!detail.restored) {
+      recordLookup(detail.info);
+    }
+    renderEnvCheck(detail.info, !!detail.isSelf, { fresh: !!detail.fresh });
   };
   window.addEventListener('judgeip:report', onReport);
+
+  var onManualRefresh = function (ev) {
+    var detail = ev && ev.detail ? ev.detail : {};
+    if (egressAbortCtrl) {
+      try { egressAbortCtrl.abort(); } catch (e) {}
+      egressAbortCtrl = null;
+    }
+    lastEgressProbeIp = '';
+    if (detail.ip) clearEnvCache(detail.ip);
+    if (detail.visitorIp) clearEnvCache(detail.visitorIp);
+  };
+  window.addEventListener('judgeip:manual-refresh', onManualRefresh);
 
   var onMaskChange = function () {
     applyMask(document.getElementById('ip-history-panel'));
@@ -721,14 +861,17 @@
       egressAbortCtrl = null;
     }
     window.removeEventListener('judgeip:report', onReport);
+    window.removeEventListener('judgeip:manual-refresh', onManualRefresh);
     window.removeEventListener('judgeip:mask-change', onMaskChange);
     document.removeEventListener('judgeip:before-swap', onBeforeSwap);
   };
   document.addEventListener('judgeip:before-swap', onBeforeSwap);
 
-  /* 若 ip-search.js 在本脚本执行前已通过浏览器后退同步恢复了结果，立即补刷历史、体检与修复建议 */
+  /* 若 ip-search.js 在本脚本执行前已同步恢复了结果，立即补刷体检与修复建议（命中缓存时不重跑探测） */
   if (window.__judgeipLastReport && window.__judgeipLastReport.info &&
       window.__judgeipLastReport.url === (window.location.pathname + window.location.search)) {
-    renderEnvCheck(window.__judgeipLastReport.info, !!window.__judgeipLastReport.isSelf);
+    renderEnvCheck(window.__judgeipLastReport.info, !!window.__judgeipLastReport.isSelf, {
+      fresh: !!window.__judgeipLastReport.fresh
+    });
   }
 })();

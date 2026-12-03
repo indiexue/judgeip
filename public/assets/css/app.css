@@ -1257,12 +1257,8 @@ main:focus {
   margin-inline-start: auto;
 }
 
-.eyebrow-tag {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-mute);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.hero-box__status[hidden] {
+  display: none;
 }
 
 .hero-back {
@@ -1681,7 +1677,7 @@ main:focus {
   border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
 }
 
-/* 加载期间保留 IP 顶条与「当前出口」状态行，隐藏尚未求值的徽章、评分与归属明细。
+/* 加载期间保留 IP 顶条，隐藏尚未求值的徽章、评分与归属明细。
    徽章区骨架跟随整条徽章容器，不单独留空位。 */
 .hero-box.is-loading .hero-box__pills,
 .hero-box.is-loading [data-field="gradeBadge"],
@@ -4866,6 +4862,22 @@ main:focus {
   line-height: 1;
   vertical-align: middle;
   cursor: help;
+  user-select: none;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+.micro-badge[data-tip]:hover,
+.micro-badge[data-tip]:focus-visible {
+  transform: scale(1.1);
+  filter: brightness(1.06);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+[data-tip]:not(.micro-badge) {
+  cursor: help;
+}
+[data-tip]:not(.micro-badge):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .micro-badge--conflict {
   background: var(--badge-red-bg);
@@ -4879,6 +4891,64 @@ main:focus {
 }
 .badge--conflict {
   border: 1px solid color-mix(in srgb, var(--badge-red-fg) 35%, transparent);
+}
+
+/* Floating instant tooltip for [data-tip] */
+.jip-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1200;
+  max-width: min(290px, calc(100vw - 20px));
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #18181b;
+  color: #fafafa;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.jip-tooltip[hidden] {
+  display: none;
+}
+.jip-tooltip.is-open {
+  opacity: 1;
+  transform: translateY(0);
+}
+.jip-tooltip::after {
+  content: '';
+  position: absolute;
+  left: var(--tip-arrow-x, 50%);
+  width: 8px;
+  height: 8px;
+  background: #18181b;
+  transform: translateX(-50%) rotate(45deg);
+}
+.jip-tooltip[data-placement="top"]::after {
+  bottom: -4px;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.jip-tooltip[data-placement="bottom"]::after {
+  top: -4px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+[data-theme="dark"] .jip-tooltip {
+  background: #27272a;
+  color: #f4f4f5;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+[data-theme="dark"] .jip-tooltip::after {
+  background: #27272a;
 }
 
 /* Proportional dual-color mixTag pill (Residential vs Datacenter) */

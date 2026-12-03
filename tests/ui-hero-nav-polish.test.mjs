@@ -68,7 +68,13 @@ function createHarness(lang = 'zh') {
     '[data-field="cliCmd"]',
     '[data-field="score"]',
     '[data-field="gradeBadge"]',
-    '[data-field="heroReasons"]'
+    '[data-field="heroReasons"]',
+    '[data-field="heroStatusWrap"]',
+    '[data-field="backMyIp"]',
+    '[data-field="ipType"]',
+    '[data-field="factors"]',
+    '[data-field="riskTiles"]',
+    '[data-field="sharingSubnet"]'
   ];
   for (const sel of selectors) bySelector.set(sel, createElement('div'));
   bySelector.set('[data-ip-search-form]', createElement('form'));
@@ -198,4 +204,60 @@ test('Item 3: SiteStatsBar is moved to footer and top navbar is trimmed to 6 top
   assert.match(layoutAstro, /isLeakActive = \[[^\]]*'\/check'/);
   assert.match(layoutAstro, /isToolsActive = \[[^\]]*'\/claude'[^\]]*'\/gpt'[^\]]*'\/ai'/);
   assert.match(css, /scrollbar-width:\s*none/);
+});
+
+test('Hero top strip removes eyebrowTag ("当前出口") and hides heroStatusWrap in self-IP mode', () => {
+  assert.ok(!homeAstro.includes('eyebrowTag'), 'SSR hero must not render eyebrowTag');
+  assert.ok(!homeAstro.includes('eyebrow-tag'), 'SSR hero must not use .eyebrow-tag');
+  assert.ok(!css.includes('.eyebrow-tag'), 'CSS should remove unused .eyebrow-tag rule');
+  assert.match(homeAstro, /class="hero-box__status" data-field="heroStatusWrap" hidden=\{isSelf\}/);
+  assert.match(css, /\.hero-box__status\[hidden\]\s*\{\s*display:\s*none;/);
+
+  const { applyReport, bySelector } = createHarness('zh');
+  const statusWrap = bySelector.get('[data-field="heroStatusWrap"]');
+  const backMyIp = bySelector.get('[data-field="backMyIp"]');
+
+  applyReport({ ip: '1.2.3.4', version: 4, score: 82, grade: 'A', hasThreat: false, isBogon: false, factors: [] }, true);
+  assert.equal(statusWrap.hidden, true);
+  assert.equal(backMyIp.hidden, true);
+
+  applyReport({ ip: '8.8.8.8', version: 4, score: 70, grade: 'B', hasThreat: false, isBogon: false, factors: [] }, false);
+  assert.equal(statusWrap.hidden, false);
+  assert.equal(backMyIp.hidden, false);
+});
+
+test('Micro-badges (?/!) and explanatory pills use interactive [data-tip] floating tooltip', () => {
+  assert.match(homeAstro, /class="micro-badge micro-badge--uncertain"[\s\S]*data-tip=/);
+  assert.match(homeAstro, /class="mix-pill"[\s\S]*data-tip=/);
+  assert.match(appJs, /id = 'jip-tooltip'/);
+  assert.match(appJs, /closest\('\[data-tip\]'\)/);
+  assert.match(appJs, /anchor\.closest\('summary'\)/);
+  assert.match(css, /\.jip-tooltip\s*\{/);
+  assert.match(css, /\.micro-badge\[data-tip\]:hover/);
+
+  const { applyReport, bySelector } = createHarness('zh');
+  applyReport({
+    ip: '203.0.113.5',
+    version: 4,
+    score: 88,
+    grade: 'A',
+    ipTypeTone: 'green',
+    ipTypeLabel: '家庭宽带',
+    typeMix: { uncertain: true, split: true, resPct: 60, dcPct: 40, label: '60% 住宅 / 40% 机房', labelEn: '60% Res / 40% DC' },
+    asnConflict: { summary: 'PeeringDB 声明与机房库冲突', summaryEn: 'PeeringDB conflicts with hosting feed' },
+    isDualIsp: true,
+    asnTrust: { relief: 0.2, basis: '低机器人占比', basisEn: 'Low bot ratio' },
+    deviceSharing: { tier: 'unobserved', tone: 'muted', label: '共享未观测', labelEn: 'Unobserved', note: '暂未观测到设备共享记录', noteEn: 'No sharing observed' },
+    hasThreat: false,
+    isBogon: false,
+    factors: [{ label: '网络类型', status: '家宽', tone: 'ok', delta: 0, badge: 'uncertain', evidence: [] }],
+    riskChecks: [{ label: '代理检测', status: '未命中', tone: 'ok', badge: 'uncertain' }]
+  }, true);
+
+  const ipTypeHtml = bySelector.get('[data-field="ipType"]').innerHTML;
+  assert.match(ipTypeHtml, /class="micro-badge micro-badge--uncertain" tabindex="0" data-tip="多库类型判定存在分歧或样本偏少"/);
+  assert.ok(!ipTypeHtml.includes('title="'), 'data-tip pills must not also set native title');
+  assert.match(bySelector.get('[data-field="sharingSubnet"]').innerHTML, /data-tip="暂未观测到设备共享记录"/);
+  assert.match(bySelector.get('[data-field="factors"]').innerHTML, /class="micro-badge micro-badge--uncertain" tabindex="0" data-tip="多库分歧或样本不足"/);
+  assert.match(bySelector.get('[data-field="riskTiles"]').innerHTML, /class="micro-badge micro-badge--uncertain" tabindex="0" data-tip="未观测到记录或样本不足"/);
 });

@@ -218,7 +218,11 @@
       .replace(/"/g, '&quot;');
   }
 
-  function refreshMultiGeoForIp(v4) {
+  function refreshMultiGeoForIp(v4, forceFresh) {
+    if (window.JudgeGeo && typeof window.JudgeGeo.refresh === 'function') {
+      window.JudgeGeo.refresh({ ip: v4, isSelf: false, force: !!forceFresh });
+      return;
+    }
     var geoSec = document.querySelector('[data-geo]');
     if (!geoSec) return;
     geoSec.setAttribute('data-ip', v4);
@@ -612,11 +616,142 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
   /* 若连接时是 IPv6，无需等待 1500ms，立即在首帧就去拿公网 IPv4 并替换主卡片！ */
   var initialIsV6 = visibleIp !== '' && P.isIPv6(visibleIp);
 
-  function start() {
+  var HOMENET_CACHE_KEY = 'judgeip_homenet_cache_v1';
+  var HOMENET_CACHE_MAX = 4;
+  var runSeq = 0;
+
+  function normalizeIpKey(ip) {
+    var raw = String(ip || '').trim().toLowerCase();
+    if (!raw) return '';
+    var mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(raw);
+    if (mapped) return mapped[1];
+    if (raw.indexOf(':') === -1) return raw;
+    var halves = raw.split('::');
+    var head = halves[0] ? halves[0].split(':') : [];
+    var tail = halves.length > 1 && halves[1] ? halves[1].split(':') : [];
+    var fill = [];
+    if (halves.length > 1) {
+      for (var n = head.length + tail.length; n < 8; n++) fill.push('0');
+    }
+    return head.concat(fill, tail).map(function (g) { return ('0000' + g).slice(-4); }).join(':');
+  }
+
+  function getHomenetStorage() {
+    try { if (window.localStorage) return window.localStorage; } catch (e) {}
+    try { if (window.sessionStorage) return window.sessionStorage; } catch (e) {}
+    return null;
+  }
+
+  function readHomenetCacheMap() {
+    var store = getHomenetStorage();
+    if (!store) return {};
+    try {
+      var raw = store.getItem(HOMENET_CACHE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeHomenetCacheMap(map) {
+    var store = getHomenetStorage();
+    if (!store) return;
+    try {
+      store.setItem(HOMENET_CACHE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function loadHomenetCache(ip) {
+    var key = normalizeIpKey(ip);
+    if (!key) return null;
+    var map = readHomenetCacheMap();
+    var entry = map[key];
+    return entry && typeof entry === 'object' ? entry : null;
+  }
+
+  function saveHomenetCache(ip, patch) {
+    var key = normalizeIpKey(ip);
+    if (!key) return;
+    var map = readHomenetCacheMap();
+    var prev = map[key] && typeof map[key] === 'object' ? map[key] : {};
+    var next = {
+      v4: patch.v4 !== undefined ? patch.v4 : (prev.v4 !== undefined ? prev.v4 : null),
+      v6: patch.v6 !== undefined ? patch.v6 : (prev.v6 !== undefined ? prev.v6 : null),
+      trace: patch.trace !== undefined ? patch.trace : (prev.trace !== undefined ? prev.trace : null),
+      traceFailed: patch.traceFailed !== undefined ? patch.traceFailed : !!prev.traceFailed,
+      savedAt: Date.now()
+    };
+    map[key] = next;
+    var keys = Object.keys(map).filter(function (k) { return map[k] && typeof map[k].savedAt === 'number'; });
+    keys.sort(function (a, b) { return (map[b].savedAt || 0) - (map[a].savedAt || 0); });
+    var trimmed = {};
+    for (var i = 0; i < Math.min(keys.length, HOMENET_CACHE_MAX); i++) {
+      trimmed[keys[i]] = map[keys[i]];
+    }
+    writeHomenetCacheMap(trimmed);
+  }
+
+  function clearHomenetCache(ip) {
+    var key = normalizeIpKey(ip);
+    if (!key) return;
+    var map = readHomenetCacheMap();
+    if (map[key]) {
+      delete map[key];
+      writeHomenetCacheMap(map);
+    }
+  }
+
+  function hasPromotedMainCard(v4) {
+    if (!v4) return false;
+    var last = window.__judgeipLastReport;
+    if (last && last.isSelf && last.info && normalizeIpKey(last.info.ip) === normalizeIpKey(v4)) {
+      return true;
+    }
+    var curEl = document.getElementById('current-ip');
+    var cur = curEl ? (curEl.getAttribute('data-mask-raw') || curEl.getAttribute('data-copy-value') || curEl.textContent || '').trim() : '';
+    return !!cur && normalizeIpKey(cur) === normalizeIpKey(v4);
+  }
+
+  function restoreFromCache(entry) {
+    if (!entry || !root.isConnected) return false;
+    var seq = ++runSeq;
+    ipNodes = [];
+    renderAddress('v4', entry.v4 || null);
+    renderAddress('v6', entry.v6 || null);
+    renderFamily(entry.v4 || null, entry.v6 || null);
+    if (entry.v4 && initialIsV6 && !hasPromotedMainCard(entry.v4)) {
+      promoteIpv4ToMainCard(entry.v4);
+    }
+    if (entry.trace) {
+      P.iata(iataUrl).then(function (colos) {
+        if (seq !== runSeq || !root.isConnected) return;
+        renderTrace(entry.trace, colos);
+      });
+    } else if (entry.traceFailed || !traceHost) {
+      renderTraceFailure(null);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  function start(forceFresh) {
+    if (!root.isConnected) return;
+    if (!forceFresh && visibleIp) {
+      var cached = loadHomenetCache(visibleIp);
+      if (cached && (cached.trace || cached.traceFailed || !traceHost) && restoreFromCache(cached)) {
+        return;
+      }
+    }
+    var seq = ++runSeq;
+    ipNodes = [];
     var colosReady = P.iata(iataUrl);
 
     var v4Promise = lookupChain(endpoints.v4, V4, 0).then(function (ip) {
-      if (ip && initialIsV6) {
+      if (seq !== runSeq || !root.isConnected) return ip;
+      if (ip && initialIsV6 && (forceFresh || !hasPromotedMainCard(ip))) {
         promoteIpv4ToMainCard(ip);
       }
       renderAddress('v4', ip);
@@ -624,37 +759,82 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     });
 
     var v6Promise = lookupChain(endpoints.v6, V6, 0).then(function (ip) {
+      if (seq !== runSeq || !root.isConnected) return ip;
       renderAddress('v6', ip);
       return ip;
     });
 
     Promise.all([v4Promise, v6Promise]).then(function (pair) {
+      if (seq !== runSeq || !root.isConnected) return;
       renderFamily(pair[0], pair[1]);
+      if (visibleIp) {
+        saveHomenetCache(visibleIp, { v4: pair[0] || null, v6: pair[1] || null });
+      }
     });
 
     if (!traceHost) {
       renderTraceFailure(null);
+      if (visibleIp) saveHomenetCache(visibleIp, { trace: null, traceFailed: true });
       return;
     }
     P.trace(traceHost, TIMEOUT).then(function (result) {
       return colosReady.then(function (colos) {
+        if (seq !== runSeq || !root.isConnected) return;
         renderTrace(result.data, colos);
+        if (visibleIp) saveHomenetCache(visibleIp, { trace: result.data, traceFailed: false });
       });
-    }).catch(renderTraceFailure);
+    }).catch(function (failure) {
+      if (seq !== runSeq || !root.isConnected) return;
+      renderTraceFailure(failure);
+      if (visibleIp) saveHomenetCache(visibleIp, { trace: null, traceFailed: true });
+    });
+  }
+
+  var onManualRefresh = function (event) {
+    if (!root.isConnected) return;
+    var detail = (event && event.detail) || {};
+    if (detail.isSelf === false) return;
+    clearHomenetCache(visibleIp);
+    start(true);
+  };
+  window.addEventListener('judgeip:manual-refresh', onManualRefresh);
+
+  var loadTimer = null;
+  var go = null;
+  var cleanupHomenet = function () {
+    runSeq++;
+    if (loadTimer) {
+      window.clearTimeout(loadTimer);
+      loadTimer = null;
+    }
+    if (go) {
+      window.removeEventListener('load', go);
+    }
+    window.removeEventListener('judgeip:manual-refresh', onManualRefresh);
+    document.removeEventListener('judgeip:before-swap', cleanupHomenet);
+  };
+  document.addEventListener('judgeip:before-swap', cleanupHomenet);
+
+  /* 同 IP 已缓存时立即恢复，无需等待 load 事件或 800ms 延迟 */
+  if (visibleIp) {
+    var bootCached = loadHomenetCache(visibleIp);
+    if (bootCached && (bootCached.trace || bootCached.traceFailed || !traceHost) && restoreFromCache(bootCached)) {
+      return;
+    }
   }
 
   if (initialIsV6) {
-    start();
+    start(false);
   } else if (document.readyState === 'complete') {
-    start();
+    start(false);
   } else {
     var settled = false;
-    var go = function () {
+    go = function () {
       if (settled) return;
       settled = true;
-      start();
+      start(false);
     };
     window.addEventListener('load', go);
-    window.setTimeout(go, 800);
+    loadTimer = window.setTimeout(go, 800);
   }
 })();
