@@ -66,7 +66,7 @@ export const GUIDES: GuideMeta[] = [
     tools: [
       { path: '/claude', labelZh: 'Claude 10 项风控体检', labelEn: 'Claude 10-Signal Check', descZh: '逐项扫描出口地区、IP 纯净度、时区、语言与 WebRTC', descEn: 'Scores exit region, IP type, time zone, language and WebRTC' },
       { path: '/ai', labelZh: 'AI 解锁检测', labelEn: 'AI Access Check', descZh: '对比 claude.ai、console.anthropic.com 与 api.anthropic.com 出口是否一致', descEn: 'Verifies consistent exits across claude.ai and api.anthropic.com' },
-      { path: '/leak', labelZh: 'DNS / WebRTC 泄漏检测', labelEn: 'DNS / WebRTC Leak Test', descZh: '排查真实 IP 与国内 DNS 泄漏', descEn: 'Detects real IP and local DNS leakage' },
+      { path: '/check', labelZh: '环境体检（DNS / WebRTC 泄漏）', labelEn: 'Env Checkup (DNS / WebRTC)', descZh: '一次排查 WebRTC 真实 IP、国内 DNS 与时区语言泄漏', descEn: 'Detects WebRTC real IP, local DNS and locale leakage together' },
     ],
     relatedSlugs: ['ip-timezone-language-mismatch', 'proxy-split-routing-ai-cli', 'residential-vs-hosting'],
   },
@@ -121,8 +121,9 @@ export const GUIDES: GuideMeta[] = [
     datePublished: '2026-11-30',
     dateModified: '2026-11-30',
     tools: [
-      { path: '/leak', labelZh: 'DNS / WebRTC 泄漏检测', labelEn: 'DNS / WebRTC Leak Test', descZh: '实测 STUN 候选 IP、权威 DNS 出口与 IPv4/IPv6 双栈', descEn: 'Probes STUN ICE candidates, DNS resolver egress and IPv4/IPv6' },
-      { path: '/dns', labelZh: 'DNS 记录查询', labelEn: 'DNS Lookup', descZh: '对比域名解析结果与 DoH 权威记录', descEn: 'Inspects A/AAAA/TXT records via DoH' },
+      { path: '/dnsleak', labelZh: 'DNS 泄漏检测', labelEn: 'DNS Leak Test', descZh: '检测递归解析器归属地、ASN 与跨区泄漏', descEn: 'Probes recursive DNS resolver egress, ASN and region leaks' },
+      { path: '/webrtc', labelZh: 'WebRTC 泄漏检测', labelEn: 'WebRTC Leak Test', descZh: '实测 STUN 反射公网 IP 与局域网候选地址', descEn: 'Probes STUN server-reflexive public and local ICE candidates' },
+      { path: '/dns-tools', labelZh: 'DNS 记录查询', labelEn: 'DNS Lookup', descZh: '对比域名解析结果与 DoH 权威记录', descEn: 'Inspects A/AAAA/TXT records via DoH' },
     ],
     relatedSlugs: ['ip-timezone-language-mismatch', 'proxy-split-routing-ai-cli', 'claude-ban-network-signals'],
   },

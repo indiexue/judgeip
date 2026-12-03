@@ -1,84 +1,107 @@
 import type { APIRoute } from 'astro';
-import { localePath } from '../lib/i18n';
+import { KNOWN_ASN_PROFILES } from '../lib/asn-intelligence';
 import { GUIDES } from '../lib/guides';
+import { localePath } from '../lib/i18n';
 
-const GUIDE_ROUTES = GUIDES.map((g) => `/guides/${g.slug}`);
+interface SitemapEntry {
+  path: string;
+  changefreq: 'daily' | 'weekly' | 'monthly';
+  priority: string;
+  lastmod?: string;
+}
 
-// 标杆 ASN 详情页：均具备完整静态档案 + BGP/RDAP 实时分析，优先收录覆盖大厂云、三网、家宽与典型 VPN/机房
-const FEATURED_ASN_ROUTES = [
-  '/asn/15169', // Google
-  '/asn/13335', // Cloudflare
-  '/asn/16509', // Amazon AWS
-  '/asn/4134',  // China Telecom
-  '/asn/4837',  // China Unicom
-  '/asn/9808',  // China Mobile
-  '/asn/7922',  // Comcast Residential
-  '/asn/4713',  // NTT OCN
-  '/asn/14061', // DigitalOcean
-  '/asn/24940', // Hetzner
-  '/asn/16276', // OVHcloud
-  '/asn/9009',  // M247
-];
+const GUIDE_ENTRIES: SitemapEntry[] = GUIDES.map((g) => ({
+  path: `/guides/${g.slug}`,
+  changefreq: 'monthly',
+  priority: '0.8',
+  lastmod: g.dateModified || g.datePublished,
+}));
 
-const CORE_ROUTES = [
-  '/',
-  '/check',
-  '/claude',
-  '/ai',
-  '/gpt',
-  '/gemini',
-  '/platforms',
-  '/compare',
-  '/egress',
-  '/native-ip',
-  '/residential-ip',
-  '/tiktok-ip',
-  '/webrtc',
-  '/dnsleak',
-  '/cloudflare',
-  '/connectivity',
-  '/cdn',
-  '/split',
-  '/ping',
-  '/mtr',
-  '/speedtest',
-  '/dns-check',
-  '/video-check',
-  '/whois',
-  '/asn',
-  '/dns-tools',
-  '/ip-calc',
-  '/headers',
-  '/fingerprint',
-  '/card',
-  '/status',
-  '/tools',
-  '/scoring',
-  '/data',
-  '/api-docs',
-  '/privacy',
-  '/terms',
-  '/about',
-  '/contact',
-  '/pricing',
-  '/guides',
-  ...GUIDE_ROUTES,
-  ...FEATURED_ASN_ROUTES,
+// 所有精选高置信度 ASN 档案页（按 ASN 号升序），均具备静态档案 + BGP/RDAP 实时分析
+const CURATED_ASN_ENTRIES: SitemapEntry[] = Object.keys(KNOWN_ASN_PROFILES)
+  .map((k) => Number(k))
+  .filter((n) => Number.isFinite(n) && n > 0)
+  .sort((a, b) => a - b)
+  .map((asn) => ({
+    path: `/asn/${asn}`,
+    changefreq: 'monthly' as const,
+    priority: '0.6',
+  }));
+
+// 按内容定位分级权重，覆盖全站全部可收录页面（中英文双向 hreflang + x-default）
+const CORE_ENTRIES: SitemapEntry[] = [
+  // 首页
+  { path: '/', changefreq: 'daily', priority: '1.0' },
+
+  // 核心体检 & AI 风控高价值着陆页
+  { path: '/check', changefreq: 'daily', priority: '0.9' },
+  { path: '/claude', changefreq: 'daily', priority: '0.9' },
+  { path: '/ai', changefreq: 'daily', priority: '0.9' },
+  { path: '/gpt', changefreq: 'daily', priority: '0.9' },
+  { path: '/gemini', changefreq: 'daily', priority: '0.9' },
+  { path: '/platforms', changefreq: 'daily', priority: '0.9' },
+  { path: '/native-ip', changefreq: 'weekly', priority: '0.9' },
+  { path: '/residential-ip', changefreq: 'weekly', priority: '0.9' },
+  { path: '/tiktok-ip', changefreq: 'weekly', priority: '0.9' },
+  { path: '/guides', changefreq: 'weekly', priority: '0.9' },
+
+  // 泄漏排查 / 网络诊断 / 实用工具页
+  { path: '/batch', changefreq: 'weekly', priority: '0.8' },
+  { path: '/compare', changefreq: 'weekly', priority: '0.8' },
+  { path: '/egress', changefreq: 'weekly', priority: '0.8' },
+  { path: '/webrtc', changefreq: 'weekly', priority: '0.8' },
+  { path: '/dnsleak', changefreq: 'weekly', priority: '0.8' },
+  { path: '/cloudflare', changefreq: 'weekly', priority: '0.8' },
+  { path: '/connectivity', changefreq: 'weekly', priority: '0.8' },
+  { path: '/cdn', changefreq: 'weekly', priority: '0.8' },
+  { path: '/split', changefreq: 'weekly', priority: '0.8' },
+  { path: '/ping', changefreq: 'weekly', priority: '0.8' },
+  { path: '/mtr', changefreq: 'weekly', priority: '0.8' },
+  { path: '/speedtest', changefreq: 'weekly', priority: '0.8' },
+  { path: '/dns-check', changefreq: 'weekly', priority: '0.8' },
+  { path: '/video-check', changefreq: 'weekly', priority: '0.8' },
+  { path: '/whois', changefreq: 'weekly', priority: '0.8' },
+  { path: '/asn', changefreq: 'weekly', priority: '0.8' },
+  { path: '/dns-tools', changefreq: 'weekly', priority: '0.8' },
+  { path: '/ip-calc', changefreq: 'weekly', priority: '0.8' },
+  { path: '/headers', changefreq: 'weekly', priority: '0.8' },
+  { path: '/fingerprint', changefreq: 'weekly', priority: '0.8' },
+  { path: '/card', changefreq: 'weekly', priority: '0.7' },
+  { path: '/tools', changefreq: 'weekly', priority: '0.8' },
+
+  // 方法论 / 数据源 / API / 定价 / 状态
+  { path: '/scoring', changefreq: 'monthly', priority: '0.8' },
+  { path: '/data', changefreq: 'monthly', priority: '0.8' },
+  { path: '/api-docs', changefreq: 'monthly', priority: '0.8' },
+  { path: '/pricing', changefreq: 'monthly', priority: '0.7' },
+  { path: '/status', changefreq: 'daily', priority: '0.6' },
+
+  // 信任与法律页面
+  { path: '/about', changefreq: 'monthly', priority: '0.5' },
+  { path: '/contact', changefreq: 'monthly', priority: '0.5' },
+  { path: '/privacy', changefreq: 'monthly', priority: '0.4' },
+  { path: '/terms', changefreq: 'monthly', priority: '0.4' },
+
+  // 专题指南 & 精选 ASN 目录
+  ...GUIDE_ENTRIES,
+  ...CURATED_ASN_ENTRIES,
 ];
 
 export const GET: APIRoute = async () => {
-  /* 每个页面中英文各一条，用 xhtml:link 互相标注另一种语言。没有可靠的内容更新时间，所以不写 lastmod */
-  const urls = CORE_ROUTES.flatMap((path) => {
-    const zh = `https://judgeip.com${path}`;
-    const en = `https://judgeip.com${localePath(path, 'en')}`;
+  /* 每个页面中英文各一条，用 xhtml:link 互相标注 zh-CN / en / x-default；仅在具备真实编辑日期的指南页输出 lastmod */
+  const urls = CORE_ENTRIES.flatMap((entry) => {
+    const zh = `https://judgeip.com${entry.path}`;
+    const en = `https://judgeip.com${localePath(entry.path, 'en')}`;
     const alternates = `
     <xhtml:link rel="alternate" hreflang="zh-CN" href="${zh}"/>
-    <xhtml:link rel="alternate" hreflang="en" href="${en}"/>`;
+    <xhtml:link rel="alternate" hreflang="en" href="${en}"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${zh}"/>`;
+    const lastmodTag = entry.lastmod ? `\n    <lastmod>${entry.lastmod}</lastmod>` : '';
     return [zh, en].map(
       (loc) => `  <url>
-    <loc>${loc}</loc>${alternates}
-    <changefreq>daily</changefreq>
-    <priority>${path === '/' ? '1.0' : '0.8'}</priority>
+    <loc>${loc}</loc>${alternates}${lastmodTag}
+    <changefreq>${entry.changefreq}</changefreq>
+    <priority>${entry.priority}</priority>
   </url>`
     );
   }).join('\n');

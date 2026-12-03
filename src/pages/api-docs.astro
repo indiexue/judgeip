@@ -120,7 +120,12 @@ const toolArgs = (tool: (typeof MCP_TOOLS)[number]) => Object.keys(tool.inputSch
     'JudgeIP 的免密钥接口：curl judgeip.com/8.8.8.8 返回文本报告，/api/ipinfo 返回 JSON，/mcp 提供 MCP 服务。列出参数、返回字段、示例输出和限流规则。',
     'JudgeIP endpoints that need no key: curl judgeip.com/8.8.8.8 for a text report, /api/ipinfo for JSON and /mcp for an MCP server. Parameters, fields, sample output and rate limits.',
   )}
+  keywords={t(
+    '免费IP查询API,curl查IP,IP信誉JSON接口,MCP服务器,Claude MCP IP工具,免密钥IP接口,JudgeIP',
+    'free IP lookup API,curl IP check,IP reputation JSON API,MCP server,Claude MCP IP tool,keyless IP API,JudgeIP',
+  )}
   canonicalPath="/api-docs"
+  markdownPath="/api-docs.md"
   bodyClass="page-api-docs"
   currentLabel={t('API 文档', 'API docs')}
   activeNav="/api-docs"

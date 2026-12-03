@@ -19,10 +19,15 @@ const dimensions = [
 <IpcxLayout
   title={t('网络与浏览器环境体检 · JudgeIP', 'Network and browser checkup · JudgeIP')}
   description={t('检查 IP 类型、WebRTC 出口、DNS 解析地区、时区语言、浏览器自动化标记与 AI 服务连通性。', 'Check IP type, WebRTC exits, DNS resolver regions, timezone, language, browser automation flags and AI connectivity.')}
+  keywords={t(
+    '网络环境体检,WebRTC泄漏检测,DNS泄漏检测,浏览器指纹检测,代理伪装度检测,时区语言一致性,JudgeIP',
+    'network environment checkup,WebRTC leak test,DNS leak test,browser fingerprint check,proxy leak check,timezone mismatch test,JudgeIP',
+  )}
   canonicalPath="/check"
   bodyClass="page-check"
   currentLabel={t('环境体检', 'Checkup')}
   activeNav="/check"
+  includeWebApp={true}
   extraJs={['/assets/js/probe.js', '/assets/js/check.js']}
 >
   <section class="hero">

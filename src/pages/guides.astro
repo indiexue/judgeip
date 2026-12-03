@@ -36,15 +36,43 @@ const description = pick(
   '可亲自验证的网络排障与风控原理指南：住宅 vs 机房 IP、原生 vs 广播 IP、Claude 封号信号、ChatGPT/Gemini 地区不支持、WebRTC/DNS 泄漏与 AI CLI 代理排障。',
   'Verifiable engineering guides on residential vs hosting IPs, native vs broadcast ranges, Claude risk signals, ChatGPT & Gemini region lockouts, WebRTC/DNS leaks and terminal AI CLI routing.',
 );
+const guidesUrl = en ? 'https://judgeip.com/en/guides' : 'https://judgeip.com/guides';
+const guidesLd = [
+  {
+    '@type': 'CollectionPage',
+    '@id': `${guidesUrl}#collection`,
+    name: title,
+    description,
+    url: guidesUrl,
+    inLanguage: en ? 'en' : 'zh-CN',
+    numberOfItems: GUIDES.length,
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: GUIDES.map((g, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        url: en ? `https://judgeip.com/en/guides/${g.slug}` : `https://judgeip.com/guides/${g.slug}`,
+        name: t(g.titleZh, g.titleEn),
+      })),
+    },
+  },
+];
 ---
 
 <IpcxLayout
   title={title}
   description={description}
+  keywords={pick(
+    lang,
+    'IP排障指南,住宅IP与机房IP,原生IP与广播IP,Claude封号原因,ChatGPT地区不支持,WebRTC泄漏修复,DNS泄漏,JudgeIP',
+    'IP troubleshooting guides,residential vs hosting IP,native vs broadcast IP,Claude ban signals,ChatGPT region lockout,WebRTC DNS leak fix,JudgeIP',
+  )}
   canonicalPath="/guides"
+  markdownPath="/guides.md"
   bodyClass="page-guides"
   currentLabel={pick(lang, '深度指南', 'Guides')}
   activeNav="/guides"
+  extraLd={guidesLd}
   extraCss={["/assets/css/guides.css"]}
   extraJs={["/assets/js/guides.js"]}
 >
@@ -114,20 +142,10 @@ const description = pick(
         <strong>{t('Claude 10 项风控体检', 'Claude 10-Signal Check')}</strong>
         <span>{t('排查出口、IP 类型、时区、语言与 WebRTC 风险信号', 'Scores exit, IP type, time zone, language and WebRTC')}</span>
       </a>
-      <a class="guide-tool" href={href('/leak')}>
-        <strong>{t('DNS / WebRTC 泄漏检测', 'DNS / WebRTC Leak Test')}</strong>
-        <span>{t('检测 STUN 真实 IP、DNS 出口与 IPv4/IPv6 双栈泄漏', 'Detects STUN real-IP, DNS resolver and IPv6 leaks')}</span>
+      <a class="guide-tool" href={href('/check')}>
+        <strong>{t('DNS / WebRTC 泄漏与环境体检', 'DNS / WebRTC & Env Checkup')}</strong>
+        <span>{t('一次检测 STUN 真实 IP、DNS 出口与时区语言泄漏', 'Detects STUN real-IP, DNS resolver and locale leaks together')}</span>
       </a>
     </div>
   </section>
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: title,
-    description,
-    url: en ? 'https://judgeip.com/en/guides' : 'https://judgeip.com/guides',
-    inLanguage: en ? 'en' : 'zh-CN',
-    numberOfItems: GUIDES.length,
-  })} />
 </IpcxLayout>

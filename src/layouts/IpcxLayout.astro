@@ -2,9 +2,16 @@
 import { getLang, localePath, splitLocale, type Lang } from '../lib/i18n';
 import SiteStatsBar from '../components/SiteStatsBar.astro';
 
+interface BreadcrumbItem {
+  name: string;
+  path: string;
+}
+
 interface Props {
   title: string;
   description: string;
+  keywords?: string;
+  ogType?: 'website' | 'article';
   canonicalPath?: string;
   bodyClass: string;
   currentLabel: string;
@@ -14,11 +21,22 @@ interface Props {
   wideWrap?: boolean;
   /* 查询结果页设为 true，不进搜索索引 */
   noindex?: boolean;
+  /* 显式面包屑；省略时对非首页自动生成 [首页, currentLabel] */
+  breadcrumbs?: BreadcrumbItem[];
+  /* 是否在 @graph 中补充 WebApplication 结构化数据（首页与工具页建议开启） */
+  includeWebApp?: boolean;
+  appFeatures?: string[];
+  /* 附加进 @graph 的页面专属 Schema 节点（如 FAQPage / Article / TechArticle / CollectionPage） */
+  extraLd?: Record<string, unknown>[];
+  /* 对应的纯 Markdown AI 端点路径（如 /scoring.md），用于输出 rel="alternate" type="text/markdown" */
+  markdownPath?: string;
 }
 
 const {
   title,
   description,
+  keywords,
+  ogType = 'website',
   canonicalPath = '/',
   bodyClass,
   currentLabel,
@@ -27,6 +45,11 @@ const {
   extraJs = [],
   wideWrap = true,
   noindex = false,
+  breadcrumbs,
+  includeWebApp = false,
+  appFeatures,
+  extraLd = [],
+  markdownPath,
 } = Astro.props;
 
 /* 页面大多带有访客自己的 IP 和请求信息，HTML 一律不进共享缓存 */
@@ -162,6 +185,7 @@ const footCols = [
     title: t('查询与对比', 'Lookup & Tools'),
     links: [
       { path: '/compare', label: t('多 IP 对比', 'Compare IPs') },
+      { path: '/batch', label: t('批量 IP 筛查', 'Batch Screen') },
       { path: '/native-ip', label: t('原生 IP 检测', 'Native IP') },
       { path: '/residential-ip', label: t('住宅 IP 检测', 'Residential IP') },
       { path: '/tiktok-ip', label: t('TikTok IP 检测', 'TikTok IP') },
@@ -185,6 +209,7 @@ const footCols = [
       { path: '/scoring', label: t('评分规则', 'Scoring Rules') },
       { path: '/data', label: t('数据说明', 'Data Sources') },
       { path: '/api-docs', label: t('API 与 MCP', 'API & MCP') },
+      { path: '/pricing', label: t('AI 价格对比', 'AI Pricing') },
       { path: '/headers', label: t('HTTP 请求头', 'HTTP Headers') },
       { path: '/status', label: t('服务状态', 'Service Status') },
       { path: '/guides', label: t('深度指南', 'Guides') },
@@ -193,6 +218,119 @@ const footCols = [
     ],
   },
 ];
+
+const defaultKeywords = t(
+  'IP查询,IP纯净度检测,本机IP,原生IP,住宅IP,ASN查询,Claude风控检测,DNS泄露检测,WebRTC泄露,Whois查询,JudgeIP',
+  'IP lookup,IP reputation,my IP,native IP,residential IP,ASN lookup,Claude risk check,DNS leak test,WebRTC leak,Whois,JudgeIP',
+);
+const metaKeywords = keywords || defaultKeywords;
+const markdownAlternateUrl = markdownPath
+  ? `https://judgeip.com${localePath(markdownPath, lang)}`
+  : null;
+
+const siteRootUrl = en ? 'https://judgeip.com/en' : 'https://judgeip.com/';
+const orgId = 'https://judgeip.com/#organization';
+const siteId = 'https://judgeip.com/#website';
+const pageId = `${canonicalUrl}#webpage`;
+
+const crumbTrail: BreadcrumbItem[] = breadcrumbs
+  ? breadcrumbs
+  : basePath === '/'
+    ? [{ name: t('首页', 'Home'), path: '/' }]
+    : [
+        { name: t('首页', 'Home'), path: '/' },
+        { name: currentLabel, path: basePath },
+      ];
+
+const ldGraph: Record<string, unknown>[] = [
+  {
+    '@type': 'Organization',
+    '@id': orgId,
+    name: 'JudgeIP',
+    url: 'https://judgeip.com',
+    logo: {
+      '@type': 'ImageObject',
+      url: 'https://judgeip.com/favicon.svg',
+    },
+    sameAs: ['https://github.com/indiexue/judgeip'],
+  },
+  {
+    '@type': 'WebSite',
+    '@id': siteId,
+    name: 'JudgeIP',
+    url: siteRootUrl,
+    description: t(
+      '可验证的 IP 纯净度检测、原生与住宅 IP 识别、多库 GeoIP、AI 风控及网络泄漏诊断工具。',
+      'Verifiable IP reputation lookup, native & residential IP checks, multi-source GeoIP, AI risk and network leak diagnostics.',
+    ),
+    inLanguage: en ? 'en' : 'zh-CN',
+    publisher: { '@id': orgId },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: en ? 'https://judgeip.com/en?ip={search_term_string}' : 'https://judgeip.com/?ip={search_term_string}',
+      },
+      'query-input': 'required name=search_term_string',
+    },
+  },
+  {
+    '@type': 'WebPage',
+    '@id': pageId,
+    url: canonicalUrl,
+    name: title,
+    description,
+    inLanguage: en ? 'en' : 'zh-CN',
+    isPartOf: { '@id': siteId },
+    publisher: { '@id': orgId },
+    ...(crumbTrail.length > 0 ? { breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` } } : {}),
+  },
+];
+
+if (crumbTrail.length > 0 && !hideFromIndex) {
+  ldGraph.push({
+    '@type': 'BreadcrumbList',
+    '@id': `${canonicalUrl}#breadcrumb`,
+    itemListElement: crumbTrail.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      item: `https://judgeip.com${localePath(splitLocale(item.path).path, lang)}`,
+    })),
+  });
+}
+
+if (includeWebApp && !hideFromIndex) {
+  ldGraph.push({
+    '@type': 'WebApplication',
+    '@id': `${canonicalUrl}#application`,
+    name: title.replace(/\s*[·-]\s*JudgeIP$/, '') || 'JudgeIP',
+    url: canonicalUrl,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'All',
+    browserRequirements: 'Requires JavaScript',
+    description,
+    inLanguage: en ? 'en' : 'zh-CN',
+    publisher: { '@id': orgId },
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
+    ...(appFeatures && appFeatures.length > 0 ? { featureList: appFeatures } : {}),
+  });
+}
+
+if (extraLd.length > 0 && !hideFromIndex) {
+  for (const node of extraLd) {
+    ldGraph.push(node);
+  }
+}
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': ldGraph,
+};
 ---
 
 <!doctype html>
@@ -210,12 +348,13 @@ const footCols = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="keywords" content={t('IP查询,IP纯净度检测,本机IP,原生IP,ASN查询,DNS泄露检测,WebRTC泄露,Whois查询,JudgeIP', 'IP lookup,IP reputation,my IP,residential IP,ASN lookup,DNS leak test,WebRTC leak,Whois,JudgeIP')} />
+    <meta name="keywords" content={metaKeywords} />
     <meta name="robots" content={hideFromIndex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
     <link rel="alternate" hreflang="en" href={enUrl} />
     <link rel="alternate" hreflang="x-default" href={zhUrl} />
+    {markdownAlternateUrl && <link rel="alternate" type="text/markdown" href={markdownAlternateUrl} />}
     {googleVerification && <meta name="google-site-verification" content={googleVerification} />}
     {bingVerification && <meta name="msvalidate.01" content={bingVerification} />}
     <meta name="author" content="JudgeIP" />
@@ -223,7 +362,7 @@ const footCols = [
     <meta name="theme-color" content="#f7f8f7" data-light="#f7f8f7" data-dark="#09090b" />
     <meta name="format-detection" content="telephone=no" />
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content="JudgeIP" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
@@ -290,17 +429,7 @@ const footCols = [
     <script is:inline src="/assets/js/stats.js" defer></script>
     <script is:inline src="/assets/js/cmdk-lazy.js" data-cmdk-js="/assets/js/cmdk.js" data-cmdk-css="/assets/css/cmdk.css" defer></script>
     {extraJs.map((src) => <script is:inline src={src} defer></script>)}
-    <script
-      type="application/ld+json"
-      set:html={JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'WebSite',
-        name: 'JudgeIP',
-        url: en ? 'https://judgeip.com/en' : 'https://judgeip.com/',
-        description,
-        inLanguage: en ? 'en' : 'zh-CN',
-      })}
-    />
+    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   </head>
   <body class={bodyClass}>
     <!-- Google Tag Manager (noscript) -->

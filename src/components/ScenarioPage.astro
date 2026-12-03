@@ -14,13 +14,14 @@ interface Props {
   id: ScenarioId;
   title: string;
   description: string;
+  keywords?: string;
   heading: string;
   lede: string;
   /* 加一组「浏览器与这个 IP」的时区、语言对照，由 scenario.js 在浏览器里填 */
   device?: boolean;
 }
 
-const { id, title, description, heading, lede, device = false } = Astro.props;
+const { id, title, description, keywords, heading, lede, device = false } = Astro.props;
 const lang = getLang(Astro.locals);
 const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
@@ -54,10 +55,12 @@ if (info.isBogon) {
 <IpcxLayout
   title={title}
   description={description}
+  keywords={keywords}
   canonicalPath={scenario.path}
   bodyClass="page-scenario"
   currentLabel={heading}
   activeNav={scenario.path}
+  includeWebApp={true}
   extraJs={device ? ['/assets/js/scenario.js'] : []}
 >
   <section class="hero">

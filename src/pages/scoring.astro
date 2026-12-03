@@ -48,7 +48,12 @@ const examples = [
     `JudgeIP 的 IP 评分怎么算：从 ${SCORE_BASE} 分起，按网络类型、原生 IP、代理、黑名单和开放端口逐项加减，列出每一项的分值、判断依据和数据来源。`,
     `How JudgeIP scores an IP: start at ${SCORE_BASE}, then add or subtract for network type, native IP, proxy, blocklists and open ports. Every value, basis and data source is listed.`,
   )}
+  keywords={t(
+    'IP纯净度评分规则,IP风险评分算法,住宅IP评分,原生IP评分,代理扣分,DNSBL黑名单评分,JudgeIP',
+    'IP purity scoring rules,IP reputation algorithm,residential IP score,native IP score,proxy deduction,DNSBL scoring,JudgeIP',
+  )}
   canonicalPath="/scoring"
+  markdownPath="/scoring.md"
   bodyClass="page-scoring"
   currentLabel={t('评分规则', 'Scoring rules')}
   activeNav="/scoring"

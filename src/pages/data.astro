@@ -19,7 +19,12 @@ const timeout = (ms: number) => (ms > 0 ? `${(ms / 1000).toFixed(1)} s` : '—')
     'JudgeIP 报告里每个字段的数据来源、覆盖范围、更新频率和超时设置，以及查询结果缓存多久、有哪些已知的不准确之处。',
     'Where each field in a JudgeIP report comes from, what it covers, how fresh it is and how long it is cached, plus the known gaps.',
   )}
+  keywords={t(
+    'IP数据来源,多库IP定位,RIR RDAP,RIPEstat BGP,DNSBL黑名单,Shodan InternetDB,IPsum,JudgeIP',
+    'IP data sources,multi-database GeoIP,RIR RDAP,RIPEstat BGP,DNSBL blocklists,Shodan InternetDB,IPsum,JudgeIP',
+  )}
   canonicalPath="/data"
+  markdownPath="/data.md"
   bodyClass="page-data"
   currentLabel={t('数据来源', 'Data sources')}
   activeNav="/data"

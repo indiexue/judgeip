@@ -79,15 +79,33 @@ const description = pick(
   `检索全球 ${allProfiles.length} 个高频 ASN 自治系统画像，覆盖住宅宽带、移动蜂窝、云机房、商业 VPN 与 CDN 网络；支持按 ASN 编号直达任意全球自治系统的实时 BGP 与风控评估。`,
   `Browse ${allProfiles.length} curated global ASN profiles across residential ISPs, mobile carriers, cloud datacenters, commercial VPNs and CDNs, or jump directly to any ASN for live BGP and risk analysis.`,
 );
+const asnIndexUrl = en ? 'https://judgeip.com/en/asn' : 'https://judgeip.com/asn';
+const asnIndexLd = [
+  {
+    '@type': 'CollectionPage',
+    '@id': `${asnIndexUrl}#collection`,
+    name: title,
+    description,
+    url: asnIndexUrl,
+    inLanguage: en ? 'en' : 'zh-CN',
+    numberOfItems: counts.all,
+  },
+];
 ---
 
 <IpcxLayout
   title={title}
   description={description}
+  keywords={pick(
+    lang,
+    'ASN查询,ASN自治系统目录,住宅宽带ASN,云机房ASN,商业VPN ASN,BGP前缀查询,PeeringDB,JudgeIP',
+    'ASN lookup,ASN directory,residential ISP ASN,cloud datacenter ASN,commercial VPN ASN,BGP prefix lookup,PeeringDB,JudgeIP',
+  )}
   canonicalPath="/asn"
   bodyClass="page-asn-dir"
   currentLabel={t('ASN 目录', 'ASN directory')}
   activeNav="/asn"
+  extraLd={asnIndexLd}
   extraCss={["/assets/css/asn-dir.css"]}
   extraJs={["/assets/js/asn-dir.js"]}
 >
@@ -245,14 +263,4 @@ const description = pick(
       <a href={href('/guides/native-vs-broadcast-ip')}>{t('原生 IP 与广播 IP 辨别指南', 'Native vs Broadcast IP Guide')}</a>
     </p>
   </article>
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: title,
-    description,
-    url: en ? 'https://judgeip.com/en/asn' : 'https://judgeip.com/asn',
-    inLanguage: en ? 'en' : 'zh-CN',
-    numberOfItems: counts.all,
-  })} />
 </IpcxLayout>

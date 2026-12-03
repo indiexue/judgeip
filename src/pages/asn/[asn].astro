@@ -49,15 +49,45 @@ const siblings = Object.values(KNOWN_ASN_PROFILES)
   .slice(0, 6);
 
 const fmtNum = (n: number) => n.toLocaleString('en-US');
+const asnUrl = en ? `https://judgeip.com/en/asn/${data.asn}` : `https://judgeip.com/asn/${data.asn}`;
+const asnBreadcrumbs = [
+  { name: t('ASN 目录', 'ASN directory'), path: '/asn' },
+  { name: `AS${data.asn}`, path: `/asn/${data.asn}` },
+];
+const asnLd = [
+  {
+    '@type': 'TechArticle',
+    '@id': `${asnUrl}#article`,
+    headline: title,
+    description,
+    url: asnUrl,
+    mainEntityOfPage: { '@id': `${asnUrl}#webpage` },
+    about: {
+      '@type': 'Thing',
+      name: `AS${data.asn}`,
+      alternateName: data.displayName,
+    },
+    author: { '@id': 'https://judgeip.com/#organization' },
+    publisher: { '@id': 'https://judgeip.com/#organization' },
+    inLanguage: en ? 'en' : 'zh-CN',
+  },
+];
 ---
 
 <IpcxLayout
   title={title}
   description={description}
+  keywords={t(
+    `AS${data.asn},${data.displayName},AS${data.asn} IP纯净度,${typeLabel},BGP前缀,ASN风控画像,JudgeIP`,
+    `AS${data.asn},${data.displayName},AS${data.asn} IP reputation,${typeLabel},BGP prefixes,ASN risk profile,JudgeIP`,
+  )}
+  ogType="article"
   canonicalPath={`/asn/${data.asn}`}
   bodyClass="page-asn"
   currentLabel={`AS${data.asn}`}
   activeNav="/asn"
+  breadcrumbs={asnBreadcrumbs}
+  extraLd={asnLd}
   extraCss={[]}
   extraJs={[]}
 >
@@ -195,18 +225,4 @@ const fmtNum = (n: number) => n.toLocaleString('en-US');
       </p>
     </section>
   </article>
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'TechArticle',
-    headline: title,
-    description,
-    about: {
-      '@type': 'Thing',
-      name: `AS${data.asn}`,
-      alternateName: data.displayName,
-    },
-    author: { '@type': 'Organization', name: 'JudgeIP', url: 'https://judgeip.com' },
-    inLanguage: en ? 'en' : 'zh-CN',
-  })} />
 </IpcxLayout>

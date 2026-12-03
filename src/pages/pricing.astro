@@ -44,15 +44,36 @@ function deltaClass(p: AiPlanPrice): string {
   if (p.vsUsPct > 1) return 'pricing-delta--high';
   return 'pricing-delta--base';
 }
+const pricingUrl = en ? 'https://judgeip.com/en/pricing' : 'https://judgeip.com/pricing';
+const pricingLd = [
+  {
+    '@type': 'Article',
+    '@id': `${pricingUrl}#article`,
+    headline: title,
+    description,
+    url: pricingUrl,
+    mainEntityOfPage: { '@id': `${pricingUrl}#webpage` },
+    author: { '@id': 'https://judgeip.com/#organization' },
+    publisher: { '@id': 'https://judgeip.com/#organization' },
+    datePublished: PRICING_UPDATED_AT,
+    dateModified: PRICING_UPDATED_AT,
+    inLanguage: en ? 'en' : 'zh-CN',
+  },
+];
 ---
 
 <IpcxLayout
   title={title}
   description={description}
+  keywords={t(
+    'AI订阅价格对比,ChatGPT Plus哪个区便宜,Claude Pro低价区,Gemini订阅价格,SuperGrok价格,Perplexity Pro价格,JudgeIP',
+    'AI subscription price comparison,cheapest ChatGPT Plus region,cheapest Claude Pro region,Google AI Pro pricing,SuperGrok pricing,JudgeIP',
+  )}
   canonicalPath="/pricing"
   bodyClass="page-pricing"
   currentLabel={t('AI 价格对比', 'AI pricing')}
   activeNav="/pricing"
+  extraLd={pricingLd}
   extraCss={["/assets/css/pricing.css"]}
   extraJs={[]}
 >
@@ -281,15 +302,4 @@ function deltaClass(p: AiPlanPrice): string {
       </article>
     </div>
   </section>
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: title,
-    description,
-    author: { '@type': 'Organization', name: 'JudgeIP', url: 'https://judgeip.com' },
-    datePublished: PRICING_UPDATED_AT,
-    dateModified: PRICING_UPDATED_AT,
-    inLanguage: en ? 'en' : 'zh-CN',
-  })} />
 </IpcxLayout>

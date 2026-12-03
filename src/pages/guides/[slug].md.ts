@@ -1,0 +1,41 @@
+import type { APIRoute } from 'astro';
+import { GUIDE_BY_SLUG } from '../../lib/guides';
+import { getLang, pick } from '../../lib/i18n';
+import { MD_HEADERS, renderGuideMd } from '../../lib/geo-markdown';
+
+import zhResidential from '../../snippets/guides/residential-vs-hosting.html?raw';
+import enResidential from '../../snippets/en/guides/residential-vs-hosting.html?raw';
+import zhClaudeBan from '../../snippets/guides/claude-ban-network-signals.html?raw';
+import enClaudeBan from '../../snippets/en/guides/claude-ban-network-signals.html?raw';
+import zhRegion from '../../snippets/guides/chatgpt-gemini-region-not-supported.html?raw';
+import enRegion from '../../snippets/en/guides/chatgpt-gemini-region-not-supported.html?raw';
+import zhNative from '../../snippets/guides/native-vs-broadcast-ip.html?raw';
+import enNative from '../../snippets/en/guides/native-vs-broadcast-ip.html?raw';
+import zhLeak from '../../snippets/guides/webrtc-dns-leak-guide.html?raw';
+import enLeak from '../../snippets/en/guides/webrtc-dns-leak-guide.html?raw';
+import zhTz from '../../snippets/guides/ip-timezone-language-mismatch.html?raw';
+import enTz from '../../snippets/en/guides/ip-timezone-language-mismatch.html?raw';
+import zhSplitCli from '../../snippets/guides/proxy-split-routing-ai-cli.html?raw';
+import enSplitCli from '../../snippets/en/guides/proxy-split-routing-ai-cli.html?raw';
+
+const CONTENT: Record<string, { zh: string; en: string }> = {
+  'residential-vs-hosting': { zh: zhResidential, en: enResidential },
+  'claude-ban-network-signals': { zh: zhClaudeBan, en: enClaudeBan },
+  'chatgpt-gemini-region-not-supported': { zh: zhRegion, en: enRegion },
+  'native-vs-broadcast-ip': { zh: zhNative, en: enNative },
+  'webrtc-dns-leak-guide': { zh: zhLeak, en: enLeak },
+  'ip-timezone-language-mismatch': { zh: zhTz, en: enTz },
+  'proxy-split-routing-ai-cli': { zh: zhSplitCli, en: enSplitCli },
+};
+
+export const GET: APIRoute = async ({ params, locals }) => {
+  const slug = params.slug || '';
+  const meta = GUIDE_BY_SLUG[slug];
+  const body = CONTENT[slug];
+  if (!meta || !body) {
+    return new Response('Guide Not Found\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
+  const lang = getLang(locals);
+  const md = renderGuideMd(meta, pick(lang, body.zh, body.en), lang);
+  return new Response(md, { status: 200, headers: MD_HEADERS });
+};

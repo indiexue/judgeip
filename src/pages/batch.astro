@@ -16,10 +16,15 @@ const description = t(
 <IpcxLayout
   title={title}
   description={description}
+  keywords={t(
+    '批量IP检测,批量IP纯净度查询,批量查IP归属地,批量IP风险评分,IP筛选导出CSV,JudgeIP',
+    'batch IP check,bulk IP reputation lookup,bulk IP geolocation,batch IP risk score,CSV IP export,JudgeIP',
+  )}
   canonicalPath="/batch"
   bodyClass="page-batch"
   currentLabel={t('批量筛查', 'Batch')}
   activeNav="/batch"
+  includeWebApp={true}
   extraJs={['/assets/js/batch.js']}
 >
   <section class="page-head">

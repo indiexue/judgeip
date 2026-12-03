@@ -48,15 +48,39 @@ const description = t(meta.descZh, meta.descEn);
 const related = meta.relatedSlugs
   .map((s) => GUIDE_BY_SLUG[s])
   .filter((g): g is GuideMeta => Boolean(g));
+const guideUrl = en ? `https://judgeip.com/en/guides/${meta.slug}` : `https://judgeip.com/guides/${meta.slug}`;
+const guideBreadcrumbs = [
+  { name: t('深度指南', 'Guides'), path: '/guides' },
+  { name: t(meta.shortLabelZh, meta.shortLabelEn), path: `/guides/${meta.slug}` },
+];
+const guideLd = [
+  {
+    '@type': 'Article',
+    '@id': `${guideUrl}#article`,
+    headline,
+    description,
+    url: guideUrl,
+    mainEntityOfPage: { '@id': `${guideUrl}#webpage` },
+    author: { '@id': 'https://judgeip.com/#organization' },
+    publisher: { '@id': 'https://judgeip.com/#organization' },
+    datePublished: meta.datePublished,
+    dateModified: meta.dateModified,
+    inLanguage: en ? 'en' : 'zh-CN',
+  },
+];
 ---
 
 <IpcxLayout
   title={title}
   description={description}
+  ogType="article"
   canonicalPath={`/guides/${meta.slug}`}
+  markdownPath={`/guides/${meta.slug}.md`}
   bodyClass="page-guide"
   currentLabel={t(meta.shortLabelZh, meta.shortLabelEn)}
   activeNav="/guides"
+  breadcrumbs={guideBreadcrumbs}
+  extraLd={guideLd}
   extraCss={["/assets/css/guides.css"]}
   extraJs={[]}
 >
@@ -96,17 +120,4 @@ const related = meta.relatedSlugs
       </ul>
     </section>
   )}
-
-  <script type="application/ld+json" set:html={JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline,
-    description,
-    url: en ? `https://judgeip.com/en/guides/${meta.slug}` : `https://judgeip.com/guides/${meta.slug}`,
-    author: { '@type': 'Organization', name: 'JudgeIP', url: 'https://judgeip.com' },
-    publisher: { '@type': 'Organization', name: 'JudgeIP', url: 'https://judgeip.com' },
-    datePublished: meta.datePublished,
-    dateModified: meta.dateModified,
-    inLanguage: en ? 'en' : 'zh-CN',
-  })} />
 </IpcxLayout>

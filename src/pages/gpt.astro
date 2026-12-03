@@ -14,10 +14,16 @@ const html = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
 <IpcxLayout
   title={pick(lang, 'GPT · Codex 检测 — ChatGPT 网页与 Codex / API 出口分别检测 · JudgeIP', 'GPT · Codex check: ChatGPT web and Codex / API exits · JudgeIP')}
   description={pick(lang, '分别检测 chatgpt.com、auth.openai.com 与 api.openai.com 的出口 IP、地区与可用性，排查网页能用但 Codex 连不上的问题。', 'Checks the exit IP, region and availability of chatgpt.com, auth.openai.com and api.openai.com separately, to find out why the web app works but Codex does not.')}
+  keywords={pick(
+    lang,
+    'ChatGPT检测,Codex出口检测,OpenAI API连通性,ChatGPT降智检测,ChatGPT地区不支持,JudgeIP',
+    'ChatGPT check,Codex exit IP check,OpenAI API reachability,ChatGPT region lockout,OpenAI auth exit test,JudgeIP',
+  )}
   canonicalPath="/gpt"
   bodyClass="page-ai page-gpt"
   currentLabel={pick(lang, 'GPT · Codex 检测', 'GPT · Codex check')}
   activeNav="/gpt"
+  includeWebApp={true}
   extraCss={["/assets/css/ai.css"]}
   extraJs={["/assets/js/probe.js", "/assets/js/history.js", "/assets/js/ai.js"]}
 >

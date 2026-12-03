@@ -3,6 +3,7 @@ import { STREAM_SOURCES, type HomeIpLookupResult } from '../lib/ipcx-lookup';
 import { getLang, localePath } from '../lib/i18n';
 import { formatDelta } from '../lib/score-rules';
 import { limitedNotice } from '../lib/lookup-en';
+import { HOME_FAQS } from '../lib/home-faq';
 
 const lang = getLang(Astro.locals);
 const t = (zh: string, en: string) => (lang === 'en' ? en : zh);
@@ -64,6 +65,19 @@ function isSameIspAndOrg(isp?: string | null, org?: string | null): boolean {
 const sameIspOrg = isSameIspAndOrg(info.isp, info.org);
 const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
 ---
+
+<!-- Semantic H1 for search engines & screen readers (visual hero renders the live IP card directly below) -->
+<h1 class="sr-only">
+  {isSelf
+    ? t(
+        'JudgeIP 本机 IP 查询与 IP 纯净度检测：住宅/机房识别、原生 IP、多库定位、ASN 与风险证据',
+        'JudgeIP What Is My IP & IP Reputation Lookup: Residential vs Hosting, Native IP, Multi-Source GeoIP & Risk Evidence',
+      )
+    : t(
+        `${info.ip} IP 归属地、ASN、住宅/原生属性与风险证据查询 · JudgeIP`,
+        `${info.ip} IP Geolocation, ASN, Residential/Native Status & Risk Evidence · JudgeIP`,
+      )}
+</h1>
 
 <!-- Section Jump Bar + Compact Search (ipfinal style) -->
 <div class="secnav">
@@ -715,7 +729,7 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
       </h2>
       <span class="panel__sub">
         {t('纯浏览器端实时比对 · ', 'Live browser-side check · ')}
-        <a href={lp('/dns')}>{t('DNS 泄露检测 ›', 'DNS leak test ›')}</a>
+        <a href={lp('/dnsleak')}>{t('DNS 泄露检测 ›', 'DNS leak test ›')}</a>
         {' · '}
         <a href={lp('/webrtc')}>{t('WebRTC 详情 ›', 'WebRTC details ›')}</a>
       </span>
@@ -1235,6 +1249,33 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
       ))}
     </div>
   </section>
+
+  <!-- Homepage FAQ (semantic + structured-data parity) -->
+  {isSelf && (
+    <section class="panel group--span2" id="home-faq">
+      <div class="panel__head">
+        <h2 class="panel__title">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.2"></circle><path d="M6.2 6.2a1.9 1.9 0 1 1 2.7 1.7c-.6.3-.9.7-.9 1.3v.3M8 11.7v.2" stroke-linecap="round"></path></svg>
+          {t('常见问题与评分说明', 'Frequently Asked Questions')}
+        </h2>
+        <span class="panel__sub">
+          <a href={lp('/scoring')}>{t('完整评分规则 ›', 'Scoring rules ›')}</a>
+          {' · '}
+          <a href={lp('/guides')}>{t('深度排障指南 ›', 'Guides ›')}</a>
+        </span>
+      </div>
+      <div class="rows prose">
+        <dl class="faq">
+          {HOME_FAQS.map((item) => (
+            <>
+              <dt>{t(item.questionZh, item.questionEn)}</dt>
+              <dd>{t(item.answerZh, item.answerEn)}</dd>
+            </>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )}
 
   <!-- Direct Maintainer Contact / Feedback Strip -->
   <section class="panel group--span2 contact-strip" aria-label={t('联系与数据勘误', 'Contact and data corrections')}>

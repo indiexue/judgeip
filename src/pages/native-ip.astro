@@ -15,6 +15,10 @@ const href = (path: string) => localePath(path, lang);
     '检测当前 IP 或任意 IP 是原生 IP 还是广播 IP：对比 RIR 注册国家和定位国家，排除 CDN / 任播地址，再看代理标记。每一项的权重和得分都列在页面上。',
     'Check whether your IP or any IP is native or geo-announced: compare the RIR registry country with the geolocation country, rule out CDN / anycast addresses, then look at proxy flags. Every weight and point is listed on the page.',
   )}
+  keywords={t(
+    '原生IP检测,广播IP检测,RIR注册国家,原生IP查询,流媒体原生IP,JudgeIP',
+    'native IP check,broadcast IP check,geo-announced IP,RIR registry country,streaming native IP,JudgeIP',
+  )}
   heading={t('原生 IP 检测', 'Native IP check')}
   lede={t(
     '原生 IP 指注册国家和实际使用国家一致的地址。下面按三项打分，权重和每一项的依据都列出来。',

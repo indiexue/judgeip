@@ -44,10 +44,15 @@ if (info.isBogon) {
     '按 PayPal、Stripe、Amazon、TikTok Shop、Upwork、Fiverr、Facebook 等平台，列出平台看到的出口 IP、评分门槛、要求和结论。',
     'For PayPal, Stripe, Amazon, TikTok Shop, Upwork, Fiverr, Facebook and other platforms: the egress IP each one sees, the score threshold, the requirements and the verdict.',
   )}
+  keywords={t(
+    '平台IP检测,PayPal IP检测,Stripe IP要求,Amazon跨境电商IP,TikTok Shop IP,Upwork IP检测,JudgeIP',
+    'platform IP check,PayPal IP reputation,Stripe IP score,Amazon seller IP check,TikTok Shop IP test,Upwork IP check,JudgeIP',
+  )}
   canonicalPath="/platforms"
   bodyClass="page-platforms"
   currentLabel={t('平台检测', 'Platform check')}
   activeNav="/platforms"
+  includeWebApp={true}
   extraJs={target.isSelf ? ['/assets/js/probe.js', '/assets/js/platforms.js'] : []}
 >
   <section class="hero">

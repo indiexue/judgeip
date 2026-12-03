@@ -1,5 +1,54 @@
-User-agent: *
-Allow: /
-Disallow: /api/
+# JudgeIP robots.txt
+# Search indexing and AI retrieval/grounding are welcomed; model training is opted out.
+# Content Signals (EU Copyright Directive 2019/790 Art. 4 / https://contentsignals.org)
 
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+# Essential read-only rendering endpoints (placed before Disallow: /api/ for both
+# longest-match crawlers like Google/Bing and first-match crawlers like Baidu)
+Allow: /api/stats
+Allow: /api/status
+Allow: /llms.txt
+Allow: /scoring.md
+Allow: /data.md
+Allow: /api-docs.md
+Allow: /guides.md
+Allow: /guides/
+Allow: /assets/
+Allow: /
+# Keep dynamic/rate-limited APIs, query-string states and arbitrary IP reports out of crawl budget
+Disallow: /api/
+Disallow: /geo/api
+Disallow: /dnsleak/api
+Disallow: /cloudflare/turnstile
+Disallow: /ip/
+Disallow: /en/ip/
+Disallow: /ip-lookup
+Disallow: /card.svg
+Disallow: /*?*
+
+# Block commercial SEO scrapers from burning upstream IP-intelligence quotas
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: SemrushBot
+Disallow: /
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: DotBot
+Disallow: /
+
+User-agent: BLEXBot
+Disallow: /
+
+User-agent: DataForSeoBot
+Disallow: /
+
+User-agent: PetalBot
+Disallow: /
+
+# Sitemaps & AI documentation index
 Sitemap: https://judgeip.com/sitemap.xml
+# LLMs & AI Assistants: https://judgeip.com/llms.txt

@@ -14,10 +14,16 @@ const html = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
 <IpcxLayout
   title={pick(lang, 'Claude 检测 — 你的环境会被 Claude 判成中国用户吗 · JudgeIP', 'Claude check: will your browser be classified as a China user · JudgeIP')}
   description={pick(lang, '根据时区、语言、字体等浏览器信号，估算 Claude 把你判为中国用户的风险。', 'Estimates from browser signals such as time zone, language and fonts how likely Claude is to classify you as a user in China.')}
+  keywords={pick(
+    lang,
+    'Claude检测,Claude封号风险检测,Claude IP纯净度,Claude地区不支持,Claude浏览器环境检测,JudgeIP',
+    'Claude check,Claude ban risk signals,Claude IP reputation,Claude unsupported region,Claude browser environment test,JudgeIP',
+  )}
   canonicalPath="/claude"
   bodyClass="page-claude"
   currentLabel={pick(lang, 'Claude 检测', 'Claude check')}
   activeNav="/claude"
+  includeWebApp={true}
   extraCss={[]}
   extraJs={["/assets/js/history.js", "/assets/js/claude.js"]}
 >
