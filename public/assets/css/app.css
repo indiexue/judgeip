@@ -3667,6 +3667,7 @@ main:focus {
   border-radius: 6px;
 }
 
+.faq-body { padding: 14px 16px 16px; font-size: 14px; line-height: 1.78; }
 .faq { margin: 0; }
 .faq dt { margin-block-start: 16px; font-weight: 600; color: var(--text); }
 .faq dt:first-child { margin-block-start: 0; }
