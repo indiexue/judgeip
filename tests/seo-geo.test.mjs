@@ -97,6 +97,10 @@ test('GEO markdown route endpoints exist', () => {
   for (const g of GUIDES) {
     assert.ok(guideMdRoute.includes(`'${g.slug}'`), `guides/[slug].md.ts missing ${g.slug}`);
   }
+  assert.ok(
+    guideMdRoute.includes("url.pathname.match(/\\/guides\\/([^/]+?)\\.md$/)"),
+    'guides/[slug].md.ts should fall back to parsing slug from url.pathname for middleware /en rewrites',
+  );
 });
 
 test('sitemap.xml.ts: emits all curated ASNs, /batch, hreflang x-default, priority and lastmod', async () => {

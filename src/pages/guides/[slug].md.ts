@@ -28,8 +28,13 @@ const CONTENT: Record<string, { zh: string; en: string }> = {
   'proxy-split-routing-ai-cli': { zh: zhSplitCli, en: enSplitCli },
 };
 
-export const GET: APIRoute = async ({ params, locals }) => {
-  const slug = params.slug || '';
+export const GET: APIRoute = async ({ params, locals, url }) => {
+  /* Astro 7 middleware next(path) 重写动态 endpoint 时传入的 params 可能仍是改写前的空对象，
+     兜底从 url.pathname (/guides/<slug>.md 或 /en/guides/<slug>.md) 解析 slug */
+  const slug =
+    params.slug ||
+    url.pathname.match(/\/guides\/([^/]+?)\.md$/)?.[1] ||
+    '';
   const meta = GUIDE_BY_SLUG[slug];
   const body = CONTENT[slug];
   if (!meta || !body) {
