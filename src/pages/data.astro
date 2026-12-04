@@ -166,7 +166,7 @@ const timeout = (ms: number) => (ms > 0 ? `${(ms / 1000).toFixed(1)} s` : '—')
           <li>{t('注册国家取自 WHOIS 的 country 字段，跨国运营商的地址段可能登记在总部所在国。', 'The registered country is the WHOIS country field; ranges of multinational operators may be registered in the headquarters country.')}</li>
         </ul>
         <p>
-          <a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a> · <a href={href('/status')}>{t('服务状态', 'Service status')}</a> · <a href={href('/privacy')}>{t('隐私政策', 'Privacy policy')}</a>
+          <a href={href('/data/sources')}>{t('数据源开放观测', 'Source observability')}</a> · <a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a> · <a href={href('/status')}>{t('服务状态', 'Service status')}</a> · <a href={href('/privacy')}>{t('隐私政策', 'Privacy policy')}</a>
         </p>
       </div>
     </section>

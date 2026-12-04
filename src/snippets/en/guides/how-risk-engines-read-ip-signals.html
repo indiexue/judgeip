@@ -1,0 +1,146 @@
+<section class="hero">
+  <h1 class="hero__title">From 92 to 5: Reading Network Signals Like a Risk Engine</h1>
+  <p class="hero__lede">An autopsy of 33 real IPs: how Tor exits, open ports, blocklist hits and proxy flags compose into a single score — and why "clean" is never the default</p>
+</section>
+
+<article class="prose prose--page">
+  <p class="prose__meta">December 2026 · ~8 min read · every sample reproducible on this site</p>
+
+  <p>
+    When a platform's risk engine sees your IP, it doesn't see a number — it sees a stack of evidence:
+    who announces the block, how many databases call it a proxy, which ports answer, which blocklists
+    it appears in. Each piece carries weight, and the combination decides whether you pass instantly
+    or fight CAPTCHAs forever. Using 33 real lookups from December 4, 2026, this article dissects how
+    that evidence chain actually works.
+  </p>
+
+  <h2>1. One week of real-world scores</h2>
+  <p>
+    Start with the spread. These are live scores for everything from public DNS resolvers and CDN anycast
+    to commercial VPN exits and Tor nodes (the scoring rules are public at
+    <a href="/en/scoring">/scoring</a> — a base score plus adjustments, capped at 100):
+  </p>
+  <table>
+    <thead>
+      <tr><th>IP</th><th>Identity</th><th>Score</th><th>Key signals</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>77.91.120.1</td><td>Ecotel commercial broadband, Russia</td><td>92</td><td>No proxy flags, no blocklists, no odd ports</td></tr>
+      <tr><td>208.67.222.222</td><td>Cisco OpenDNS resolver</td><td>80</td><td>Business-network class; clean but special-purpose</td></tr>
+      <tr><td>1.1.1.1</td><td>Cloudflare public DNS</td><td>68</td><td>CDN/anycast penalty, six-plus open ports</td></tr>
+      <tr><td>8.8.8.8</td><td>Google public DNS</td><td>64</td><td>Datacenter type −34, zero negative records</td></tr>
+      <tr><td>5.182.20.1</td><td>Bulgarian company announcing in the UK</td><td>64</td><td>Nativeness −6 (registry ≠ location)</td></tr>
+      <tr><td>45.134.140.1</td><td>Datacamp hosting (CDN77/VPN supplier)</td><td>34</td><td>Flagged as proxy by at least one upstream</td></tr>
+      <tr><td>185.220.101.1</td><td>Tor exit node</td><td>6</td><td>Tor flag −24, threat-list hit −40</td></tr>
+      <tr><td>141.98.8.1</td><td>Lithuanian hosting range</td><td>5</td><td>Threat record plus abnormal open ports</td></tr>
+    </tbody>
+  </table>
+  <p>
+    Note the counterintuitive fact right away: <strong>the top scorer isn't a famous public resolver —
+    it's an obscure commercial broadband block.</strong> 1.1.1.1 and 8.8.8.8 are household names and
+    absolutely legitimate, yet they sit at 64–68. Why? Read on.
+  </p>
+
+  <h2>2. Signal one: network type is the heaviest congenital factor</h2>
+  <p>
+    The largest scoring component is simply "what kind of network does this IP belong to." The logic is
+    primitive: real humans don't live in datacenters. If a request arrives from a hosting range, it is
+    either proxied or not human at all — and risk engines don't bother telling the two apart before
+    applying the discount.
+  </p>
+  <p>
+    The measurements make the weight visible: 8.8.8.8, Google's own public resolver, has zero blocklist
+    records, zero proxy flags, perfect registry/location agreement — and still loses 34 points on network
+    type alone, because it is a datacenter address. That isn't unfair: public DNS is infrastructure for
+    machines, not for "a person sitting at a screen."
+  </p>
+  <p>
+    More interesting is the gray zone of classification. Take 185.220.101.1: its owner Stiftung
+    Erneuerbare Freiheit (a Tor-affiliated foundation) registers as a business network, but live evidence
+    — Tor ports, the relay directory — says relay infrastructure. "Self-declared vs measured conflict" is
+    itself an independent negative signal. What risk engines fear most was never "a bad type" —
+    it is an unclassifiable hybrid.
+  </p>
+
+  <h2>3. Signal two: proxy flags are a vote, never a verdict</h2>
+  <p>
+    The samples contain an eerily uniform row: exit IPs of M247 and Datacamp — two European hosting brands —
+    almost all freeze at exactly 34 points: 45.134.140.1, 84.17.45.1, 89.187.160.1, 212.102.34.1,
+    156.146.34.1… The shared cause: flagged as proxy by at least one major upstream.
+  </p>
+  <p>
+    This exposes an open secret of the industry: <strong>entire hosting ASNs carry pre-computed
+    reputations.</strong> Datacamp Limited supplies bandwidth to CDN77 and multiple commercial VPNs;
+    M247 plays the same role. Risk engines don't adjudicate IP by IP — they price the prior probability
+    of the whole AS. Your expensive "dedicated static IP," if it happens to sit in such an ASN, scores
+    no better than the shared VPN exit next door.
+  </p>
+  <p>
+    The converse holds too: one database's "not flagged" is not innocence. This site cross-checks
+    ipwho.is, ipquery.io, proxycheck.io, ipapi.is and IP2Location.io in parallel because each covers
+    residential proxies differently — the <a href="/en/data/sources">source observability page</a>
+    shows their long-run flag hit rates diverging by percentage points on the same query mix.
+    Trusting one provider means adopting its blind spots.
+  </p>
+
+  <h2>4. Signal three: open ports are a machine's fingerprint</h2>
+  <p>
+    Historical Shodan scan data contributes some of the most telling details in the sample set:
+  </p>
+  <ul>
+    <li>Cloudflare anycast addresses (1.1.1.1, 104.21.5.118, 172.66.40.1) uniformly answer on 80, 443,
+        2052, 2053, 2082, 2083, 2086, 2087 — the standard service array of a CDN edge node. No real
+        household connection looks like this;</li>
+    <li>Tor exit 185.220.101.1 listens on 9001 and 9002 — the Tor relay ports, effectively wearing its
+        identity on its sleeve;</li>
+    <li>A run of hosting ranges exposes 161 (SNMP), 179 (BGP), 123 (NTP) — infrastructure management
+        ports. Their visibility marks carrier-grade equipment with sloppy hygiene;</li>
+    <li>2.56.176.1 shows the classic small-VPS pairing of 22 (SSH) and 443.</li>
+  </ul>
+  <p>
+    Port evidence is not "open ports = bad" — it is <strong>whether the port combination matches the
+    identity the IP claims.</strong> An address presented as residential broadband that answers DNS
+    queries on 53/853 has some explaining to do.
+  </p>
+
+  <h2>5. Signal four: blocklists compound</h2>
+  <p>
+    The two lowest scorers — 141.98.8.1 (5 points) and 185.220.101.1 (6 points) — got there not through
+    one fatal blow but by stacking mid-grade negatives: proxy/Tor flags, threat-list hits, hosting
+    classification, abnormal ports. Compounded, they produce an almost unusable score.
+  </p>
+  <p>
+    Worth noting is the structural skew of blocklist data: IPsum and most DNSBLs cover IPv4 only and
+    mostly catalog spam and scan abuse. An address absent from every list merely hasn't done
+    "the kind of bad that honeypots catch" — it says nothing about platform-private bans, which never
+    appear in public feeds. That is why thin evidence itself caps the maximum score here:
+    no recorded history ≠ no history.
+  </p>
+
+  <h2>6. What this means for ordinary users</h2>
+  <ul>
+    <li><strong>Check the ASN before you buy.</strong> If the block belongs to a wholesale-profiled
+        supplier like M247 or Datacamp, no amount of "dedicated" or "static" marketing will rescue the
+        score. The <a href="/en/asn">ASN directory</a> — or simply querying a sample IP — verifies it
+        in seconds.</li>
+    <li><strong>Scores are a moving picture, not a snapshot.</strong> Ranges get re-announced, blocklists
+        refresh, Shodan rescans. This month's 92 can inherit a noisy neighbor's reputation next month.
+        Re-check before operations that matter.</li>
+    <li><strong>No single signal is a death sentence.</strong> Risk engines read combinations. A hosting
+        IP with clean history and no proxy flags still earns a passable 58–64; a residential IP with
+        blocklist hits and a mismatched time zone gets blocked all the same. Don't optimize one factor
+        in isolation.</li>
+    <li><strong>Verify everything yourself.</strong> Every IP in this article shows its full adjustment
+        ledger on the <a href="/en/">homepage</a>, each deduction labeled with its evidence source.
+        Don't trust this site's choice of upstreams? The <a href="/en/data/sources">observability
+        page</a> publishes each provider's long-run behavior — judge for yourself who deserves trust.</li>
+  </ul>
+
+  <p>
+    The unspoken rule of the network-intelligence business is "conclusions free, evidence extra" — most
+    lookup sites hand you a location and a type without showing their work. JudgeIP does the opposite:
+    every upstream's raw answer, the voting process and the scoring logic are laid out in the open.
+    Because for anyone making real decisions, <strong>why the score is what it is will always be worth
+    more than the score itself.</strong>
+  </p>
+</article>

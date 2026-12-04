@@ -1,0 +1,30 @@
+---
+import ScenarioPage from '../../components/ScenarioPage.astro';
+import TProse from '../../components/TProse.astro';
+import { getLang } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+---
+
+<ScenarioPage
+  id='x'
+  title={t('X（Twitter）IP 检测 - 什么网络注册养号不易封 - JudgeIP', 'X (Twitter) IP Check - Networks for Signup and Account Operations - JudgeIP')}
+  description={t(
+    '检测当前 IP 或任意 IP 是否适合 X（Twitter）运营：黑名单记录、代理标记、Tor 与开放端口，权重和依据全部公开。',
+    'Check whether your IP or any IP is fit for X (Twitter): blocklist records, proxy flags, Tor status and open ports, all weights published.',
+  )}
+  keywords={t(
+    'Twitter IP检测,X封号,Twitter网络要求,社媒运营IP,X养号,JudgeIP',
+    'Twitter IP check,X suspension,Twitter network requirements,social media operation IP,JudgeIP',
+  )}
+  heading={t('X（Twitter）IP 检测', 'X (Twitter) IP check')}
+  lede={t(
+    'X 对批量注册和异常登录的 IP 历史敏感。下面按四项打分，权重和每一项的依据都列出来。',
+    'X is sensitive to the history of IPs used for bulk signups and unusual logins. Scored on four items below, with the weight and basis of each listed.',
+  )}
+  device
+>
+  <TProse id='x' />
+</ScenarioPage>

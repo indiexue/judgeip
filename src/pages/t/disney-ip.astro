@@ -1,0 +1,30 @@
+---
+import ScenarioPage from '../../components/ScenarioPage.astro';
+import TProse from '../../components/TProse.astro';
+import { getLang } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+---
+
+<ScenarioPage
+  id='disney'
+  title={t('Disney+ IP 检测 - 什么网络能解锁 Disney+ - JudgeIP', 'Disney+ IP Check - Networks That Unlock Disney+ - JudgeIP')}
+  description={t(
+    '检测当前 IP 或任意 IP 是否适合观看 Disney+：住宅属性、原生状态与网络类型，权重和依据全部公开。',
+    'Check whether your IP or any IP can unlock Disney+: residential status, native registration and network type, all weights published.',
+  )}
+  keywords={t(
+    'Disney+ IP检测,Disney+解锁,流媒体原生IP,Disney+代理检测,JudgeIP',
+    'Disney+ IP check,Disney+ unblock,streaming native IP,Disney+ proxy detection,JudgeIP',
+  )}
+  heading={t('Disney+ IP 检测', 'Disney+ IP check')}
+  lede={t(
+    'Disney+ 按 IP 的网络类型决定给不给内容。下面按三项打分，权重和每一项的依据都列出来。',
+    'Disney+ decides what to serve based on the network type of the IP. Scored on three items below, with the weight and basis of each listed.',
+  )}
+  device
+>
+  <TProse id='disney' />
+</ScenarioPage>

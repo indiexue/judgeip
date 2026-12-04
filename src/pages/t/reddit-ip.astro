@@ -1,0 +1,30 @@
+---
+import ScenarioPage from '../../components/ScenarioPage.astro';
+import TProse from '../../components/TProse.astro';
+import { getLang } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+---
+
+<ScenarioPage
+  id='reddit'
+  title={t('Reddit IP 检测 - 什么网络发帖不容易进 Spam - JudgeIP', 'Reddit IP Check - Networks Whose Posts Survive Reddit Spam Filters - JudgeIP')}
+  description={t(
+    '检测当前 IP 或任意 IP 是否适合 Reddit 运营：威胁记录、代理标记、黑名单与开放端口，权重和依据全部公开。',
+    'Check whether your IP or any IP is fit for Reddit: threat records, proxy flags, blocklists and open ports, all weights published.',
+  )}
+  keywords={t(
+    'Reddit IP检测,Reddit封号,Reddit Spam,社媒运营IP,Reddit养号,JudgeIP',
+    'Reddit IP check,Reddit suspension,Reddit spam filter,social media operation IP,JudgeIP',
+  )}
+  heading={t('Reddit IP 检测', 'Reddit IP check')}
+  lede={t(
+    'Reddit 的反 Spam 系统对 IP 历史极其敏感。下面按四项打分，权重和每一项的依据都列出来。',
+    'Reddit’s anti-spam system is extremely sensitive to IP history. Scored on four items below, with the weight and basis of each listed.',
+  )}
+  device
+>
+  <TProse id='reddit' />
+</ScenarioPage>

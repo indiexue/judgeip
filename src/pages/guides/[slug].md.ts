@@ -17,6 +17,10 @@ import zhTz from '../../snippets/guides/ip-timezone-language-mismatch.html?raw';
 import enTz from '../../snippets/en/guides/ip-timezone-language-mismatch.html?raw';
 import zhSplitCli from '../../snippets/guides/proxy-split-routing-ai-cli.html?raw';
 import enSplitCli from '../../snippets/en/guides/proxy-split-routing-ai-cli.html?raw';
+import zhGeoDiv from '../../snippets/guides/geoip-database-divergence-measurement.html?raw';
+import enGeoDiv from '../../snippets/en/guides/geoip-database-divergence-measurement.html?raw';
+import zhRiskSignals from '../../snippets/guides/how-risk-engines-read-ip-signals.html?raw';
+import enRiskSignals from '../../snippets/en/guides/how-risk-engines-read-ip-signals.html?raw';
 
 const CONTENT: Record<string, { zh: string; en: string }> = {
   'residential-vs-hosting': { zh: zhResidential, en: enResidential },
@@ -26,6 +30,8 @@ const CONTENT: Record<string, { zh: string; en: string }> = {
   'webrtc-dns-leak-guide': { zh: zhLeak, en: enLeak },
   'ip-timezone-language-mismatch': { zh: zhTz, en: enTz },
   'proxy-split-routing-ai-cli': { zh: zhSplitCli, en: enSplitCli },
+  'geoip-database-divergence-measurement': { zh: zhGeoDiv, en: enGeoDiv },
+  'how-risk-engines-read-ip-signals': { zh: zhRiskSignals, en: enRiskSignals },
 };
 
 export const GET: APIRoute = async ({ params, locals, url }) => {

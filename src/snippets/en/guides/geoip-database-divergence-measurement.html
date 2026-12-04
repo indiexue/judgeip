@@ -1,0 +1,168 @@
+<section class="hero">
+  <h1 class="hero__title">One IP, Three Databases, Three Countries: Measuring GeoIP Divergence</h1>
+  <p class="hero__lede">Real lookups across 33 IPs plus a rolling 30-day public dataset show how often mainstream GeoIP providers contradict each other — and which three kinds of addresses concentrate the disagreement</p>
+</section>
+
+<article class="prose prose--page">
+  <p class="prose__meta">December 2026 · ~9 min read · every number in this article is reproducible on this site</p>
+
+  <p>
+    "Look up where an IP is" feels like a problem solved twenty years ago: paste an address into any lookup site,
+    get a country, a city, a carrier. But feed the same IP to several mainstream databases at once and the
+    "solved problem" falls apart — <strong>on a meaningful share of addresses, the databases flatly disagree
+    about which country it is in.</strong> This article measures that disagreement with real production lookups,
+    explains why it happens, and shows the correct way to consume GeoIP data.
+  </p>
+
+  <h2>1. Three real cases first</h2>
+  <p>
+    Everything below comes from live lookups on this site on December 4, 2026 — reproduce any of it by typing
+    the same IP into the homepage. Every JudgeIP lookup queries ipwho.is, ipquery.io, proxycheck.io, ipapi.is
+    and IP2Location.io in parallel, deduplicates them into independent data families, and votes — so the
+    divergence shown here is first-hand evidence, not a quote of someone else's numbers.
+  </p>
+
+  <h3>Case 1: 5.182.20.1 — three sources, three directions</h3>
+  <p>
+    This address is registered to CODE ASSET LTD in Bulgaria (RIR country BG), yet the three voting families
+    returned two different answers: ipquery.io and IP2Location.io said <strong>United Kingdom</strong>,
+    proxycheck.io said <strong>Poland</strong>. The vote settled on London — but note that the registration
+    country, Bulgaria, was not even among the candidates.
+  </p>
+  <table>
+    <thead>
+      <tr><th>Evidence</th><th>Answer</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>RIR registration (RIPE)</td><td>BG (Bulgaria)</td></tr>
+      <tr><td>ipquery.io</td><td>GB</td></tr>
+      <tr><td>proxycheck.io</td><td>PL</td></tr>
+      <tr><td>IP2Location.io</td><td>GB</td></tr>
+      <tr><td>Final verdict (majority)</td><td>GB · London</td></tr>
+    </tbody>
+  </table>
+  <p>
+    This is the classic "small hoster announcing across borders" pattern: a Bulgarian company announces its
+    range in the UK (or Poland, or both in rotation), and each database captured a different snapshot at a
+    different time. Any single database would have answered you with full confidence — and at least two of
+    the three answers are wrong or stale.
+  </p>
+
+  <h3>Case 2: 154.16.192.1 — registered in South Africa, serving in Ohio</h3>
+  <p>
+    This one's RIR registration country is <strong>South Africa (ZA)</strong>, yet all four voting families
+    unanimously place it in <strong>Columbus, Ohio, USA</strong>, where its holder Tier.Net Technologies
+    actually operates. This is the subtler species: a re-announced ("broadcast") range — cheap African-region
+    or legacy space, cleaned up and announced from a US datacenter. Here the GeoIP databases unusually agree
+    with each other, precisely because they all track live announcements — and unanimously contradict the
+    official registry.
+  </p>
+  <p>
+    Addresses like this are exactly what "native IP" checks exist for: registration country and operational
+    location don't match (−6 points in JudgeIP's scoring). Streaming unlockers and e-commerce operators care
+    because risk engines compare <strong>registry records against claimed location</strong> — not any single
+    database in isolation.
+  </p>
+
+  <h3>Case 3: 138.199.0.1 — a fragile 2-to-1 majority</h3>
+  <p>
+    RIR-registered in the United Kingdom; ipquery.io and IP2Location.io say Prague, Czechia; proxycheck.io
+    insists on the UK. Two votes to one, Prague wins — but if proxycheck updates tomorrow, or ipquery's data
+    lags a cycle, the answer flips. <strong>Answers on divergent addresses have a shelf life.</strong>
+    No single-database lookup will ever tell you that.
+  </p>
+
+  <h2>2. How common is divergence? The rolling 30-day aggregate</h2>
+  <p>
+    Individual cases prove divergence exists; they say nothing about how common it is. So this site counts
+    every lookup's per-family votes into per-day aggregates and publishes them on the
+    <a href="/en/data/sources">source observability page</a> (JSON at
+    <a href="https://judgeip.com/api/source-stats">/api/source-stats</a>, CC0-licensed, CORS-enabled — cite it freely).
+  </p>
+  <p>
+    The "country divergence" table shows, per data family, how often that family's vote disagreed with the
+    final majority. Three caveats for reading it honestly:
+  </p>
+  <ul>
+    <li><strong>Divergence ≠ error.</strong> A low divergence rate doesn't prove accuracy — everyone may be
+        copying the same stale data. A high rate doesn't prove poor quality either — that family may simply
+        update faster and catch relocations first. It measures distance from the majority, nothing more.</li>
+    <li><strong>Persistent outliers deserve scrutiny.</strong> If one family diverges far above its peers for
+        weeks, its update pipeline or probe coverage is systematically different — weight it accordingly.</li>
+    <li><strong>The sample is biased.</strong> This site's audience skews toward proxy and VPN users, so the
+        IPs queried skew toward datacenter and re-announced ranges — exactly where divergence concentrates.
+        Ordinary residential address space diverges far less. Extrapolate with care.</li>
+  </ul>
+
+  <h2>3. Why the databases fight each other</h2>
+  <p>
+    GeoIP data doesn't fall from the sky. Every provider stitches together multiple evidence types, and each
+    type has a blind spot:
+  </p>
+  <h3>a. RIR registration: authoritative but location-blind</h3>
+  <p>
+    ARIN, RIPE and APNIC record who owns a block — and the registration country is usually the
+    <strong>company's headquarters</strong>, not where the servers sit. A Dutch-registered VPN company can
+    announce its range in Hong Kong, at which point registry data and physical reality part ways completely.
+    Databases that lean on registration data lag systematically.
+  </p>
+  <h3>b. Active probing: accurate but sparse</h3>
+  <p>
+    Some vendors run global probe networks doing traceroute and latency triangulation, which pinpoints real
+    locations well. But no probe mesh covers every /24; small carriers and freshly activated blocks are
+    inference at best — and wrong inference is divergence in the making.
+  </p>
+  <h3>c. Self-reported feeds and user corrections: fast but gameable</h3>
+  <p>
+    RFC 8805 lets operators self-publish geofeeds. Large providers like Google maintain theirs meticulously;
+    others fill in a headquarters address and forget it. User-correction channels cut both ways too: genuine
+    feedback is valuable, but "please make this IP show as US" abuse flows in constantly. Providers weight
+    self-reported evidence differently — so they disagree.
+  </p>
+  <h3>d. Update cadence: the same fact at different times</h3>
+  <p>
+    A block moving from London to Frankfurt is one event, but databases notice it weeks apart. Free tiers
+    update weekly or monthly; paid tiers daily. At the moment you query, two providers may literally live in
+    the pre-move and post-move worlds.
+  </p>
+
+  <h2>4. The correct posture: stop asking which database is right</h2>
+  <p>
+    The strongest conclusion this measurement supports: <strong>"which GeoIP database is most accurate" is
+    the wrong question.</strong> Accuracy is per-address — on ordinary residential space nearly everyone is
+    right; on re-announced ranges, CDN anycast and VPN exits nearly everyone has misses on record. The right
+    question is: <strong>for this specific IP, do independent sources agree?</strong>
+  </p>
+  <ul>
+    <li><strong>Sources agree + match the registry</strong>: high confidence, safe to use. Big-cloud ranges
+        like 8.8.8.8 or 203.107.6.88 are examples.</li>
+    <li><strong>Sources agree + contradict the registry</strong>: almost certainly a re-announced range.
+        The location is trustworthy; the "nativeness" is not. 154.16.192.1 is the type specimen.</li>
+    <li><strong>Sources split</strong>: low confidence — no single answer is fit for risk decisions.
+        5.182.20.1 and 138.199.0.1 are the specimens; the correct move is to mark uncertainty, defer the
+        decision, or demand additional evidence.</li>
+  </ul>
+  <p>
+    That is why the JudgeIP report shows every upstream's raw answer next to the consensus: divergence is
+    never hidden behind the majority vote. For risk, compliance or research work, what you need was never
+    "one confident answer" — it is "how solid is this answer."
+  </p>
+
+  <h2>5. Verify it yourself</h2>
+  <p>
+    Nothing in this article relies on second-hand numbers you have to trust. You can:
+  </p>
+  <ul>
+    <li>Type any IP above into the <a href="/en/">homepage</a>, expand the raw upstream section, and compare
+        country answers source by source;</li>
+    <li>Browse the <a href="/en/data/sources">source observability page</a> for rolling 30-day divergence
+        rates, or pull <code>curl https://judgeip.com/api/source-stats</code> into your own analysis;</li>
+    <li>Use <a href="/en/compare">multi-IP compare</a> to batch-check cross-source consistency for a list
+        of addresses.</li>
+  </ul>
+  <p>
+    Data rolls daily; rows older than 30 days are deleted. If you ever see one provider's divergence rate
+    suddenly spike — no, the statistics aren't broken. Most likely that provider just shipped a major data
+    overhaul, or another large slice of the Internet quietly changed hands.
+  </p>
+</article>

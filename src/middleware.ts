@@ -4,6 +4,7 @@ import { localePath, splitLocale } from './lib/i18n';
 import { lookupIpFull } from './lib/ipcx-lookup';
 import { localizeLookup } from './lib/lookup-en';
 import { rateHeaders, rateLimit } from './lib/rate-limit';
+import { renderAnsiReport } from './lib/report-formats';
 import { renderTextReport } from './lib/text-report';
 
 const CLI_UA_REGEX = /^(curl|wget|httpie|xh|fetch|libcurl)\b/i;
@@ -90,7 +91,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
           const wait = outLang === 'en' ? `Too many lookups. Try again in ${retry}s.` : `查询过于频繁，请在 ${retry} 秒后重试。`;
           return new Response(`${wait}\n`, { status: 429, headers: { ...TEXT_HEADERS, 'Retry-After': String(retry) } });
         }
-        return new Response(renderTextReport(info, outLang), { status: 200, headers: { ...TEXT_HEADERS, ...rateHeaders(rate) } });
+        /* 终端默认 ANSI 着色；?format=text 或 color=0/no 或 NO_COLOR 约定的环境变量
+           经 x-no-color 头传入时回退纯文本（管道/日志场景） */
+        const noColorParam = url.searchParams.get('color');
+        const wantPlain =
+          url.searchParams.get('format') === 'text' ||
+          noColorParam === '0' ||
+          noColorParam === 'no' ||
+          request.headers.get('x-no-color') === '1';
+        const body = wantPlain ? renderTextReport(info, outLang) : renderAnsiReport(info, outLang);
+        return new Response(body, { status: 200, headers: { ...TEXT_HEADERS, ...rateHeaders(rate) } });
       } catch {
         return new Response(outLang === 'en' ? 'Lookup failed. Try again later.\n' : '查询失败，请稍后重试。\n', { status: 502, headers: TEXT_HEADERS });
       }

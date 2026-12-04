@@ -25,6 +25,8 @@ export const SAMPLE_REPORT: HomeIpLookupResult = {
   threatLabel: '威胁数据不完整',
   isProxy: true,
   proxyLabel: '公开代理',
+  isTor: false,
+  reputationSeverity: 'none',
   score: 38,
   grade: 'D',
   scoreTone: 'bad',

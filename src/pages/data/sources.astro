@@ -1,0 +1,298 @@
+---
+import IpcxLayout from '../../layouts/IpcxLayout.astro';
+import { getLang, localePath } from '../../lib/i18n';
+import { getSourceStats } from '../../lib/source-stats';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+const href = (path: string) => localePath(path, lang);
+
+const stats = await getSourceStats();
+
+const pct = (rate: number | null) => (rate === null ? '—' : `${rate}%`);
+/* 应答率色阶：≥99 绿，≥95 中性，之下 amber；分歧率 ≥20  amber，≥40 红 */
+const rateTone = (rate: number | null) => (rate === null ? '' : rate >= 99 ? 'is-good' : rate >= 95 ? '' : 'is-warn');
+const divTone = (rate: number | null) => (rate === null ? '' : rate >= 40 ? 'is-bad' : rate >= 20 ? 'is-warn' : '');
+
+const SOURCE_LABELS: Record<string, string> = {
+  ipwhois: 'ipwho.is',
+  ipquery: 'ipquery.io',
+  proxycheck: 'proxycheck.io',
+  rir: 'RIR / RDAP',
+  bgp: 'RIPEstat BGP',
+  rpki: 'RPKI ROA',
+  shodan: 'Shodan InternetDB',
+  dnsbl: '4× DNSBL',
+  peeringdb: 'PeeringDB / ASN',
+  ipsum: 'IPsum',
+  ip2location: 'IP2Location.io',
+  ranges: 'X4B / DROP / FireHOL',
+  abuseipdb: 'AbuseIPDB',
+  ipapi_is: 'ipapi.is',
+};
+const srcLabel = (id: string) => SOURCE_LABELS[id] || id;
+
+const SIGNAL_LABELS: Record<string, string> = {
+  ipwhois: 'ipwho.is',
+  ipquery: 'ipquery.io',
+  proxycheck: 'proxycheck.io',
+  ipapi_is: 'ipapi.is',
+  ip2location: 'IP2Location.io',
+  ipsum: 'IPsum',
+  dnsbl: '4× DNSBL',
+  shodan: 'Shodan InternetDB',
+  ranges: 'X4B / DROP / FireHOL',
+  abuseipdb: 'AbuseIPDB',
+};
+const sigLabel = (id: string) => SIGNAL_LABELS[id] || id;
+
+const jsonUrl = href('/api/source-stats');
+const dailyJsonUrl = href('/api/source-stats/daily.json');
+---
+
+<IpcxLayout
+  title={t('数据源开放观测 - 各上游应答率与分歧率实测 - JudgeIP', 'Open Source Observability - Measured Answer & Divergence Rates - JudgeIP')}
+  description={t(
+    'JudgeIP 滚动 30 天的数据源实测统计：每个上游 GeoIP / 风险情报源的应答率、国家定位分歧率、网络类型判定分歧率与代理/VPN/威胁标记率，附 CC0 JSON 下载。',
+    'Rolling 30-day measurements of JudgeIP upstream sources: answer rates, country-level geolocation divergence, network-type disagreement and proxy/VPN/threat flag rates, with CC0 JSON downloads.',
+  )}
+  keywords={t(
+    'GeoIP准确率,IP数据库对比,地理定位分歧,IP数据源统计,ipwhois,ipquery,proxycheck,JudgeIP',
+    'GeoIP accuracy,IP database comparison,geolocation divergence,IP data source statistics,ipwhois,ipquery,proxycheck,JudgeIP',
+  )}
+  canonicalPath="/data/sources"
+  bodyClass="page-data"
+  currentLabel={t('数据源观测', 'Source observability')}
+  activeNav="/data"
+>
+  <section class="hero">
+    <h1 class="hero__title">{t('数据源开放观测', 'Open source observability')}</h1>
+    <p class="hero__lede">
+      {t(
+        '每个上游 GeoIP 与风险情报源的真实表现，用本站滚动 30 天的查询实测出来：应答率、国家定位分歧率、类型判定分歧率、代理/VPN/威胁标记率。数据 CC0 公开，可自由引用。',
+        'How each upstream GeoIP and threat-intelligence source actually performs, measured across this site’s rolling 30-day query traffic: answer rates, country-level divergence, network-type disagreement, and proxy/VPN/threat flag rates. Data is CC0 — cite freely.',
+      )}
+    </p>
+    <p class="hero__lede src-dl">
+      <a href={jsonUrl} download>{t('下载 JSON（汇总）', 'Download JSON (summary)')}</a>
+      {' · '}
+      <a href={dailyJsonUrl} download>{t('下载 JSON（按天）', 'Download JSON (daily)')}</a>
+      {' · '}
+      <a href={href('/data')}>{t('数据源说明 ›', 'Source documentation ›')}</a>
+    </p>
+  </section>
+
+  {!stats && (
+    <div class="groups">
+      <section class="group">
+        <div class="prose prose--page">
+          <p>
+            {t(
+              '观测数据暂未就绪。统计存储未启用或样本尚未积累时，本页不展示任何数字——我们宁可空着也不编数据。',
+              'Observations are not ready yet. When the stats store is unavailable or samples have not accumulated, this page shows no numbers at all — we prefer empty over invented.',
+            )}
+          </p>
+        </div>
+      </section>
+    </div>
+  )}
+
+  {stats && (
+    <div class="groups">
+      <section class="group" id="answer-rates">
+        <h2 class="group__title">
+          {t('应答率', 'Answer rates')}
+          <span class="group__sub">{t(`${stats.since} ~ ${stats.until} · 滚动 ${stats.windowDays} 天`, `${stats.since} ~ ${stats.until} · rolling ${stats.windowDays} days`)}</span>
+        </h2>
+        <div class="tablewrap">
+          <table class="dtable">
+            <thead>
+              <tr>
+                <th scope="col">{t('来源', 'Source')}</th>
+                <th scope="col" class="num">{t('应答率', 'Answer rate')}</th>
+                <th scope="col" class="num">{t('成功', 'OK')}</th>
+                <th scope="col" class="num">{t('失败', 'Failed')}</th>
+                <th scope="col" class="num">{t('不适用', 'Skipped')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.sources.map((s) => (
+                <tr>
+                  <th scope="row">{srcLabel(s.id)}</th>
+                  <td class={`num ${rateTone(s.answerRate)}`}>{pct(s.answerRate)}</td>
+                  <td class="num">{s.ok.toLocaleString()}</td>
+                  <td class="num">{s.fail.toLocaleString()}</td>
+                  <td class="num">{s.skip.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="group__lede">
+          {t(
+            '应答率 = 成功 / (成功 + 失败)。“不适用”指该次查询本就不走这个源（如 IPv6 不查 IPv4 黑名单、未配置密钥的可选源），不计入分母。失败多为上游超时或限流。',
+            'Answer rate = ok / (ok + failed). “Skipped” means the query never used that source (IPv6 skips IPv4 blocklists, optional sources without keys) and is excluded from the denominator. Failures are mostly upstream timeouts or rate limiting.',
+          )}
+        </p>
+      </section>
+
+      {stats.geoFamilies.length > 0 && (
+        <section class="group" id="geo-divergence">
+          <h2 class="group__title">{t('国家定位分歧率', 'Country divergence')}</h2>
+          <div class="tablewrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">{t('地理库家族', 'Geo family')}</th>
+                  <th scope="col" class="num">{t('参与投票', 'Votes')}</th>
+                  <th scope="col" class="num">{t('与最终国家不一致', 'Divergent')}</th>
+                  <th scope="col" class="num">{t('分歧率', 'Divergence rate')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.geoFamilies.map((g) => (
+                  <tr>
+                    <th scope="row">{g.family}</th>
+                    <td class="num">{g.votes.toLocaleString()}</td>
+                    <td class="num">{g.divergent.toLocaleString()}</td>
+                    <td class={`num ${divTone(g.divergenceRate)}`}>{pct(g.divergenceRate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="group__lede">
+            {t(
+              '按上游家族去重后，每个家族对同一 IP 给出国家一票；与最终采用国家不一致即记为分歧。分歧多半是广播 IP（注册地与实际定位不同），也可能反映该库数据陈旧。同源家族（如多个 MaxMind 衍生接口）只计一票，避免重复计票造成虚假的“多数一致”。',
+              'After deduplicating by upstream family, each family casts one country vote per IP; disagreement with the final adopted country counts as divergence. Divergence mostly reflects geo-announced IPs (registered elsewhere), but can also reveal stale database rows. Families sharing an upstream (e.g. multiple MaxMind derivatives) vote once, avoiding false consensus.',
+            )}
+          </p>
+        </section>
+      )}
+
+      {stats.typeVotes.length > 0 && (
+        <section class="group" id="type-divergence">
+          <h2 class="group__title">{t('网络类型判定分歧率', 'Type-classification divergence')}</h2>
+          <div class="tablewrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">{t('来源', 'Source')}</th>
+                  <th scope="col" class="num">{t('参与投票', 'Votes')}</th>
+                  <th scope="col" class="num">{t('与最终判定不一致', 'Divergent')}</th>
+                  <th scope="col" class="num">{t('分歧率', 'Divergence rate')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.typeVotes.map((v) => (
+                  <tr>
+                    <th scope="row">{srcLabel(v.source)}</th>
+                    <td class="num">{v.votes.toLocaleString()}</td>
+                    <td class="num">{v.divergent.toLocaleString()}</td>
+                    <td class={`num ${divTone(v.divergenceRate)}`}>{pct(v.divergenceRate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="group__lede">
+            {t(
+              '各来源对“是否机房/托管”投票，与最终网络类型判定不一致即为分歧。最终判定还融合了 ASN 表、运营商名称和 PeeringDB，所以单一来源分歧不代表谁错了——但长期高分歧的来源权重值得重新审视。',
+              'Each source votes on hosting/non-hosting; disagreement with the final network type counts as divergence. The final verdict also incorporates the ASN table, operator-name keywords and PeeringDB, so one diverging source is not necessarily wrong — but a persistently high divergence rate is a reason to re-weigh it.',
+            )}
+          </p>
+        </section>
+      )}
+
+      {stats.signals.length > 0 && (
+        <section class="group" id="flag-rates">
+          <h2 class="group__title">{t('标记命中率', 'Flag hit rates')}</h2>
+          <div class="tablewrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">{t('来源', 'Source')}</th>
+                  <th scope="col" class="num">{t('有结论次数', 'Answered')}</th>
+                  <th scope="col" class="num">{t('代理', 'Proxy')}</th>
+                  <th scope="col" class="num">{t('VPN', 'VPN')}</th>
+                  <th scope="col" class="num">{t('机房', 'Hosting')}</th>
+                  <th scope="col" class="num">{t('威胁', 'Threat')}</th>
+                  <th scope="col" class="num">{t('Tor', 'Tor')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.signals.map((s) => (
+                  <tr>
+                    <th scope="row">{sigLabel(s.source)}</th>
+                    <td class="num">{s.answered.toLocaleString()}</td>
+                    <td class="num">{s.proxy > 0 ? `${s.proxy.toLocaleString()} (${Math.round((s.proxy / s.answered) * 1000) / 10}%)` : '—'}</td>
+                    <td class="num">{s.vpn > 0 ? `${s.vpn.toLocaleString()} (${Math.round((s.vpn / s.answered) * 1000) / 10}%)` : '—'}</td>
+                    <td class="num">{s.datacenter > 0 ? `${s.datacenter.toLocaleString()} (${Math.round((s.datacenter / s.answered) * 1000) / 10}%)` : '—'}</td>
+                    <td class="num">{s.threat > 0 ? `${s.threat.toLocaleString()} (${Math.round((s.threat / s.answered) * 1000) / 10}%)` : '—'}</td>
+                    <td class="num">{s.tor > 0 ? `${s.tor.toLocaleString()} (${Math.round((s.tor / s.answered) * 1000) / 10}%)` : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="group__lede">
+            {t(
+              '“有结论次数”是该源明确给出是/否答复的查询数；各标记列是其中命中次数与占比。注意口径差异：proxycheck 免费版会把云主机整段标 VPN，IPsum 只覆盖 IPv4 且“未列入”不等于无滥用——横向比较命中率前先读各源的覆盖范围说明。',
+              '“Answered” counts queries where the source gave a definite yes/no; each flag column shows hits and their share. Mind the coverage differences: proxycheck’s free tier flags whole cloud ranges as VPN, IPsum covers IPv4 only and absence is not proof of innocence — read each source’s scope before comparing hit rates.',
+            )}
+          </p>
+        </section>
+      )}
+
+      {stats.daily.length > 1 && (
+        <section class="group" id="daily">
+          <h2 class="group__title">{t('每日应答量', 'Daily volume')}</h2>
+          <div class="tablewrap">
+            <table class="dtable">
+              <thead>
+                <tr>
+                  <th scope="col">{t('日期 (UTC)', 'Date (UTC)')}</th>
+                  <th scope="col" class="num">{t('成功应答', 'OK answers')}</th>
+                  <th scope="col" class="num">{t('失败应答', 'Failed answers')}</th>
+                  <th scope="col" class="num">{t('合计', 'Total')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.daily.slice().reverse().map((d) => (
+                  <tr>
+                    <th scope="row" class="mono">{d.day}</th>
+                    <td class="num">{d.ok.toLocaleString()}</td>
+                    <td class="num">{d.fail.toLocaleString()}</td>
+                    <td class="num">{d.total.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <section class="group" id="methodology">
+        <h2 class="group__title">{t('统计口径与隐私', 'Methodology & privacy')}</h2>
+        <div class="prose prose--page">
+          <p>
+            {t(
+              '每次完整或部分完成的公网 IP 查询结束时，各源的应答状态、GeoIP 家族投票、类型投票与风险标记按 (UTC 日期, 来源) 聚合成计数器。只存计数，不存 IP、IP 哈希、访客身份或任何单次查询的内容；每行数据的最小粒度是一天 × 一个来源。滚动窗口 30 天，过期行自动删除。',
+              'At the end of each complete or partial public-IP lookup, per-source answer status, GeoIP family votes, type votes and risk flags are aggregated into counters keyed by (UTC date, source). Only counts are stored — no IPs, no hashes, no visitor identity, nothing about individual queries; the finest granularity is one day × one source. The rolling window is 30 days and expired rows are deleted.',
+            )}
+          </p>
+          <p>
+            {t(
+              '数据以 CC0 1.0 发布，研究、报道、商业引用都不需要授权，注明来源即可。JSON 接口允许跨域，可以直接拉进你的分析管道。样本来自本站真实访客查询，以代理/VPN 用户比例偏高的人群为主——这是观测样本的已知偏差，外推到全网时请注意。',
+              'The data is published under CC0 1.0: research, journalism and commercial use need no permission, attribution appreciated. The JSON endpoints allow cross-origin access so you can pull them straight into a pipeline. Samples come from this site’s real visitor lookups, skewed toward proxy/VPN users — a known sampling bias to keep in mind when extrapolating to the whole internet.',
+            )}
+          </p>
+          <ul>
+            <li><a href={jsonUrl}>{t('汇总 JSON', 'Summary JSON')}</a>{' · '}<a href={dailyJsonUrl}>{t('按天 JSON', 'Daily JSON')}</a>{' · '}<a href={href('/data')}>{t('数据源说明', 'Source documentation')}</a>{' · '}<a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a></li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  )}
+</IpcxLayout>

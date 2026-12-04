@@ -200,9 +200,10 @@ test('Item 3: SiteStatsBar is moved to footer and top navbar is trimmed to 6 top
   // Count topNav items and verify moved routes live in navGroups + active flags
   const topNavBlock = layoutAstro.match(/const topNav = \[([\s\S]*?)\];/)?.[1] || '';
   const topNavPaths = [...topNavBlock.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(topNavPaths, ['/', '/egress', '/platforms']);
+  assert.deepEqual(topNavPaths, ['/', '/egress', '/platforms', '/t']);
   assert.match(layoutAstro, /isLeakActive = \[[^\]]*'\/check'/);
   assert.match(layoutAstro, /isToolsActive = \[[^\]]*'\/claude'[^\]]*'\/gpt'[^\]]*'\/ai'/);
+  assert.match(layoutAstro, /isToolsActive = \[[^\]]*'\/t'/);
   assert.match(css, /scrollbar-width:\s*none/);
 });
 

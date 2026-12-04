@@ -1,6 +1,8 @@
 import { cachedUpstream } from './edge-cache';
 import { EMPTY_RANKINGS, lookupRankings, type IpRankings } from './ip-rankings';
+import { AI_UNSUPPORTED_REGIONS } from './scenario-profiles';
 import { recordLookupStat } from './site-stats';
+import { recordSourceStats, type SourceObservation } from './source-stats';
 import {
   classifyDeviceSharing,
   classifyIspAndAsn,
@@ -170,6 +172,10 @@ export interface HomeIpLookupResult extends IpRankings {
   threatLabel: string;
   isProxy: boolean | null;
   proxyLabel: string;
+  /* Tor 出口判定：至少一个来源明确标记为 true；没有任何安全类来源应答时为 null（未知） */
+  isTor: boolean | null;
+  /* 威胁记录严重度；shodan 与 IPsum 等主要来源都没应答时为 unknown */
+  reputationSeverity: 'none' | 'mild' | 'moderate' | 'severe' | 'unknown';
   score: number | null;
   grade: string; // A+ / A / B / C / D / F
   scoreTone: 'good' | 'warn' | 'bad' | 'muted';
@@ -928,8 +934,6 @@ export async function checkIpv4Dnsbl(
   }));
 }
 
-/* AI 服务官方不支持的地区（以 OpenAI、Anthropic 公布的支持地区为准取交集） */
-const AI_UNSUPPORTED = new Set(['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU']);
 
 /**
  * Upstream Geo-DB family map for deduplicating geographic consensus.
@@ -1086,7 +1090,7 @@ function buildSceneFitMatrix(input: SceneInput): SceneFitItem[] {
         gated: true,
       };
     }
-    if (key === 'ai' && AI_UNSUPPORTED.has(countryCode)) {
+    if (key === 'ai' && AI_UNSUPPORTED_REGIONS.has(countryCode)) {
       return {
         score: 0,
         tone: 'leak',
@@ -1239,6 +1243,8 @@ function limitedLookup(parsed: NonNullable<ReturnType<typeof parseIp>>, cf: Reco
     threatLabel: LIMITED_LABEL,
     isProxy: null,
     proxyLabel: LIMITED_LABEL,
+    isTor: null,
+    reputationSeverity: 'unknown',
     score: null,
     grade: '—',
     scoreTone: 'muted',
@@ -1382,6 +1388,8 @@ async function runLookup(
       threatLabel: '不适用',
       isProxy: null,
       proxyLabel: '不适用',
+      isTor: null,
+      reputationSeverity: 'unknown',
       score: null,
       grade: '—',
       scoreTone: 'muted',
@@ -1910,7 +1918,7 @@ async function runLookup(
   const ptrRecord = routing.ptrRecord || shodan?.hostnames?.[0] || '—';
   const ptrStatus = ptrRecord !== '—' ? 'found' : routing.ptrStatus || 'failed';
 
-  const isTor = Boolean(
+  const torFlag = Boolean(
     ipWho?.security?.tor
     || ipQuery?.risk?.is_tor
     || ipapiIs?.is_tor
@@ -1936,7 +1944,7 @@ async function runLookup(
     || rangeVpn.length > 0
   );
   const proxyFound = Boolean(
-    isTor
+    torFlag
     || isVpn
     || ipWho?.security?.proxy
     || ipQuery?.risk?.is_proxy
@@ -1984,8 +1992,8 @@ async function runLookup(
     proxyPorts.length > 0 && usage !== 'cdn',
     abuseData?.isTor,
   ].filter(Boolean).length;
-  const proxyCertain = isTor || rangeVpn.length > 0 || Boolean(profile && profile.riskModifier <= -60) || proxySources >= 2;
-  const proxyLabel = isTor ? 'Tor 出口' : isVpn ? 'VPN 节点' : isProxy === true ? '公开代理'
+  const proxyCertain = torFlag || rangeVpn.length > 0 || Boolean(profile && profile.riskModifier <= -60) || proxySources >= 2;
+  const proxyLabel = torFlag ? 'Tor 出口' : isVpn ? 'VPN 节点' : isProxy === true ? '公开代理'
     : isProxy === false ? '已查来源未见代理' : '代理状态未知';
 
   // P0: 高可信 ASN 软标记减免（仅作用于纯 DB 软标记，绝不减免直接实测/确认威胁）
@@ -2036,8 +2044,8 @@ async function runLookup(
   const severeRisk = dropListed || hasCompromised || effectiveAbuseScore >= 75 || effectiveQueryRisk >= 90 || effectiveProxyRisk >= 90 || aggregateCount >= 5;
   const moderateRisk = rangeAbuse.length > 0 || hasScanner || effectiveAbuseScore >= 25 || ipapiIs?.is_abuser === true || effectiveQueryRisk >= 65 || effectiveProxyRisk >= 75 || aggregateCount >= 3 || pastLists >= 5;
   const mildRisk = vulnsCount > 0 || dnsblListed.length > 0 || aggregateCount > 0 || pastLists > 0;
-  const reputationSeverity = severeRisk ? 'severe' : moderateRisk ? 'moderate' : mildRisk ? 'mild' : 'none';
-  const threatFound = reputationSeverity !== 'none';
+  const severityLevel: 'none' | 'mild' | 'moderate' | 'severe' = severeRisk ? 'severe' : moderateRisk ? 'moderate' : mildRisk ? 'mild' : 'none';
+  const threatFound = severityLevel !== 'none';
   const publicKnown = publicReputation.status === 'listed' || publicReputation.status === 'not_listed';
   const abuseKnown = Boolean(abuseData || (ipapiIs && typeof ipapiIs.is_abuser === 'boolean'));
   const riskScoreKnown = queryRisk >= 0 || proxyRisk >= 0;
@@ -2098,7 +2106,7 @@ async function runLookup(
         : usage === 'business' ? SCORE_DELTAS.business + (leasedRange ? SCORE_DELTAS.leased : 0) + asnConflictPenalty
           : usage === 'mobile' ? SCORE_DELTAS.mobile + asnConflictPenalty : asnConflictPenalty;
   const nativeDelta = isNative === false && usage !== 'cdn' ? SCORE_DELTAS.nonNative : 0;
-  const isDirectProxyHit = isTor || rangeVpn.length > 0 || tags.includes('vpn') || tags.includes('tor') || (proxyPorts.length > 0 && usage !== 'cdn') || Boolean(profile && profile.riskModifier <= -60);
+  const isDirectProxyHit = torFlag || rangeVpn.length > 0 || tags.includes('vpn') || tags.includes('tor') || (proxyPorts.length > 0 && usage !== 'cdn') || Boolean(profile && profile.riskModifier <= -60);
   const rawProxyDelta = isProxy ? (proxyCertain ? SCORE_DELTAS.proxy : SCORE_DELTAS.proxySingle) : 0;
   const proxyDelta = rawProxyDelta && !proxyCertain && !isDirectProxyHit && asnTrust.relief > 0
     ? Math.round(rawProxyDelta * (1 - asnTrust.relief))
@@ -2233,12 +2241,12 @@ async function runLookup(
       ...(check.url ? [{ source: check.source, field: 'url', value: check.url }] : []),
     ]),
   });
-  const safetyCap = REPUTATION_CAPS[reputationSeverity];
+  const safetyCap = REPUTATION_CAPS[severityLevel];
   factors.push({
     key: 'safety', label: '风险安全上限',
     status: severeRisk ? '重度风险上限 29' : moderateRisk ? '中度风险上限 49' : '未触发风险上限',
     delta: Math.min(0, safetyCap - preliminaryScore - coverageDelta), tone: severeRisk || moderateRisk ? 'leak' : 'muted',
-    evidence: threatFound ? [{ source: 'JudgeIP', field: 'severity', value: reputationSeverity }] : [],
+    evidence: threatFound ? [{ source: 'JudgeIP', field: 'severity', value: severityLevel }] : [],
   });
   const rawScore = SCORE_BASE + factors.reduce((sum, f) => sum + f.delta, 0);
   const computedScore = clampScore(rawScore);
@@ -2279,11 +2287,11 @@ async function runLookup(
   const scenes = score !== null
     ? buildSceneFitMatrix({
         usage,
-        isTor,
+          isTor: torFlag,
         isVpn,
         isProxy,
         isNative,
-        reputationSeverity,
+        reputationSeverity: severityLevel,
         reputationComplete: reputationCoverage === 'complete',
         countryCode,
         asnConflict,
@@ -2296,14 +2304,14 @@ async function runLookup(
       label: '代理 / VPN 隧道',
       status: isProxy === null ? '查询未完成' : isVpn ? '命中 VPN' : isProxy ? '疑似代理' : '未发现',
       tone: isProxy === null ? 'muted' : isProxy ? 'leak' : 'ok',
-      ...(proxyDelta < 0 && !isTor ? { penalty: proxyDelta } : {}),
+      ...(proxyDelta < 0 && !torFlag ? { penalty: proxyDelta } : {}),
       ...(isProxy && !proxyCertain ? { badge: 'uncertain' as const } : {}),
     },
     {
       label: 'Tor 匿名节点',
-      status: isTor ? 'Tor 出口' : !securityKnown ? '查询未完成' : '未发现',
-      tone: isTor ? 'leak' : !securityKnown ? 'muted' : 'ok',
-      ...(isTor && proxyDelta < 0 ? { penalty: proxyDelta } : {}),
+      status: torFlag ? 'Tor 出口' : !securityKnown ? '查询未完成' : '未发现',
+      tone: torFlag ? 'leak' : !securityKnown ? 'muted' : 'ok',
+      ...(torFlag && proxyDelta < 0 ? { penalty: proxyDelta } : {}),
     },
     {
       label: '代理特征端口',
@@ -2373,6 +2381,8 @@ async function runLookup(
     threatLabel,
     isProxy,
     proxyLabel,
+    isTor: securityKnown ? torFlag : null,
+    reputationSeverity: reputationCoverage === 'unavailable' ? 'unknown' : severityLevel,
     score,
     grade,
     scoreTone,
@@ -2421,6 +2431,33 @@ async function runLookup(
   }
   const cacheTtlMs = score !== null ? CACHE_COMPLETE_MINUTES * 60 * 1000 : CACHE_PARTIAL_SECONDS * 1000;
   memCache.set(cacheKey, { exp: Date.now() + cacheTtlMs, data: result });
-  const [rankings] = await Promise.all([lookupRankings(result, true), recordLookupStat(result)]);
+
+  /* 数据源开放观测：应答状态、GeoIP 家族分歧、类型投票分歧与风险标记聚合成按天计数。
+     只写计数器不落 IP，失败静默。详见 /data/sources 与 src/lib/source-stats.ts。 */
+  const finalHosting = usage === 'hosting' || usage === 'cdn';
+  const sourceObs: SourceObservation = {
+    statuses: sourceDetails.map((s) => ({ id: s.id, status: s.status })),
+    geoFamilies: (geoConsensus?.familyVotes || []).map((v) => ({
+      family: v.family,
+      divergent: Boolean(countryCode) && v.country !== countryCode,
+    })),
+    typeVotes: dbHostingVotes
+      .filter((v): v is { source: string; vote: boolean; weight: number } => typeof v.vote === 'boolean')
+      .map((v) => ({ source: v.source, divergent: networkKnown ? v.vote !== finalHosting : false })),
+    signals: [
+      { source: 'ipwhois', answered: Boolean(ipWho?.security && typeof ipWho.security.proxy === 'boolean'), proxy: Boolean(ipWho?.security?.proxy), vpn: Boolean(ipWho?.security?.vpn), datacenter: Boolean(ipWho?.security?.hosting), tor: Boolean(ipWho?.security?.tor) },
+      { source: 'ipquery', answered: Boolean(ipQuery?.risk && typeof ipQuery.risk.is_proxy === 'boolean'), proxy: Boolean(ipQuery?.risk?.is_proxy), vpn: Boolean(ipQuery?.risk?.is_vpn), datacenter: Boolean(ipQuery?.risk?.is_datacenter), tor: Boolean(ipQuery?.risk?.is_tor) },
+      { source: 'proxycheck', answered: Boolean(pcEntry && (pcEntry.proxy === 'yes' || pcEntry.proxy === 'no')), proxy: pcEntry?.proxy === 'yes', vpn: pcTypeLow === 'vpn', datacenter: pcTypeLow === 'hosting', tor: pcTypeLow === 'tor' },
+      { source: 'ipapi_is', answered: Boolean(ipapiIs && typeof ipapiIs.is_proxy === 'boolean'), proxy: Boolean(ipapiIs?.is_proxy), vpn: Boolean(ipapiIs?.is_vpn), datacenter: Boolean(ipapiIs?.is_datacenter), threat: ipapiIs?.is_abuser === true, tor: Boolean(ipapiIs?.is_tor) },
+      { source: 'ip2location', answered: typeof ip2l?.is_proxy === 'boolean', proxy: ip2l?.is_proxy === true },
+      { source: 'ipsum', answered: publicReputation.status === 'listed' || publicReputation.status === 'not_listed', threat: publicReputation.status === 'listed' },
+      { source: 'dnsbl', answered: dnsblAnswered > 0, threat: dnsblListed.length > 0 },
+      { source: 'shodan', answered: Boolean(shodan), threat: hasScanner || hasCompromised || vulnsCount > 0, proxy: tags.includes('vpn') || tags.includes('tor'), tor: tags.includes('tor') },
+      { source: 'ranges', answered: rangeChecks.length > 0, vpn: rangeVpn.length > 0, threat: rangeAbuse.length > 0 },
+      ...(keys.abuseIpdbKey ? [{ source: 'abuseipdb', answered: Boolean(abuseData), threat: effectiveAbuseScore >= 25, tor: Boolean(abuseData?.isTor) }] : []),
+    ],
+  };
+
+  const [rankings] = await Promise.all([lookupRankings(result, true), recordLookupStat(result), recordSourceStats(result, sourceObs)]);
   return { ...result, ...rankings };
 }

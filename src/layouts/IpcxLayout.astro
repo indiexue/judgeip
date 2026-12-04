@@ -84,12 +84,13 @@ const switchHref = (en ? basePath : localePath(basePath, 'en')) + search;
 
 const isLeakActive = ['/check', '/webrtc', '/dnsleak', '/fingerprint', '/headers'].includes(activeNav);
 const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping', '/mtr', '/speedtest', '/dns-check'].includes(activeNav);
-const isToolsActive = ['/tools', '/platforms', '/compare', '/batch', '/claude', '/gpt', '/gemini', '/ai', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
+const isToolsActive = ['/tools', '/platforms', '/t', '/compare', '/batch', '/claude', '/gpt', '/gemini', '/ai', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
 
 const topNav = [
   { path: '/', label: t('首页', 'Home') },
   { path: '/egress', label: t('我的出口', 'My Egress') },
   { path: '/platforms', label: t('平台检测', 'Platforms') },
+  { path: '/t', label: t('场景检测', 'Scenarios') },
 ];
 
 const navGroups = [
@@ -128,6 +129,7 @@ const navGroups = [
     active: isToolsActive && activeNav !== '/platforms',
     wide: true,
     items: [
+      { path: '/t', label: t('场景 IP 检测', 'Scenario Checks'), desc: t('AI / 收款 / 电商 / 流媒体 / 社媒 13 个场景', '13 scenarios: AI, payments, ecommerce, streaming, social') },
       { path: '/claude', label: t('Claude 检测', 'Claude Check'), desc: t('浏览器时区、语言与送中风控信号', 'Browser locale & region-flag risk check') },
       { path: '/gpt', label: t('GPT · Codex 检测', 'GPT · Codex'), desc: t('ChatGPT 网页、登录与 API 分出口检查', 'Separate ChatGPT web, auth & API exits') },
       { path: '/gemini', label: t('Gemini · AI Studio', 'Gemini · AI Studio'), desc: t('Gemini 网页、AI Studio、API 与 NotebookLM', 'Gemini Web, AI Studio, API & NotebookLM') },
@@ -160,6 +162,7 @@ const footCols = [
       { path: '/', label: t('我的 IP', 'My IP') },
       { path: '/egress', label: t('我的出口', 'My Egress') },
       { path: '/platforms', label: t('平台检测', 'Platform Check') },
+      { path: '/t', label: t('场景检测', 'Scenarios') },
       { path: '/check', label: t('环境体检', 'Checkup') },
       { path: '/claude', label: t('Claude 检测', 'Claude Check') },
       { path: '/gpt', label: t('GPT · Codex 检测', 'GPT · Codex') },
@@ -208,6 +211,7 @@ const footCols = [
       { path: '/tools', label: t('全部工具', 'All Tools') },
       { path: '/scoring', label: t('评分规则', 'Scoring Rules') },
       { path: '/data', label: t('数据说明', 'Data Sources') },
+      { path: '/data/sources', label: t('数据源观测', 'Source Observability') },
       { path: '/api-docs', label: t('API 与 MCP', 'API & MCP') },
       { path: '/pricing', label: t('AI 价格对比', 'AI Pricing') },
       { path: '/headers', label: t('HTTP 请求头', 'HTTP Headers') },

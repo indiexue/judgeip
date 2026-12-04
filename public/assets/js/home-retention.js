@@ -324,6 +324,132 @@
     }, 1800);
   }
 
+  /* ── 环境穿帮醒目提示：把体检面板里的不一致项提炼到评分区顶部。
+     纯客户端信号（时区/语言/WebRTC/自动化标记），服务端不参与。 ── */
+  var heroEnvState = { tzMismatch: false, langMismatch: false, webrtcLeak: null, checked: false };
+
+  /* ── 复制 Markdown 报告：与服务端 src/lib/report-formats.ts 的 renderMarkdownReport 同步。
+     纯前端从最近一次 judgeip:report 的 info 拼 Markdown，写进按钮的 data-copy，
+     复用 app.js 的通用复制交互。重新查询/换 IP 时内容同步更新。 ── */
+  var MD_SITE = 'https://judgeip.com';
+
+  function mdIsEn() {
+    return document.documentElement.lang === 'en' || /^\/en(\/|$)/.test(window.location.pathname);
+  }
+
+  function mdKnown(v) {
+    return Boolean(v) && v !== '—' && v !== '未知' && v !== 'Unknown';
+  }
+
+  function mdFmtDelta(delta) {
+    return delta > 0 ? '+' + delta : delta < 0 ? '−' + Math.abs(delta) : '0';
+  }
+
+  function mdOperator(info, en) {
+    var isp = mdKnown(info.isp) ? info.isp : '';
+    var asn = info.asnCode ? '(' + info.asnCode + ')' : '';
+    return [isp, asn].filter(Boolean).join(' ') || (en ? 'Unknown' : '未知');
+  }
+
+  function mdLocation(info, en) {
+    var parts = [];
+    if (info.countryCode) parts.push((info.countryZh || info.countryCode) + ' (' + info.countryCode + ')');
+    if (mdKnown(info.region)) parts.push(info.region);
+    if (mdKnown(info.city)) parts.push(info.city);
+    return parts.join(' · ') || (en ? 'Unknown' : '未知');
+  }
+
+  function mdNative(info, en) {
+    if (info.isNative === null || info.isNative === undefined) return en ? 'Unknown' : '未知';
+    if (en) {
+      return info.isNative
+        ? 'Yes (registered ' + info.rirCountry + ', located ' + info.countryCode + ')'
+        : 'No (registered ' + info.rirCountry + ', located ' + info.countryCode + ')';
+    }
+    return info.isNative
+      ? '是（注册地 ' + info.rirCountry + '，定位 ' + info.countryCode + '）'
+      : '否（注册地 ' + info.rirCountry + '，定位 ' + info.countryCode + '）';
+  }
+
+  function mdPorts(info, en) {
+    if (info.openPorts && info.openPorts.length > 0) return info.openPorts.join(', ');
+    if (info.version !== 4) return en ? 'IPv4 only' : '仅支持 IPv4';
+    return info.portsKnown ? (en ? 'None in checked source' : '已查来源未见开放端口') : (en ? 'Unavailable' : '未取得');
+  }
+
+  function mdBlocklists(info, en) {
+    if (info.version !== 4) return en ? 'IPv4 only' : '仅支持 IPv4';
+    var sep = en ? ', ' : '、';
+    if (info.dnsblListed && info.dnsblListed.length > 0) {
+      return en ? 'Listed on ' + info.dnsblListed.join(sep) : '命中 ' + info.dnsblListed.join(sep);
+    }
+    var total = info.dnsblTotal || 0;
+    var answered = (info.dnsblChecks || []).filter(function (c) { return c.status !== 'unknown'; }).length;
+    if (answered === total) {
+      return en ? 'Not listed on any of ' + total : total + ' 个均未列入';
+    }
+    return en ? answered + '/' + total + ' answered, none listed' : answered + '/' + total + ' 个有答复，均未列入';
+  }
+
+  function buildMarkdownReport(info) {
+    var en = mdIsEn();
+    var t = function (zh, enText) { return en ? enText : zh; };
+    var prefix = en ? '/en' : '';
+    var reportUrl = MD_SITE + prefix + '/ip/' + encodeURIComponent(info.ip);
+
+    if (info.isBogon) {
+      return [
+        '### JudgeIP · `' + info.ip + '`',
+        '',
+        '- **' + t('类型', 'Type') + '**: ' + info.ipTypeLabel,
+        '- **' + t('说明', 'Note') + '**: ' + (info.bogonReason || info.org || ''),
+        '',
+        '[' + t('完整报告', 'Full report') + '](' + reportUrl + ')'
+      ].join('\n');
+    }
+
+    var lines = [];
+    var scoreBit = info.score !== null && info.score !== undefined
+      ? info.score + '/100 (' + info.grade + ')'
+      : t('未出分', 'no score');
+    lines.push('### JudgeIP · `' + info.ip + '` — ' + scoreBit);
+    lines.push('');
+    lines.push('| ' + t('项目', 'Item') + ' | ' + t('结果', 'Result') + ' |');
+    lines.push('| --- | --- |');
+
+    var typeParts = [info.ipTypeLabel];
+    if (info.isDualIsp) typeParts.push(t('双 ISP', 'Dual ISP'));
+    lines.push('| ' + t('网络类型', 'Network type') + ' | ' + typeParts.join(' · ') + ' |');
+    lines.push('| ' + t('运营商', 'Operator') + ' | ' + mdOperator(info, en) + ' |');
+    lines.push('| ' + t('位置', 'Location') + ' | ' + mdLocation(info, en) + ' |');
+    if (mdKnown(info.timezone)) lines.push('| ' + t('时区', 'Time zone') + ' | ' + info.timezone + ' |');
+    lines.push('| ' + t('原生 IP', 'Native IP') + ' | ' + mdNative(info, en) + ' |');
+    lines.push('| ' + t('代理', 'Proxy') + ' | ' + info.proxyLabel + ' |');
+    lines.push('| ' + t('威胁记录', 'Threats') + ' | ' + info.threatLabel + ' |');
+    if (mdKnown(info.bgpPrefix)) lines.push('| ' + t('路由', 'Route') + ' | ' + info.bgpPrefix + ' · ' + info.rpkiLabel + ' |');
+    lines.push('| ' + t('开放端口', 'Open ports') + ' | ' + mdPorts(info, en) + ' |');
+    lines.push('| ' + t('黑名单', 'Blocklists') + ' | ' + mdBlocklists(info, en) + ' |');
+
+    var changed = (info.factors || []).filter(function (f) { return f.delta !== 0; });
+    if (changed.length > 0) {
+      lines.push('');
+      lines.push('**' + t('加减分', 'Adjustments') + '** (' + t('基础分', 'base') + ' ' + info.scoreBase + '):');
+      for (var i = 0; i < changed.length; i++) {
+        lines.push('- ' + changed[i].label + ' — ' + changed[i].status + ' (' + mdFmtDelta(changed[i].delta) + ')');
+      }
+    }
+
+    lines.push('');
+    lines.push('[' + t('完整报告', 'Full report') + '](' + reportUrl + ') · [' + t('评分规则', 'Scoring rules') + '](' + MD_SITE + prefix + '/scoring)');
+    return lines.join('\n');
+  }
+
+  function updateCopyMarkdownButton(info) {
+    var btn = document.getElementById('copy-markdown-report');
+    if (!btn || !info) return;
+    btn.setAttribute('data-copy', buildMarkdownReport(info));
+  }
+
   function renderWebRtcResult(rtcRow, info, flags, res) {
     if (!rtcRow || !rtcRow.isConnected) return;
     if (res.status === 'leak') {
@@ -336,7 +462,88 @@
       rtcRow.innerHTML = '<span class="tag tag--muted">' + T('已禁用 / 不支持', 'Disabled / N/A') + '</span>';
     }
     applyMask(rtcRow);
+    heroEnvState.webrtcLeak = res.status === 'leak';
+    renderHeroEnvAlert(info, true);
     renderFixGuides(info, { tzMismatch: flags.tzMismatch, langMismatch: flags.langMismatch, webrtcLeak: res.status === 'leak' });
+  }
+
+  function detectAutomationFlags() {
+    var flags = [];
+    try {
+      if (navigator.webdriver) flags.push('navigator.webdriver');
+    } catch (e) {}
+    try {
+      var ua = navigator.userAgent || '';
+      if (/HeadlessChrome/i.test(ua)) flags.push('HeadlessChrome UA');
+    } catch (e) {}
+    try {
+      if (window.navigator && navigator.languages && navigator.languages.length === 0) flags.push('languages empty');
+    } catch (e) {}
+    return flags;
+  }
+
+  function renderHeroEnvAlert(info, isSelf) {
+    var box = document.querySelector('[data-field="heroEnvAlert"]');
+    if (!box) return;
+    if (!isSelf || !info || info.isBogon) {
+      box.hidden = true;
+      return;
+    }
+    var items = [];
+    if (heroEnvState.tzMismatch) {
+      items.push({
+        cls: 'is-bad',
+        text: T(
+          '浏览器时区与出口 IP 跨区不一致（' + (info.timezone || '') + '），平台和风控一眼可辨',
+          'Browser time zone mismatches the exit IP region (' + (info.timezone || '') + ') — trivially detectable by risk control'
+        )
+      });
+    }
+    if (heroEnvState.langMismatch) {
+      items.push({
+        cls: 'is-warn',
+        text: T(
+          '浏览器首选语言与 IP 归属地不符',
+          'Browser preferred language does not match the IP location'
+        )
+      });
+    }
+    if (heroEnvState.webrtcLeak === true) {
+      items.push({
+        cls: 'is-bad',
+        text: T(
+          'WebRTC 暴露了代理之外的真实公网 IP',
+          'WebRTC is leaking your real public IP past the proxy'
+        )
+      });
+    }
+    var automation = detectAutomationFlags();
+    if (automation.length > 0) {
+      items.push({
+        cls: 'is-bad',
+        text: T(
+          '浏览器带自动化标记（' + automation.join('、') + '），风控系统会直接判为机器人',
+          'Browser automation flags present (' + automation.join(', ') + ') — risk control reads this as a bot'
+        )
+      });
+    }
+    if (!items.length) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    var titleEl = box.querySelector('[data-env-alert-title]');
+    if (titleEl) {
+      titleEl.textContent = items.length >= 2
+        ? T('检测到 ' + items.length + ' 处环境穿帮', items.length + ' environment exposures detected')
+        : T('检测到环境穿帮', 'Environment exposure detected');
+    }
+    var listEl = box.querySelector('[data-env-alert-list]');
+    if (listEl) {
+      listEl.innerHTML = items.map(function (it) {
+        return '<li class="hero-env-alert__item ' + it.cls + '"><span class="hero-env-alert__dot"></span><span>' + esc(it.text) + '</span></li>';
+      }).join('');
+    }
   }
 
   function renderEnvCheck(info, isSelf, opts) {
@@ -344,6 +551,11 @@
     if (!panel) return;
     if (!isSelf || !info || info.isBogon) {
       panel.hidden = true;
+      heroEnvState.tzMismatch = false;
+      heroEnvState.langMismatch = false;
+      heroEnvState.webrtcLeak = null;
+      var staleAlert = document.querySelector('[data-field="heroEnvAlert"]');
+      if (staleAlert) staleAlert.hidden = true;
       return;
     }
     panel.hidden = false;
@@ -371,6 +583,7 @@
         tzRow.innerHTML = '<span class="tag tag--leak">' + T('跨区不一致', 'Mismatch') + '</span> <span class="mono">' + esc(browserTz) + ' ≠ ' + esc(ipTz) + '</span>';
       }
     }
+    heroEnvState.tzMismatch = tzMismatch;
 
     var browserLang = navigator.language || '';
     var langRow = panel.querySelector('[data-env-lang]');
@@ -387,6 +600,8 @@
       }
     }
 
+    heroEnvState.langMismatch = langMismatch;
+    renderHeroEnvAlert(info, isSelf);
     var envFlags = { tzMismatch: tzMismatch, langMismatch: langMismatch };
     var rtcRow = panel.querySelector('[data-env-webrtc]');
     if (rtcRow) {
@@ -833,6 +1048,7 @@
     if (!detail.restored) {
       recordLookup(detail.info);
     }
+    updateCopyMarkdownButton(detail.info);
     renderEnvCheck(detail.info, !!detail.isSelf, { fresh: !!detail.fresh });
   };
   window.addEventListener('judgeip:report', onReport);
@@ -846,6 +1062,11 @@
     lastEgressProbeIp = '';
     if (detail.ip) clearEnvCache(detail.ip);
     if (detail.visitorIp) clearEnvCache(detail.visitorIp);
+    heroEnvState.tzMismatch = false;
+    heroEnvState.langMismatch = false;
+    heroEnvState.webrtcLeak = null;
+    var alertBox = document.querySelector('[data-field="heroEnvAlert"]');
+    if (alertBox) alertBox.hidden = true;
   };
   window.addEventListener('judgeip:manual-refresh', onManualRefresh);
 
@@ -870,6 +1091,7 @@
   /* 若 ip-search.js 在本脚本执行前已同步恢复了结果，立即补刷体检与修复建议（命中缓存时不重跑探测） */
   if (window.__judgeipLastReport && window.__judgeipLastReport.info &&
       window.__judgeipLastReport.url === (window.location.pathname + window.location.search)) {
+    updateCopyMarkdownButton(window.__judgeipLastReport.info);
     renderEnvCheck(window.__judgeipLastReport.info, !!window.__judgeipLastReport.isSelf, {
       fresh: !!window.__judgeipLastReport.fresh
     });

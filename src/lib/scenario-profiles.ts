@@ -1,5 +1,5 @@
 /**
- * 原生 IP、住宅 IP、TikTok IP 三个检测页（/native-ip、/residential-ip、/tiktok-ip）的打分表。
+ * 原生 IP、住宅 IP、TikTok IP 三个检测页与 /t/ 系列场景页共用的打分表。
  * 每个场景只看和它有关的几项，权重加起来是 100；页面上公布的权重和实际打分用的是同一份。
  * 权重是 JudgeIP 自己定的经验值，和首页的综合评分是两套数，不是任何平台的官方规则。
  */
@@ -7,8 +7,13 @@ import type { HomeIpLookupResult } from './ipcx-lookup';
 import type { Lang } from './i18n';
 import { MANY_PORTS_THRESHOLD } from './score-rules';
 
-export type ScenarioId = 'native-ip' | 'residential-ip' | 'tiktok-ip';
-export type ScenarioCheck = 'registry' | 'notCdn' | 'residential' | 'native' | 'noProxy' | 'clean' | 'fewPorts';
+export type ScenarioId =
+  | 'native-ip' | 'residential-ip' | 'tiktok-ip'
+  | 'chatgpt' | 'claude' | 'gemini' | 'paypal' | 'stripe' | 'wise'
+  | 'tiktok-shop' | 'amazon' | 'ebay' | 'netflix' | 'disney' | 'reddit' | 'x';
+export type ScenarioCheck =
+  | 'registry' | 'notCdn' | 'residential' | 'native' | 'noProxy' | 'clean' | 'fewPorts'
+  | 'noTor' | 'notBusiness' | 'noSevere' | 'supportedRegion' | 'quietSubnet';
 export type ScenarioStatus = 'pass' | 'partial' | 'fail' | 'unknown';
 export type ScenarioLevel = 'pass' | 'warn' | 'fail' | 'unknown';
 
@@ -34,6 +39,9 @@ export interface ScenarioItemResult extends ScenarioItem {
 
 /* 总分低于这个数记为不符合；全部通过才记为符合 */
 export const SCENARIO_FAIL_BELOW = 60;
+
+/* AI 服务官方不支持的地区（以 OpenAI、Anthropic 公布的支持地区为准取交集）；/t/ 的 AI 场景用这个集合 */
+export const AI_UNSUPPORTED_REGIONS = new Set(['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU']);
 
 export const SCENARIOS: Scenario[] = [
   {
@@ -68,6 +76,152 @@ export const SCENARIOS: Scenario[] = [
       { check: 'clean', weight: 10 },
     ],
   },
+
+  /* ── /t/ 场景页：AI 服务、支付、电商、流媒体与社区 ── */
+  {
+    id: 'chatgpt',
+    path: '/t/chatgpt-ip',
+    name: { zh: 'ChatGPT 可用网络', en: 'ChatGPT-ready network' },
+    items: [
+      { check: 'supportedRegion', weight: 30 },
+      { check: 'noProxy', weight: 25 },
+      { check: 'noTor', weight: 15 },
+      { check: 'clean', weight: 15 },
+      { check: 'native', weight: 15 },
+    ],
+  },
+  {
+    id: 'claude',
+    path: '/t/claude-ip',
+    name: { zh: 'Claude 可用网络', en: 'Claude-ready network' },
+    items: [
+      { check: 'supportedRegion', weight: 35 },
+      { check: 'residential', weight: 25 },
+      { check: 'noProxy', weight: 20 },
+      { check: 'clean', weight: 20 },
+    ],
+  },
+  {
+    id: 'gemini',
+    path: '/t/gemini-ip',
+    name: { zh: 'Gemini 可用网络', en: 'Gemini-ready network' },
+    items: [
+      { check: 'supportedRegion', weight: 30 },
+      { check: 'noProxy', weight: 25 },
+      { check: 'noTor', weight: 15 },
+      { check: 'clean', weight: 15 },
+      { check: 'native', weight: 15 },
+    ],
+  },
+  {
+    id: 'paypal',
+    path: '/t/paypal-ip',
+    name: { zh: 'PayPal 收款网络', en: 'PayPal-ready network' },
+    items: [
+      { check: 'residential', weight: 35 },
+      { check: 'native', weight: 25 },
+      { check: 'noProxy', weight: 20 },
+      { check: 'clean', weight: 20 },
+    ],
+  },
+  {
+    id: 'stripe',
+    path: '/t/stripe-ip',
+    name: { zh: 'Stripe 收款网络', en: 'Stripe-ready network' },
+    items: [
+      { check: 'native', weight: 30 },
+      { check: 'noProxy', weight: 25 },
+      { check: 'clean', weight: 25 },
+      { check: 'residential', weight: 20 },
+    ],
+  },
+  {
+    id: 'wise',
+    path: '/t/wise-ip',
+    name: { zh: 'Wise 收款网络', en: 'Wise-ready network' },
+    items: [
+      { check: 'native', weight: 30 },
+      { check: 'noProxy', weight: 25 },
+      { check: 'clean', weight: 25 },
+      { check: 'residential', weight: 20 },
+    ],
+  },
+  {
+    id: 'tiktok-shop',
+    path: '/t/tiktok-shop-ip',
+    name: { zh: 'TikTok Shop 运营网络', en: 'TikTok Shop-ready network' },
+    items: [
+      { check: 'residential', weight: 40 },
+      { check: 'native', weight: 25 },
+      { check: 'noProxy', weight: 20 },
+      { check: 'clean', weight: 15 },
+    ],
+  },
+  {
+    id: 'amazon',
+    path: '/t/amazon-ip',
+    name: { zh: '亚马逊店铺网络', en: 'Amazon seller-ready network' },
+    items: [
+      { check: 'residential', weight: 35 },
+      { check: 'native', weight: 25 },
+      { check: 'noProxy', weight: 20 },
+      { check: 'clean', weight: 10 },
+      { check: 'quietSubnet', weight: 10 },
+    ],
+  },
+  {
+    id: 'ebay',
+    path: '/t/ebay-ip',
+    name: { zh: 'eBay 卖家网络', en: 'eBay seller-ready network' },
+    items: [
+      { check: 'residential', weight: 35 },
+      { check: 'noProxy', weight: 25 },
+      { check: 'clean', weight: 20 },
+      { check: 'native', weight: 20 },
+    ],
+  },
+  {
+    id: 'netflix',
+    path: '/t/netflix-ip',
+    name: { zh: 'Netflix 解锁网络', en: 'Netflix-unlocking network' },
+    items: [
+      { check: 'residential', weight: 45 },
+      { check: 'native', weight: 35 },
+      { check: 'notBusiness', weight: 20 },
+    ],
+  },
+  {
+    id: 'disney',
+    path: '/t/disney-ip',
+    name: { zh: 'Disney+ 解锁网络', en: 'Disney+-unlocking network' },
+    items: [
+      { check: 'residential', weight: 45 },
+      { check: 'native', weight: 35 },
+      { check: 'notBusiness', weight: 20 },
+    ],
+  },
+  {
+    id: 'reddit',
+    path: '/t/reddit-ip',
+    name: { zh: 'Reddit 运营网络', en: 'Reddit-ready network' },
+    items: [
+      { check: 'noSevere', weight: 30 },
+      { check: 'clean', weight: 25 },
+      { check: 'noProxy', weight: 25 },
+      { check: 'fewPorts', weight: 20 },
+    ],
+  },
+  {
+    id: 'x',
+    path: '/t/x-ip',
+    name: { zh: 'X（Twitter）运营网络', en: 'X (Twitter)-ready network' },
+    items: [
+      { check: 'clean', weight: 30 },
+      { check: 'noProxy', weight: 30 },
+      { check: 'noTor', weight: 20 },
+      { check: 'fewPorts', weight: 20 },
+    ],
+  },
 ];
 
 export const CHECK_LABELS: Record<ScenarioCheck, Text> = {
@@ -78,6 +232,11 @@ export const CHECK_LABELS: Record<ScenarioCheck, Text> = {
   noProxy: { zh: '无代理标记', en: 'No proxy flag' },
   clean: { zh: '无黑名单或威胁记录', en: 'No blocklist or threat records' },
   fewPorts: { zh: `开放端口不超过 ${MANY_PORTS_THRESHOLD} 个`, en: `No more than ${MANY_PORTS_THRESHOLD} open ports` },
+  noTor: { zh: '无 Tor 出口标记', en: 'No Tor exit flag' },
+  notBusiness: { zh: '不是商业网络', en: 'Not a business network' },
+  noSevere: { zh: '无重度威胁记录', en: 'No severe threat records' },
+  supportedRegion: { zh: '定位地区受官方支持', en: 'Located in an officially supported region' },
+  quietSubnet: { zh: '同 /24 段黑名单邻居少于 8 个', en: 'Fewer than 8 blocklisted /24 neighbors' },
 };
 
 export const CHECK_BASIS: Record<ScenarioCheck, Text> = {
@@ -88,6 +247,11 @@ export const CHECK_BASIS: Record<ScenarioCheck, Text> = {
   noProxy: { zh: '定位库的 proxy / vpn / tor 标记，加上 Shodan 的标签和代理端口', en: 'Proxy / VPN / Tor flags from geolocation data, plus Shodan tags and proxy ports' },
   clean: { zh: '四个 DNSBL 黑名单，加上 Shodan 的扫描、失陷标签和 CVE', en: 'Four DNSBL blocklists, plus Shodan scanner and compromise tags and CVEs' },
   fewPorts: { zh: 'Shodan InternetDB 历史扫描到的开放端口', en: 'Open ports seen in past Shodan InternetDB scans' },
+  noTor: { zh: '定位库的 tor 标记与 Shodan 的 tor 标签', en: 'Tor flags from geolocation data and Shodan tags' },
+  notBusiness: { zh: '按 ASN 和运营商名称归类的网络类型', en: 'Network type classified from the ASN and operator name' },
+  noSevere: { zh: 'IPsum 聚合计数、Spamhaus DROP / FireHOL 网段命中与 AbuseIPDB 高置信度记录', en: 'IPsum aggregate count, Spamhaus DROP / FireHOL range hits and high-confidence AbuseIPDB records' },
+  supportedRegion: { zh: '定位国家对比 AI 服务官方支持地区清单', en: "Geolocation country compared against the AI services' official supported-region lists" },
+  quietSubnet: { zh: 'IPsum 名单在同 /24 网段内的命中数', en: 'Number of IPsum-listed addresses in the same /24' },
 };
 
 export const STATUS_LABELS: Record<ScenarioStatus, Text> = {
@@ -106,7 +270,8 @@ export const SCENARIO_LEVEL_LABELS: Record<ScenarioLevel, Text> = {
 
 type Facts = Pick<
   HomeIpLookupResult,
-  'isBogon' | 'usageType' | 'isNative' | 'rirCountry' | 'countryCode' | 'isProxy' | 'hasThreat' | 'portsKnown' | 'openPorts'
+  | 'isBogon' | 'usageType' | 'isNative' | 'rirCountry' | 'countryCode' | 'isProxy' | 'hasThreat' | 'portsKnown' | 'openPorts'
+  | 'isTor' | 'reputationSeverity' | 'subnetNeighbors'
 >;
 
 type Outcome = { status: ScenarioStatus; detail: Text };
@@ -155,11 +320,42 @@ function judgeCheck(check: ScenarioCheck, info: Facts): Outcome {
       ? out('fail', '命中黑名单或威胁记录', 'Blocklisted or has threat records')
       : out('pass', '没有记录', 'No records');
   }
-  if (!info.portsKnown) return out('unknown', '端口数据没取到', 'Port data unavailable');
-  const n = info.openPorts.length;
-  return n > MANY_PORTS_THRESHOLD
-    ? out('fail', `${n} 个开放端口`, `${n} open ports`)
-    : out('pass', n === 0 ? '没有开放端口记录' : `${n} 个开放端口`, n === 0 ? 'No open ports on record' : `${n} open port${n === 1 ? '' : 's'}`);
+  if (check === 'fewPorts') {
+    if (!info.portsKnown) return out('unknown', '端口数据没取到', 'Port data unavailable');
+    const n = info.openPorts.length;
+    return n > MANY_PORTS_THRESHOLD
+      ? out('fail', `${n} 个开放端口`, `${n} open ports`)
+      : out('pass', n === 0 ? '没有开放端口记录' : `${n} 个开放端口`, n === 0 ? 'No open ports on record' : `${n} open port${n === 1 ? '' : 's'}`);
+  }
+  if (check === 'noTor') {
+    if (info.isTor === null) return out('unknown', 'Tor 标记没查到', 'Tor flag unavailable');
+    return info.isTor
+      ? out('fail', '被标记为 Tor 出口', 'Flagged as a Tor exit')
+      : out('pass', '没有 Tor 标记', 'No Tor flag');
+  }
+  if (check === 'notBusiness') {
+    if (info.usageType === 'unknown') return out('unknown', '网络类型未知', 'Network type unknown');
+    return info.usageType === 'business'
+      ? out('partial', '商业网络，平台对其判断不一', 'Business network, treated inconsistently across platforms')
+      : out('pass', '不是商业网络', 'Not a business network');
+  }
+  if (check === 'noSevere') {
+    if (!info.reputationSeverity || info.reputationSeverity === 'unknown') return out('unknown', '威胁数据没查全', 'Threat data incomplete');
+    if (info.reputationSeverity === 'severe') return out('fail', '有重度滥用或威胁记录', 'Severe abuse or threat records');
+    return info.reputationSeverity === 'moderate'
+      ? out('partial', '有中度滥用或扫描记录', 'Moderate abuse or scanning records')
+      : out('pass', '没有重度威胁记录', 'No severe threat records');
+  }
+  if (check === 'supportedRegion') {
+    if (!info.countryCode) return out('unknown', '定位国家缺失', 'Location country missing');
+    return AI_UNSUPPORTED_REGIONS.has(info.countryCode)
+      ? out('fail', `定位 ${info.countryCode}，不在官方支持地区`, `Located ${info.countryCode}, not an officially supported region`)
+      : out('pass', `定位 ${info.countryCode}，在支持范围内`, `Located ${info.countryCode}, within supported regions`);
+  }
+  if (typeof info.subnetNeighbors !== 'number') return out('unknown', '邻域数据没取到', 'Neighborhood data unavailable');
+  return info.subnetNeighbors >= 8
+    ? out('fail', `同 /24 段有 ${info.subnetNeighbors} 个黑名单邻居`, `${info.subnetNeighbors} blocklisted neighbors in the same /24`)
+    : out('pass', info.subnetNeighbors === 0 ? '同 /24 段没有黑名单邻居' : `同 /24 段有 ${info.subnetNeighbors} 个黑名单邻居`, info.subnetNeighbors === 0 ? 'No blocklisted neighbors in the same /24' : `${info.subnetNeighbors} blocklisted neighbor${info.subnetNeighbors === 1 ? '' : 's'} in the same /24`);
 }
 
 /**

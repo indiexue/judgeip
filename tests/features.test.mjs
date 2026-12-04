@@ -399,11 +399,15 @@ test('a detection page resolves ?ip= to a target and falls back to the visitor',
 
 test('scenario weights add up to 100 and the levels follow the published rule', async () => {
   const { SCENARIOS, SCENARIO_FAIL_BELOW, CHECK_LABELS, CHECK_BASIS, evaluateScenario, scenarioById, scoreScenario } = await loadTs('../src/lib/scenario-profiles.ts');
-  const home = { isBogon: false, usageType: 'residential', isNative: true, rirCountry: 'US', countryCode: 'US', isProxy: false, hasThreat: false, portsKnown: true, openPorts: [] };
+  const home = { isBogon: false, usageType: 'residential', isNative: true, rirCountry: 'US', countryCode: 'US', isProxy: false, hasThreat: false, portsKnown: true, openPorts: [], isTor: false, reputationSeverity: 'clean', subnetNeighbors: 0 };
   const run = (id, facts) => evaluateScenario(scenarioById(id), { ...home, ...facts });
   const statuses = (result) => Object.fromEntries(result.items.map((item) => [item.check, item.status]));
 
-  assert.deepEqual(SCENARIOS.map((s) => s.path), ['/native-ip', '/residential-ip', '/tiktok-ip']);
+  assert.deepEqual(SCENARIOS.map((s) => s.path), [
+    '/native-ip', '/residential-ip', '/tiktok-ip',
+    '/t/chatgpt-ip', '/t/claude-ip', '/t/gemini-ip', '/t/paypal-ip', '/t/stripe-ip', '/t/wise-ip',
+    '/t/tiktok-shop-ip', '/t/amazon-ip', '/t/ebay-ip', '/t/netflix-ip', '/t/disney-ip', '/t/reddit-ip', '/t/x-ip',
+  ]);
   for (const scenario of SCENARIOS) {
     assert.equal(scenario.items.reduce((n, item) => n + item.weight, 0), 100, scenario.id);
     assert.equal(new Set(scenario.items.map((item) => item.check)).size, scenario.items.length, scenario.id);

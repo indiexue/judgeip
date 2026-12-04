@@ -1,0 +1,30 @@
+---
+import ScenarioPage from '../../components/ScenarioPage.astro';
+import TProse from '../../components/TProse.astro';
+import { getLang } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+---
+
+<ScenarioPage
+  id='netflix'
+  title={t('Netflix IP 检测 - 什么网络能解锁 Netflix 全片库 - JudgeIP', 'Netflix IP Check - Networks That Unlock the Full Netflix Catalogue - JudgeIP')}
+  description={t(
+    '检测当前 IP 或任意 IP 是否适合观看 Netflix：住宅属性、原生状态与网络类型，权重和依据全部公开。',
+    'Check whether your IP or any IP can unlock Netflix: residential status, native registration and network type, all weights published.',
+  )}
+  keywords={t(
+    'Netflix IP检测,Netflix解锁,流媒体原生IP,Netflix代理检测,m7111-5059,JudgeIP',
+    'Netflix IP check,Netflix unblock,streaming native IP,Netflix proxy detection,m7111-5059,JudgeIP',
+  )}
+  heading={t('Netflix IP 检测', 'Netflix IP check')}
+  lede={t(
+    'Netflix 按 IP 的网络类型决定给不给内容。下面按三项打分，权重和每一项的依据都列出来。',
+    'Netflix decides what to serve based on the network type of the IP. Scored on three items below, with the weight and basis of each listed.',
+  )}
+  device
+>
+  <TProse id='netflix' />
+</ScenarioPage>

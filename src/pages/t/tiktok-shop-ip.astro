@@ -1,0 +1,30 @@
+---
+import ScenarioPage from '../../components/ScenarioPage.astro';
+import TProse from '../../components/TProse.astro';
+import { getLang } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+---
+
+<ScenarioPage
+  id='tiktok-shop'
+  title={t('TikTok Shop IP 检测 - 跨境店运营该用什么网络 - JudgeIP', 'TikTok Shop IP Check - Networks for Cross-Border Store Operations - JudgeIP')}
+  description={t(
+    '检测当前 IP 或任意 IP 是否适合运营 TikTok Shop 店铺：住宅属性、原生状态、代理标记与黑名单记录，权重和依据全部公开。',
+    'Check whether your IP or any IP is fit for running a TikTok Shop store: residential status, native registration, proxy flags and blocklist records, all weights published.',
+  )}
+  keywords={t(
+    'TikTok Shop IP检测,TikTok Shop封号,跨境店网络,TikTok小店运营IP,JudgeIP',
+    'TikTok Shop IP check,TikTok Shop suspension,cross-border store network,store operation IP,JudgeIP',
+  )}
+  heading={t('TikTok Shop IP 检测', 'TikTok Shop IP check')}
+  lede={t(
+    'TikTok Shop 与主站共用风控体系，住宅权重高达 40 分。下面按四项打分，权重和依据都列出来。',
+    'TikTok Shop shares its risk system with the main app, so residential carries 40 points. Scored on four items below, weights and basis listed.',
+  )}
+  device
+>
+  <TProse id='tiktok-shop' />
+</ScenarioPage>

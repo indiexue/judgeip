@@ -1,0 +1,30 @@
+---
+import ScenarioPage from '../../components/ScenarioPage.astro';
+import TProse from '../../components/TProse.astro';
+import { getLang } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+---
+
+<ScenarioPage
+  id='gemini'
+  title={t('Gemini IP 检测 - 什么样的网络能用 Gemini 和 AI Studio - JudgeIP', 'Gemini IP Check - Networks for Gemini and AI Studio - JudgeIP')}
+  description={t(
+    '检测当前 IP 或任意 IP 是否适合访问 Gemini：支持地区、代理与 Tor 标记、黑名单记录和原生状态，每一项的权重和依据都列在页面上。',
+    'Check whether your IP or any IP is fit for Gemini: supported region, proxy and Tor flags, blocklist records and native status, every weight and basis listed.',
+  )}
+  keywords={t(
+    'Gemini IP检测,Gemini地区不支持,AI Studio网络,Gemini代理IP,Google AI封号,JudgeIP',
+    'Gemini IP check,Gemini region not supported,AI Studio network,Gemini proxy IP,JudgeIP',
+  )}
+  heading={t('Gemini IP 检测', 'Gemini IP check')}
+  lede={t(
+    'Gemini 的风控相对宽松，但地区是硬门槛。下面按五项打分，权重和每一项的依据都列出来。',
+    'Gemini risk control is comparatively relaxed, but region is a hard gate. Scored on five items below, with the weight and basis of each listed.',
+  )}
+  device
+>
+  <TProse id='gemini' />
+</ScenarioPage>

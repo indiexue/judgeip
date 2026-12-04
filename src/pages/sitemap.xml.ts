@@ -43,7 +43,23 @@ const CORE_ENTRIES: SitemapEntry[] = [
   { path: '/native-ip', changefreq: 'weekly', priority: '0.9' },
   { path: '/residential-ip', changefreq: 'weekly', priority: '0.9' },
   { path: '/tiktok-ip', changefreq: 'weekly', priority: '0.9' },
+  { path: '/t', changefreq: 'weekly', priority: '0.9' },
   { path: '/guides', changefreq: 'weekly', priority: '0.9' },
+
+  // 平台场景检测落地页 /t/*
+  { path: '/t/chatgpt-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/claude-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/gemini-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/paypal-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/stripe-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/wise-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/tiktok-shop-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/amazon-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/ebay-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/netflix-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/disney-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/reddit-ip', changefreq: 'weekly', priority: '0.8' },
+  { path: '/t/x-ip', changefreq: 'weekly', priority: '0.8' },
 
   // 泄漏排查 / 网络诊断 / 实用工具页
   { path: '/batch', changefreq: 'weekly', priority: '0.8' },
@@ -72,6 +88,7 @@ const CORE_ENTRIES: SitemapEntry[] = [
   // 方法论 / 数据源 / API / 定价 / 状态
   { path: '/scoring', changefreq: 'monthly', priority: '0.8' },
   { path: '/data', changefreq: 'monthly', priority: '0.8' },
+  { path: '/data/sources', changefreq: 'daily', priority: '0.7' },
   { path: '/api-docs', changefreq: 'monthly', priority: '0.8' },
   { path: '/pricing', changefreq: 'monthly', priority: '0.7' },
   { path: '/status', changefreq: 'daily', priority: '0.6' },

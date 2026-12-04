@@ -1,0 +1,208 @@
+---
+import { getLang, localePath } from '../lib/i18n';
+
+interface Props {
+  id: string;
+}
+
+const { id } = Astro.props;
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+const href = (path: string) => localePath(path, lang);
+
+const KIND: Record<string, 'ai' | 'payment' | 'ecommerce' | 'streaming' | 'social'> = {
+  chatgpt: 'ai', claude: 'ai', gemini: 'ai',
+  paypal: 'payment', stripe: 'payment', wise: 'payment',
+  'tiktok-shop': 'ecommerce', amazon: 'ecommerce', ebay: 'ecommerce',
+  netflix: 'streaming', disney: 'streaming',
+  reddit: 'social', x: 'social',
+};
+
+const BRAND: Record<string, [string, string]> = {
+  chatgpt: ['ChatGPT', 'ChatGPT'],
+  claude: ['Claude', 'Claude'],
+  gemini: ['Gemini', 'Gemini'],
+  paypal: ['PayPal', 'PayPal'],
+  stripe: ['Stripe', 'Stripe'],
+  wise: ['Wise', 'Wise'],
+  'tiktok-shop': ['TikTok Shop', 'TikTok Shop'],
+  amazon: ['亚马逊', 'Amazon'],
+  ebay: ['eBay', 'eBay'],
+  netflix: ['Netflix', 'Netflix'],
+  disney: ['Disney+', 'Disney+'],
+  reddit: ['Reddit', 'Reddit'],
+  x: ['X（Twitter）', 'X (Twitter)'],
+};
+
+/* 每个场景的差异化段落：为什么这个平台是这套权重 */
+const SPECIFICS: Record<string, [string, string]> = {
+  chatgpt: [
+    '五项里权重最高的是地区。定位在中国大陆、香港、俄罗斯等不支持地区时，其余项全绿也救不回来。其次是代理标记：chatgpt.com 对公开代理和 VPN 出口的拦截是出了名的快，机房 IP 通常表现为频繁的人机验证而不是直接封号。',
+    'The heaviest weight is the region. When the location is mainland China, Hong Kong, Russia or another unsupported region, nothing else compensates. Next is the proxy flag: chatgpt.com is notoriously quick to block public proxies and VPN exits, while data center IPs usually surface as constant human verification rather than outright bans.',
+  ],
+  claude: [
+    'Claude 对网络类型比同类服务更敏感，住宅属性占了 25 分。机房 IP 即使地区正确，也常常在注册或付款环节被要求额外验证；多人复用的出口（机场节点）是封号案例里出现最多的共性。',
+    'Claude is more sensitive to network type than similar services, so residential status carries 25 points. Data center IPs often hit extra verification at signup or payment even in a supported region, and shared exits are the most common thread in reported bans.',
+  ],
+  gemini: [
+    'Gemini 的风控相对宽松，但地区仍是硬门槛。注意 Google 账号本身有注册地区，出口地区和账号地区长期不一致也会出问题。AI Studio 的 API 和网页版走的是同一套地区判断。',
+    'Gemini risk control is comparatively relaxed, but region is still a hard gate. Note that the Google account itself has a registration country, and a long-term mismatch between exit and account region causes problems too. AI Studio API and the web UI share the same region logic.',
+  ],
+  paypal: [
+    'PayPal 是出了名的敏感：注册时的网络环境会被长期记住，之后换网络登录容易触发限制。住宅权重 35 分是本类最高——用机房 IP 注册的账号在风控眼里先天矮一截。',
+    'PayPal is notoriously sensitive: the network environment at signup is remembered, and switching networks later easily triggers limitations. Residential carries 35 points, the highest in its class — accounts registered from data center IPs start at a disadvantage.',
+  ],
+  stripe: [
+    'Stripe 的风控偏技术流：对注册地与实际使用地的一致性（原生 IP）要求最高，权重 30 分。用广播 IP 开通的账户在审核和打款环节更容易被卡。',
+    'Stripe risk control is technical: consistency between registry and usage location (native IP) weighs the most at 30 points. Accounts opened over geo-announced IPs are more often held at review and payout.',
+  ],
+  wise: [
+    'Wise 做跨境汇款，反洗钱的合规要求高，代理标记和黑名单几乎是一票否决。住宅权重略低是因为不少合规用户确实在企业网络下使用。',
+    'Wise handles cross-border transfers with strict AML obligations, so proxy flags and blocklists are nearly fatal. The residential weight is slightly lower because many legitimate users are on corporate networks.',
+  ],
+  'tiktok-shop': [
+    'TikTok Shop 和 TikTok 主站共用风控体系，住宅权重高达 40 分。跨境店用国内机房 IP 登录是封号案例里最常见的原因，没有之一。',
+    'TikTok Shop shares its risk system with the main TikTok app, so residential carries 40 points. Cross-border stores logging in from domestic data center IPs are the single most common cause in reported suspensions.',
+  ],
+  amazon: [
+    '亚马逊独有的考察项是同 /24 网段邻居：卖家常用 VPS 和代理集中在少数网段，同段黑名单邻居多说明这个网段本身被卖家滥用，即使你的 IP 干净也会被连带怀疑。',
+    'Amazon has a unique extra: /24 neighbors. Seller VPS and proxies concentrate in a few ranges, and many blocklisted neighbors mean the range itself is abused by sellers — even a clean IP inherits suspicion.',
+  ],
+  ebay: [
+    'eBay 对网络的要求在三家里最宽松，但收款环节（绑定 Payoneer 或银行账户）会把支付机构的风控叠加进来，所以代理和黑名单的权重仍然不低。',
+    'eBay is the most lenient of the three, but the payout step (linking Payoneer or a bank account) stacks the payment provider’s risk control on top, so proxy flags and blocklists still carry real weight.',
+  ],
+  netflix: [
+    'Netflix 对机房 ASN 的封锁最激进，m7111-5059 错误几乎只出现在机房和代理 IP 上。商业宽带处于灰色地带，有时能看有时不能，记为部分符合。',
+    'Netflix blocks data center ASNs most aggressively; the m7111-5059 error almost only appears on data center and proxy IPs. Business broadband is a grey zone — sometimes it works, sometimes not — so it counts as partial.',
+  ],
+  disney: [
+    'Disney+ 的封锁策略和 Netflix 类似，但对商业网络更宽松一些。广播 IP 会被按注册地给内容库，人在新加坡看美国库就是这种网络的典型表现。',
+    'Disney+ blocking resembles Netflix, though it is slightly more tolerant of business networks. Geo-announced IPs get served the registry country’s catalogue — watching the US library from Singapore is the signature of such a network.',
+  ],
+  reddit: [
+    'Reddit 的反 Spam 系统对 IP 历史极其敏感：重度威胁记录（Spamhaus DROP、失陷主机标记）权重最高 30 分，这种地址发什么都会进 Spam 队列。开放端口多说明机器可能被控，同样是坏信号。',
+    'Reddit’s anti-spam system is extremely sensitive to IP history: severe threat records (Spamhaus DROP, compromised-host tags) carry the most weight at 30 points, because anything posted from such addresses lands in the spam queue. Many open ports suggest a compromised machine — also a bad signal.',
+  ],
+  x: [
+    'X 对代理和 Tor 的容忍度比 Reddit 略高，但黑名单命中的地址注册时就会被要求额外验证。批量养号的死亡组合是：机房 IP + 代理标记 + 黑名单，三项全中基本无解。',
+    'X tolerates proxies and Tor slightly more than Reddit, but blocklisted addresses face extra verification at signup. The fatal combination for account farming is data center IP plus proxy flag plus blocklist — all three together is nearly hopeless.',
+  ],
+};
+
+const kind = KIND[id] ?? 'ai';
+const brand = (BRAND[id] ?? [id, id])[en ? 1 : 0];
+const specifics = (SPECIFICS[id] ?? ['', ''])[en ? 1 : 0];
+---
+
+{kind === 'ai' && (
+  <h2>{t(`${brand} 怎么看你的网络`, `How ${brand} reads your network`)}</h2>
+  <p>
+    {t(
+      `${brand} 不公开风控规则，但从官方支持地区清单和大量公开封号案例可以归纳出几条稳定信号：登录 IP 的地区必须在支持范围内；同一个 IP 被很多账号共用（机房或公共代理出口的典型特征）会被连带；历史上有滥用记录的地址更容易触发额外验证。`,
+      `${brand} does not publish its risk rules, but the official supported-region list and many reported bans point to a few stable signals: the login IP must be in a supported region; an address shared by many accounts (typical of data center or public proxy exits) drags every account down; addresses with past abuse trigger extra verification.`,
+    )}
+  </p>
+  <p>
+    {t(
+      '页面顶部的检测对当前 IP 逐项打分。全部通过不代表账号一定安全——账号行为、支付方式和设备指纹同样重要——但不通过的项几乎一定会在某个时刻出问题。',
+      'The check at the top scores the current IP item by item. Passing everything does not guarantee account safety — account behavior, payment methods and device fingerprints matter too — but any failing item is almost certain to surface eventually.',
+    )}
+  </p>
+
+  <h2>{t('各项权重的理由', 'Why these weights')}</h2>
+  <p>{specifics}</p>
+
+  <h2>{t('常见误区', 'Common misconceptions')}</h2>
+  <ul>
+    <li>{t('换更贵的 VPN 节点没用，如果那个节点本身是机房 IP。价格不改变网络类型。', 'A pricier VPN node does not help if the node itself is a data center IP. Price does not change the network type.')}</li>
+    <li>{t('清 cookies 不能重置风控。风控记的是 IP 和账号，不是浏览器存储。', 'Clearing cookies does not reset risk control. What is tracked is the IP and the account, not browser storage.')}</li>
+    <li>{t('时区和语言与 IP 地区不一致是独立的扣分信号，本页下方可对照浏览器设置。', 'A time zone or language that disagrees with the IP region is a separate signal; the comparison below this page checks your browser settings.')}</li>
+  </ul>
+)}
+
+{kind === 'payment' && (
+  <h2>{t(`${brand} 风控看什么`, `What ${brand} risk control looks at`)}</h2>
+  <p>
+    {t(
+      `${brand} 是持牌支付机构，风控比普通网站严得多，限制发生后申诉成本高。网络环境只是其中一环，但它是最容易提前自查的一环。${specifics}`,
+      `${brand} is a licensed payment institution with much stricter risk control than ordinary websites, and appeals after a limitation are costly. The network environment is only one factor, but it is the easiest to check in advance. ${specifics}`,
+    )}
+  </p>
+
+  <h2>{t('长期使用建议', 'Long-term usage advice')}</h2>
+  <ul>
+    <li>{t('注册、收款、提现尽量在同一个网络环境下进行。频繁换 IP 比 IP 质量一般更危险。', 'Register, receive and withdraw under the same network environment. Frequent IP switching is more dangerous than a mediocre IP.')}</li>
+    <li>{t('不要用公共代理或免费 VPN 登录支付账户——这些出口被成千上万人共用，一个人的违规行为会连累所有使用者。', 'Never sign in to payment accounts over public proxies or free VPNs — thousands share those exits and one abuser implicates everyone.')}</li>
+    <li>{t('公司网络如果走的机房专线，先在本页测一下网络类型，再决定要不要用它操作收款。', 'If the office network egresses through a data center leased line, test the network type on this page before using it for payments.')}</li>
+  </ul>
+)}
+
+{kind === 'ecommerce' && (
+  <h2>{t('店铺为什么和网络有关', 'Why stores depend on the network')}</h2>
+  <p>
+    {t(
+      `${brand} 会通过登录 IP 判断店铺的实际运营地。批量店群、代运营和买卖账号的黑色产业链都依赖机房 IP 和代理池，平台因此对这两类网络的默认信任度很低——正常卖家用同样的网络，等于主动混进了高风险人群。${specifics}`,
+      `${brand} infers where a store actually operates from its login IP. Store farms, outsourced operations and account trading all rely on data center IPs and proxy pools, so the platform distrusts those network types by default — legitimate sellers on the same networks blend into a high-risk crowd. ${specifics}`,
+    )}
+  </p>
+
+  <h2>{t('多店铺运营的网络隔离', 'Network isolation for multiple stores')}</h2>
+  <ul>
+    <li>{t('每个店铺固定一个网络出口，一店一 IP 是底线；同一 IP 登录多个店铺是关联封号的最直接原因。', 'Pin each store to one network exit — one IP per store is the floor; logging multiple stores from the same IP is the most direct cause of linked suspensions.')}</li>
+    <li>{t('静态住宅代理比机房 IP 贵，但单店封号的损失远大于差价。先在本页验证代理的网络类型再投入运营。', 'Static residential proxies cost more than data center IPs, but one suspension costs more than the difference. Verify the proxy type on this page before committing.')}</li>
+    <li>{t('测出来的分数低不代表立刻封号，代表风控眼里的初始信任低——新店期这种差别会被放大。', 'A low score does not mean instant suspension; it means low initial trust, which is amplified during the new-store period.')}</li>
+  </ul>
+)}
+
+{kind === 'streaming' && (
+  <h2>{t(`${brand} 怎么封锁非住宅网络`, `How ${brand} blocks non-residential networks`)}</h2>
+  <p>
+    {t(
+      `${brand} 维护着一份不断更新的机房和代理 ASN 名单。来自这些网络的请求要么直接报错，要么只能看自制内容。判断完全基于 IP 属性，和账号、付款方式无关——所以同一账号换个网络可能就正常了。`,
+      `${brand} maintains a continuously updated list of data center and proxy ASNs. Requests from those networks either error out or get originals only. The decision is purely about the IP, independent of the account or payment method — so the same account may work fine on a different network.`,
+    )}
+  </p>
+
+  <h2>{t('住宅权重为什么最高', 'Why residential weighs the most')}</h2>
+  <p>
+    {t(
+      `流媒体解锁本质上是装成一个普通家庭用户。住宅或移动网络占 45 分，因为机房 IP 几乎必然被识别；原生占 35 分，因为广播 IP 会被按注册地给内容库，或者被直接当成代理。${specifics}`,
+      `Unlocking a streaming service means looking like an ordinary household. Residential or mobile carries 45 points because data center IPs are almost always detected; native carries 35 because geo-announced IPs get served the registry country’s catalogue or get treated as proxies outright. ${specifics}`,
+    )}
+  </p>
+
+  <h2>{t('注意事项', 'Caveats')}</h2>
+  <ul>
+    <li>{t('本页检测的是网络属性，不是实测播放。同一运营商的不同 IP 段待遇可能不同。', 'This page checks network attributes, not actual playback. Different ranges from the same operator can be treated differently.')}</li>
+    <li>{t('住宅代理出口通常是原生的，但部分廉价代理用的是广播段，先测再买。', 'Residential proxy exits are usually native, but some cheap ones use geo-announced ranges — test before you buy.')}</li>
+  </ul>
+)}
+
+{kind === 'social' && (
+  <h2>{t('社媒平台怎么评估 IP', 'How social platforms evaluate IPs')}</h2>
+  <p>
+    {t(
+      `${brand} 这类平台面对的主要威胁是批量注册和 Spam。风控会查登录 IP 的历史记录：有没有上过黑名单、是不是已知代理出口、有没有异常多的开放端口。${specifics}`,
+      `Platforms like ${brand} mainly fight bulk signups and spam. Risk control examines the login IP’s history: blocklist records, known proxy exits, unusually many open ports. ${specifics}`,
+    )}
+  </p>
+
+  <h2>{t('运营建议', 'Operating advice')}</h2>
+  <ul>
+    <li>{t('一个 IP 不要登录过多账号。即使 IP 本身干净，账号数量本身就会触发关联分析。', 'Do not sign in to too many accounts from one IP. Even a clean IP triggers linkage analysis when the account count grows.')}</li>
+    <li>{t('分数低不等于不能注册，但意味着验证更频繁、新号期更容易被误伤。', 'A low score does not block signup outright, but it means more verification and a more fragile new-account period.')}</li>
+    <li>{t('测出 Tor 或重度威胁记录时直接换网络，不要尝试硬注册。', 'When Tor or severe threat records show up, switch networks instead of forcing registration.')}</li>
+  </ul>
+)}
+
+<h2>{t('局限', 'Limits')}</h2>
+<ul>
+  <li>{t(`这里的权重是本站按公开案例归纳的经验值，不是 ${brand} 的官方规则。平台风控随时在变。`, `The weights here are empirical values inferred from public cases, not official ${brand} rules. Platform risk control changes constantly.`)}</li>
+  <li>{t('IP 只是风控的一个维度。账号行为、设备指纹、支付方式的影响可能更大。', 'The IP is only one dimension. Account behavior, device fingerprints and payment methods can matter more.')}</li>
+  <li>{t('检测反映查询当下的数据。代理池 IP 的状态可能几小时内就变。', 'The check reflects data at query time. Proxy pool IPs can change state within hours.')}</li>
+</ul>
+<p>
+  <a href={href('/platforms')}>{t('逐平台达标检测', 'Per-platform check')}</a> · <a href={href('/native-ip')}>{t('原生 IP 检测', 'Native IP check')}</a> · <a href={href('/residential-ip')}>{t('住宅 IP 检测', 'Residential IP check')}</a> · <a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a> · <a href={href('/check')}>{t('环境体检', 'Environment checkup')}</a>
+</p>

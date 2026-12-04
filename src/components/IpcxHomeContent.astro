@@ -350,6 +350,20 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
         )}
       </ul>
 
+      <!-- 环境穿帮警示：时区/语言/WebRTC 与出口不一致时由 home-retention.js 点亮（服务端不可见，纯客户端信号） -->
+      <div class="hero-env-alert" data-field="heroEnvAlert" hidden>
+        <div class="hero-env-alert__head">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M8 1.6 15 14H1L8 1.6Z" stroke-linejoin="round"></path>
+            <path d="M8 6.2v3.4" stroke-linecap="round"></path>
+            <circle cx="8" cy="11.8" r="0.9" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <span class="hero-env-alert__title" data-env-alert-title>{t('检测到环境穿帮', 'Environment exposure detected')}</span>
+        </div>
+        <ul class="hero-env-alert__list" data-env-alert-list></ul>
+        <a class="hero-env-alert__more" href="#env-consistency" data-env-alert-more>{t('查看环境一致性详情 ›', 'See environment details ›')}</a>
+      </div>
+
       <!-- 排名样本数未过门槛时，回退显示不依赖样本量的真实检测指标；排名出现后取而代之。 -->
       <div class="hero-rankings" data-field="heroMetrics" hidden={!!info.siteRanking || info.isBogon}>
         <div class="hero-kpis">
@@ -675,6 +689,18 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
           <svg class="foot-more__chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         </button>
         <div class="foot-more__menu" id="hero-more-menu" role="menu" hidden>
+          <button
+            class="foot-more__item copy"
+            id="copy-markdown-report"
+            role="menuitem"
+            type="button"
+            data-copy=""
+            data-copy-done={t('已复制 Markdown', 'Markdown Copied')}
+            title={t('复制 Markdown 格式的完整报告，可直接粘贴到 issue / 工单 / 群聊', 'Copy the full report as Markdown for issues, tickets or chat')}
+          >
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 3.5h11v9h-11z" stroke-linejoin="round"></path><path d="M4.5 10.5v-5l2 2.5 2-2.5v5M11 10.5v-2.8m0 0-1-1m1 1 1-1" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <span class="copy__label">{t('复制 Markdown 报告', 'Copy as Markdown')}</span>
+          </button>
           <a class="foot-more__item" id="share-card-link" role="menuitem" href={lp(`/card?ip=${encodedIp}`)}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.8"></rect><path d="M4.8 6.5h4M4.8 9.2h6.4" stroke-linecap="round"></path></svg>
             <span>{t('截图分享卡', 'Share Card')}</span>

@@ -1,0 +1,231 @@
+---
+import IpcxLayout from '../../layouts/IpcxLayout.astro';
+import { getLang, localePath } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+const href = (path: string) => localePath(path, lang);
+
+interface Card {
+  slug: string;
+  titleZh: string;
+  titleEn: string;
+  descZh: string;
+  descEn: string;
+}
+
+interface Group {
+  key: string;
+  labelZh: string;
+  labelEn: string;
+  noteZh: string;
+  noteEn: string;
+  cards: Card[];
+}
+
+const GROUPS: Group[] = [
+  {
+    key: 'ai',
+    labelZh: 'AI 服务',
+    labelEn: 'AI services',
+    noteZh: '登录 IP 的地区和类型是 AI 平台风控的第一道门。',
+    noteEn: 'The region and type of your login IP is the first gate in AI platform risk control.',
+    cards: [
+      {
+        slug: 'chatgpt-ip',
+        titleZh: 'ChatGPT IP 检测',
+        titleEn: 'ChatGPT IP check',
+        descZh: '支持地区、代理与 Tor 标记、黑名单、原生状态，五项打分。',
+        descEn: 'Supported region, proxy and Tor flags, blocklists, native status — five scored items.',
+      },
+      {
+        slug: 'claude-ip',
+        titleZh: 'Claude IP 检测',
+        titleEn: 'Claude IP check',
+        descZh: 'Claude 对网络类型最敏感，住宅属性占四分之一权重。',
+        descEn: 'Claude is the most sensitive to network type; residential carries a quarter of the weight.',
+      },
+      {
+        slug: 'gemini-ip',
+        titleZh: 'Gemini IP 检测',
+        titleEn: 'Gemini IP check',
+        descZh: '地区是硬门槛，AI Studio 与网页版走同一套判断。',
+        descEn: 'Region is a hard gate; AI Studio and the web UI share the same logic.',
+      },
+    ],
+  },
+  {
+    key: 'payment',
+    labelZh: '跨境收款',
+    labelEn: 'Cross-border payments',
+    noteZh: '支付机构风控最严，注册时的网络环境会被长期记住。',
+    noteEn: 'Payment institutions are the strictest; the signup network environment is remembered.',
+    cards: [
+      {
+        slug: 'paypal-ip',
+        titleZh: 'PayPal IP 检测',
+        titleEn: 'PayPal IP check',
+        descZh: '住宅权重最高的支付场景，机房 IP 先天矮一截。',
+        descEn: 'The payment scenario where residential weighs the most; data center IPs start at a disadvantage.',
+      },
+      {
+        slug: 'stripe-ip',
+        titleZh: 'Stripe IP 检测',
+        titleEn: 'Stripe IP check',
+        descZh: '原生权重最高，广播 IP 容易卡在审核和打款。',
+        descEn: 'Native registration weighs the most; geo-announced IPs get held at review and payout.',
+      },
+      {
+        slug: 'wise-ip',
+        titleZh: 'Wise IP 检测',
+        titleEn: 'Wise IP check',
+        descZh: '反洗钱合规严，代理和黑名单几乎一票否决。',
+        descEn: 'Strict AML obligations make proxies and blocklists nearly fatal.',
+      },
+    ],
+  },
+  {
+    key: 'ecommerce',
+    labelZh: '电商店铺',
+    labelEn: 'E-commerce stores',
+    noteZh: '平台用登录 IP 判断店铺的实际运营地，一店一 IP 是底线。',
+    noteEn: 'Platforms infer where a store operates from its login IP; one IP per store is the floor.',
+    cards: [
+      {
+        slug: 'tiktok-shop-ip',
+        titleZh: 'TikTok Shop IP 检测',
+        titleEn: 'TikTok Shop IP check',
+        descZh: '与主站共用风控，住宅权重 40 分。',
+        descEn: 'Shares risk control with the main app; residential carries 40 points.',
+      },
+      {
+        slug: 'amazon-ip',
+        titleZh: '亚马逊 IP 检测',
+        titleEn: 'Amazon IP check',
+        descZh: '唯一考察 /24 网段邻居的场景。',
+        descEn: 'The only scenario that inspects /24 neighbors.',
+      },
+      {
+        slug: 'ebay-ip',
+        titleZh: 'eBay IP 检测',
+        titleEn: 'eBay IP check',
+        descZh: '要求相对宽松，但收款环节会叠加上游风控。',
+        descEn: 'Comparatively lenient, but payout stacks upstream risk control on top.',
+      },
+    ],
+  },
+  {
+    key: 'streaming',
+    labelZh: '流媒体解锁',
+    labelEn: 'Streaming unblocking',
+    noteZh: '流媒体按 IP 的网络类型决定给不给内容，与账号无关。',
+    noteEn: 'Streaming services decide by the network type of the IP, independent of the account.',
+    cards: [
+      {
+        slug: 'netflix-ip',
+        titleZh: 'Netflix IP 检测',
+        titleEn: 'Netflix IP check',
+        descZh: '对机房 ASN 封锁最激进，m7111-5059 几乎只出现在机房 IP。',
+        descEn: 'The most aggressive data center ASN blocking; m7111-5059 almost only hits data center IPs.',
+      },
+      {
+        slug: 'disney-ip',
+        titleZh: 'Disney+ IP 检测',
+        titleEn: 'Disney+ IP check',
+        descZh: '策略类似 Netflix，对商业网络略宽松。',
+        descEn: 'Similar to Netflix, slightly more tolerant of business networks.',
+      },
+    ],
+  },
+  {
+    key: 'social',
+    labelZh: '社媒运营',
+    labelEn: 'Social media',
+    noteZh: '反 Spam 系统对 IP 历史极其敏感，重度威胁记录权重最高。',
+    noteEn: 'Anti-spam systems are extremely sensitive to IP history; severe threat records weigh the most.',
+    cards: [
+      {
+        slug: 'reddit-ip',
+        titleZh: 'Reddit IP 检测',
+        titleEn: 'Reddit IP check',
+        descZh: 'Spamhaus DROP 等重度记录直接进 Spam 队列。',
+        descEn: 'Severe records like Spamhaus DROP land posts straight in the spam queue.',
+      },
+      {
+        slug: 'x-ip',
+        titleZh: 'X（Twitter）IP 检测',
+        titleEn: 'X (Twitter) IP check',
+        descZh: '机房 IP + 代理标记 + 黑名单是养号的死亡组合。',
+        descEn: 'Data center IP plus proxy flag plus blocklist is the fatal combination.',
+      },
+    ],
+  },
+];
+
+const scenarioCount = GROUPS.reduce((n, g) => n + g.cards.length, 0);
+---
+
+<IpcxLayout
+  title={t('场景 IP 检测 - AI、收款、电商、流媒体、社媒的网络要求 - JudgeIP', 'Scenario IP Checks - Network Requirements for AI, Payments, E-commerce, Streaming and Social - JudgeIP')}
+  description={t(
+    '按使用场景检测 IP：ChatGPT、Claude、Gemini、PayPal、Stripe、Wise、TikTok Shop、亚马逊、eBay、Netflix、Disney+、Reddit、X。每个场景一套公开权重，逐项打分。',
+    'Check your IP by use case: ChatGPT, Claude, Gemini, PayPal, Stripe, Wise, TikTok Shop, Amazon, eBay, Netflix, Disney+, Reddit, X. Each scenario has a public set of weights, scored item by item.',
+  )}
+  keywords={t(
+    '场景IP检测,ChatGPT IP,PayPal IP,TikTok Shop IP,Netflix解锁IP,跨境电商网络,流媒体原生IP,JudgeIP',
+    'scenario IP check,ChatGPT IP,PayPal IP,TikTok Shop IP,Netflix unblock IP,cross-border ecommerce network,streaming native IP,JudgeIP',
+  )}
+  canonicalPath="/t"
+  bodyClass="page-t-index"
+  currentLabel={t('场景检测', 'Scenario checks')}
+  activeNav="/t"
+  includeWebApp={true}
+>
+  <section class="hero">
+    <h1 class="hero__title">{t('场景 IP 检测', 'Scenario IP checks')}<span class="hero__dot">.</span></h1>
+    <p class="hero__lede">
+      {t(
+        `同一个 IP，在 AI 平台眼里和在流媒体眼里是两回事。这里按 ${scenarioCount} 个使用场景各配了一套权重，打开任意一页即对当前 IP 逐项打分，权重和依据全部公开。`,
+        `The same IP looks different to an AI platform than to a streaming service. Each of the ${scenarioCount} scenarios here has its own set of weights; open any page to score the current IP item by item, with all weights and basis published.`,
+      )}
+    </p>
+  </section>
+
+  {GROUPS.map((group) => (
+    <section class="panel tgroup" id={group.key}>
+      <div class="panel__head">
+        <h2 class="panel__title">{t(group.labelZh, group.labelEn)}</h2>
+        <span class="panel__sub">{t(group.noteZh, group.noteEn)}</span>
+      </div>
+      <div class="tcards">
+        {group.cards.map((card) => (
+          <a class="tcard" href={href(`/t/${card.slug}`)}>
+            <span class="tcard__title">{t(card.titleZh, card.titleEn)}</span>
+            <span class="tcard__desc">{t(card.descZh, card.descEn)}</span>
+            <span class="tcard__go" aria-hidden="true">→</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  ))}
+
+  <article class="prose">
+    <h2>{t('权重是怎么定的', 'How the weights are set')}</h2>
+    <p>
+      {t(
+        '每个场景的权重来自公开封号案例、平台官方文档和社区反馈的归纳，不是平台的官方规则。权重的思路和通用评分一样，全部列在各场景页面上，方便核对和挑战。',
+        'The weights of each scenario are inferred from public suspension cases, official platform documentation and community feedback — they are not official platform rules. The reasoning, like the general scoring rules, is published on each scenario page for review and challenge.',
+      )}
+    </p>
+    <p>
+      {t(
+        '场景分数低不代表马上出问题，代表风控眼里的初始信任度低。真正的封号决策还会看账号行为、设备指纹、支付方式等本站看不到的东西。',
+        'A low scenario score does not mean immediate trouble; it means low initial trust in the eyes of risk control. Actual suspension decisions also depend on account behavior, device fingerprints and payment methods, which this site cannot see.',
+      )}
+    </p>
+    <p>
+      <a href={href('/platforms')}>{t('逐平台达标检测', 'Per-platform check')}</a> · <a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a> · <a href={href('/native-ip')}>{t('原生 IP 检测', 'Native IP check')}</a> · <a href={href('/residential-ip')}>{t('住宅 IP 检测', 'Residential IP check')}</a> · <a href={href('/tiktok-ip')}>{t('TikTok IP 检测', 'TikTok IP check')}</a>
+    </p>
+  </article>
+</IpcxLayout>

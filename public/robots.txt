@@ -40,6 +40,52 @@ Disallow: /card.svg
 Disallow: /en/card.svg
 Disallow: /*?*
 
+# AI assistants, search-grounding and retrieval crawlers are explicitly welcome.
+# Training-only crawlers stay governed by the Content-Signal above (ai-train=no) —
+# robots.txt cannot express partial permission, so we allow crawling and let the
+# signal opt training out. User-triggered fetchers are encouraged unconditionally.
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+User-agent: Meta-ExternalAgent
+Allow: /
+
 # Block commercial SEO scrapers from burning upstream IP-intelligence quotas
 User-agent: AhrefsBot
 Disallow: /

@@ -1,0 +1,30 @@
+---
+import ScenarioPage from '../../components/ScenarioPage.astro';
+import TProse from '../../components/TProse.astro';
+import { getLang } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+---
+
+<ScenarioPage
+  id='wise'
+  title={t('Wise IP 检测 - 什么网络注册 Wise 不易风控 - JudgeIP', 'Wise IP Check - Networks That Pass Wise Risk Review - JudgeIP')}
+  description={t(
+    '检测当前 IP 或任意 IP 是否适合注册和使用 Wise：原生状态、代理标记、黑名单记录与住宅属性，权重和依据全部公开。',
+    'Check whether your IP or any IP is fit for signing up and using Wise: native registration, proxy flags, blocklist records and residential status, all weights published.',
+  )}
+  keywords={t(
+    'Wise IP检测,Wise封号,Wise风控,跨境汇款网络,Wise注册,JudgeIP',
+    'Wise IP check,Wise account ban,Wise risk control,cross-border transfer network,JudgeIP',
+  )}
+  heading={t('Wise IP 检测', 'Wise IP check')}
+  lede={t(
+    'Wise 有严格的反洗钱合规要求，代理和黑名单几乎一票否决。下面按四项打分，权重和依据都列出来。',
+    'Wise has strict AML obligations, so proxies and blocklists are nearly fatal. Scored on four items below, weights and basis listed.',
+  )}
+  device
+>
+  <TProse id='wise' />
+</ScenarioPage>

@@ -1,0 +1,30 @@
+---
+import ScenarioPage from '../../components/ScenarioPage.astro';
+import TProse from '../../components/TProse.astro';
+import { getLang } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const en = lang === 'en';
+const t = (zh: string, enText: string) => (en ? enText : zh);
+---
+
+<ScenarioPage
+  id='chatgpt'
+  title={t('ChatGPT IP 检测 - 什么样的网络能用 ChatGPT - JudgeIP', 'ChatGPT IP Check - What Kind of Network Works for ChatGPT - JudgeIP')}
+  description={t(
+    '检测当前 IP 或任意 IP 是否适合访问 ChatGPT：定位地区是否在官方支持范围、代理与 Tor 标记、黑名单记录和原生状态，每一项的权重和依据都列在页面上。',
+    'Check whether your IP or any IP is fit for ChatGPT: supported-region location, proxy and Tor flags, blocklist records and native status, with every weight and basis listed on the page.',
+  )}
+  keywords={t(
+    'ChatGPT IP检测,ChatGPT封号,ChatGPT地区不支持,ChatGPT网络要求,OpenAI代理IP,JudgeIP',
+    'ChatGPT IP check,ChatGPT account ban,ChatGPT region not supported,OpenAI proxy IP,JudgeIP',
+  )}
+  heading={t('ChatGPT IP 检测', 'ChatGPT IP check')}
+  lede={t(
+    'ChatGPT 的风控会同时看出口地区、IP 类型和历史信誉。下面按五项打分，权重和每一项的依据都列出来。',
+    'ChatGPT risk control looks at the exit region, IP type and past reputation together. It is scored on five items below, with the weight and basis of each listed.',
+  )}
+  device
+>
+  <TProse id='chatgpt' />
+</ScenarioPage>
