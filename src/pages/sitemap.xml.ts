@@ -84,7 +84,6 @@ const CORE_ENTRIES: SitemapEntry[] = [
   { path: '/fingerprint', changefreq: 'weekly', priority: '0.8' },
   { path: '/card', changefreq: 'weekly', priority: '0.7' },
   { path: '/tools', changefreq: 'weekly', priority: '0.8' },
-  { path: '/extension', changefreq: 'monthly', priority: '0.7' },
 
   // 方法论 / 数据源 / API / 定价 / 状态
   { path: '/scoring', changefreq: 'monthly', priority: '0.8' },

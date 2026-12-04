@@ -121,7 +121,6 @@ export function renderLlmsTxt(): string {
 - [Global Ping](${ORIGIN}/ping) ([EN](${ORIGIN}/en/ping)) · [Global MTR](${ORIGIN}/mtr) ([EN](${ORIGIN}/en/mtr)) · [Speed Test](${ORIGIN}/speedtest) ([EN](${ORIGIN}/en/speedtest))
 - [Whois / RDAP](${ORIGIN}/whois) ([EN](${ORIGIN}/en/whois)) · [ASN Directory (${asnCount}+ ASNs)](${ORIGIN}/asn) ([EN](${ORIGIN}/en/asn)) · [DNS & DNSBL](${ORIGIN}/dns-tools) ([EN](${ORIGIN}/en/dns-tools)) · [CIDR Calculator](${ORIGIN}/ip-calc) ([EN](${ORIGIN}/en/ip-calc))
 - [IP Share Card](${ORIGIN}/card) ([EN](${ORIGIN}/en/card)) · [Video Spec Check](${ORIGIN}/video-check) ([EN](${ORIGIN}/en/video-check)) · [Service Status](${ORIGIN}/status) ([EN](${ORIGIN}/en/status)) · [All Tools](${ORIGIN}/tools) ([EN](${ORIGIN}/en/tools))
-- [Chrome Extension](${ORIGIN}/extension) ([EN](${ORIGIN}/en/extension)): one-click exit IP purity check in the browser toolbar, zero permissions.
 
 ## Engineering Guides (${GUIDES.length} Bilingual Guides)
 

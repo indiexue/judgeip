@@ -84,7 +84,7 @@ const switchHref = (en ? basePath : localePath(basePath, 'en')) + search;
 
 const isLeakActive = ['/check', '/webrtc', '/dnsleak', '/fingerprint', '/headers'].includes(activeNav);
 const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping', '/mtr', '/speedtest', '/dns-check'].includes(activeNav);
-const isToolsActive = ['/tools', '/platforms', '/t', '/compare', '/batch', '/claude', '/gpt', '/gemini', '/ai', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing', '/extension'].includes(activeNav);
+const isToolsActive = ['/tools', '/platforms', '/t', '/compare', '/batch', '/claude', '/gpt', '/gemini', '/ai', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
 
 const topNav = [
   { path: '/', label: t('首页', 'Home') },
@@ -147,7 +147,6 @@ const navGroups = [
       { path: '/card', label: t('IP 信息卡', 'IP Share Card'), desc: t('生成可嵌入 SVG / PNG 签名卡片', 'Downloadable SVG & PNG card') },
       { path: '/video-check', label: t('视频参数验真', 'Video Spec Check'), desc: t('本地解析 MP4/WebM 分辨率与码率', 'Local MP4/WebM resolution & bitrate') },
       { path: '/guides', label: t('深度指南', 'Guides'), desc: t('住宅/原生 IP、AI 风控与终端代理排障', 'IP purity, AI risk & proxy guides') },
-      { path: '/extension', label: t('Chrome 插件', 'Chrome Extension'), desc: t('工具栏一键检测出口纯净度', 'One-click exit IP check in toolbar') },
       { path: '/api-docs', label: t('CLI / API / MCP', 'CLI / API / MCP'), desc: t('免密钥终端报告与 MCP 接入', 'Keyless curl, JSON & MCP server') },
       { path: '/scoring', label: t('评分规则', 'Scoring Rules'), desc: t('公开每一项加减分与判定依据', 'Published points & raw evidence') },
       { path: '/tools', label: t('查看全部工具 ›', 'Browse all tools ›'), desc: t('完整工具目录与数据说明', 'Full directory & data notes') },
@@ -214,7 +213,6 @@ const footCols = [
       { path: '/data', label: t('数据说明', 'Data Sources') },
       { path: '/data/sources', label: t('数据源观测', 'Source Observability') },
       { path: '/api-docs', label: t('API 与 MCP', 'API & MCP') },
-      { path: '/extension', label: t('Chrome 插件', 'Chrome Extension') },
       { path: '/pricing', label: t('AI 价格对比', 'AI Pricing') },
       { path: '/headers', label: t('HTTP 请求头', 'HTTP Headers') },
       { path: '/status', label: t('服务状态', 'Service Status') },

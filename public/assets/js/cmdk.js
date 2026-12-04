@@ -48,7 +48,6 @@
     { path: '/card', group: 'lookup', zh: 'IP 信息分享卡片', en: 'IP Share Card', zhDesc: '生成可打码的 SVG / PNG / Markdown IP 签名卡', enDesc: 'Generate maskable SVG / PNG / Markdown IP card', kw: 'card badge svg png markdown 卡片 签名 分享' },
     { path: '/video-check', group: 'lookup', zh: '本地视频参数验真', en: 'Local Video Spec Check', zhDesc: '零上传本地解析 MP4 / WebM 分辨率、帧率、码率、BPP 与编解码器', enDesc: 'Zero-upload local MP4/WebM resolution, FPS, bitrate, BPP & codec check', kw: 'video mp4 webm mov mkv codec bitrate fps resolution bpp 视频 参数 验真 分辨率 码率 帧率' },
     { path: '/tools', group: 'lookup', zh: '全部工具目录', en: 'All Tools Directory', zhDesc: '浏览 JudgeIP 所有网络检测、隐私与查询工具', enDesc: 'Browse the complete directory of JudgeIP tools', kw: 'tools directory all 工具 目录 全部' },
-    { path: '/extension', group: 'lookup', zh: 'Chrome 插件', en: 'Chrome Extension', zhDesc: '一键检测当前出口 IP 纯净度的浏览器插件，零权限请求', enDesc: 'Browser extension for one-click exit IP purity check, zero permissions', kw: 'chrome extension browser plugin 插件 浏览器 扩展 crx' },
 
     { path: '/api-docs', group: 'docs', zh: 'CLI / API / MCP 文档', en: 'CLI / API / MCP Docs', zhDesc: '免密钥 curl 终端查询、JSON API 与 MCP 接入指南', enDesc: 'Keyless curl CLI, JSON API & MCP server documentation', kw: 'api cli curl json mcp docs 接口 文档 终端' },
     { path: '/scoring', group: 'docs', zh: '评分规则', en: 'Scoring Rules', zhDesc: '公开透明的 IP 纯净度加减分项与证据来源', enDesc: 'Published IP purity scoring factors & evidence rules', kw: 'scoring rules formula 评分 规则 算法 纯净度' },

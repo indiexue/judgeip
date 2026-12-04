@@ -1,4 +1,0 @@
-{
-  "appName": { "message": "JudgeIP — IP 纯净度检测", "description": "扩展名称" },
-  "appDesc": { "message": "一键检测当前出口 IP 的纯净度、风险与类型。多源证据聚合评分，数据来自 judgeip.com。", "description": "扩展描述" }
-}
