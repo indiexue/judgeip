@@ -1,0 +1,23 @@
+---
+import IpcxLayout from "../layouts/IpcxLayout.astro";
+import zhHtml from "../snippets/extension.html?raw";
+import enHtml from "../snippets/en/extension.html?raw";
+import { getLang, pick } from "../lib/i18n";
+
+const lang = getLang(Astro.locals);
+
+const html = pick(lang, zhHtml, enHtml);
+---
+
+<IpcxLayout
+  title={pick(lang, 'JudgeIP Chrome 插件 — 一键检测当前出口 IP 纯净度', 'JudgeIP Chrome Extension — one-click exit IP purity check')}
+  description={pick(lang, 'JudgeIP 浏览器插件：点击图标即测当前出口 IP 的纯净度评分、风险等级与关键信号。零权限请求，中英双语，永久免费。', 'JudgeIP browser extension: click the icon to check your current exit IP purity score, risk level and key signals. Zero permissions, bilingual, free forever.')}
+  canonicalPath="/extension"
+  bodyClass="page-extension"
+  currentLabel={pick(lang, 'Chrome 插件', 'Chrome Extension')}
+  activeNav="/extension"
+  extraCss={[]}
+  extraJs={[]}
+>
+  <Fragment set:html={html} />
+</IpcxLayout>

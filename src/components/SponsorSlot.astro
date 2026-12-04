@@ -1,0 +1,41 @@
+---
+/**
+ * 推广槽位渲染组件 —— 仅在 MONETIZATION.enabled 且槽位启用时渲染。
+ *
+ * 输出契约（tests/monetization.test.mjs 依赖，勿破坏）：
+ * - 容器带 class="sponsor-slot" 与 data-sponsor-slot="<id>"
+ * - 必有「推广 / Sponsored」标识元素 class="sponsor-slot__badge"
+ * - 链接强制 rel="sponsored nofollow noopener" 且 target="_blank"
+ * - 佣金披露文字 class="sponsor-slot__disclosure" 与文案同屏
+ */
+import { MONETIZATION } from '../config/monetization';
+import { getLang, pick } from '../lib/i18n';
+
+interface Props {
+  /** 槽位 id，对应 monetization.ts 中 slots[].id */
+  id: string;
+}
+
+const { id } = Astro.props;
+const lang = getLang(Astro.locals);
+
+const slot = MONETIZATION.enabled
+  ? MONETIZATION.slots.find((s) => s.id === id && s.enabled)
+  : undefined;
+---
+
+{slot && (
+  <aside class="sponsor-slot" data-sponsor-slot={slot.id}>
+    <span class="sponsor-slot__badge">{pick(lang, '推广', 'Sponsored')}</span>
+    <a
+      class="sponsor-slot__link"
+      href={slot.href}
+      target="_blank"
+      rel="sponsored nofollow noopener"
+    >
+      {pick(lang, slot.copyZh, slot.copyEn)}
+      <span class="sponsor-slot__name">{slot.sponsorName}</span>
+    </a>
+    <span class="sponsor-slot__disclosure">{pick(lang, slot.disclosureZh, slot.disclosureEn)}</span>
+  </aside>
+)}

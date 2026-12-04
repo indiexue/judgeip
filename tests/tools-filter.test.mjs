@@ -59,10 +59,10 @@ function mount(lang) {
 for (const lang of ['zh', 'en']) {
   test(`${lang}: directory initializes with localized counts and matching category IDs`, () => {
     const m = mount(lang);
-    assert.equal(m.items.length, 35);
-    assert.equal(m.visible().length, 35);
+    assert.equal(m.items.length, 36);
+    assert.equal(m.visible().length, 36);
     assert.equal(m.filter.hidden, false);
-    assert.equal(m.filter.querySelector('[data-tools-count]').textContent, lang === 'en' ? '35 tools' : '35 个工具');
+    assert.equal(m.filter.querySelector('[data-tools-count]').textContent, lang === 'en' ? '36 tools' : '36 个工具');
     assert.deepEqual(m.list.children.map(group => group.id), ['ip', 'net', 'leak', 'ai', 'docs']);
     assert.ok(m.items.every(item => lang === 'en' ? item.getAttribute('href').startsWith('/en') : !item.getAttribute('href').startsWith('/en')));
   });
@@ -108,7 +108,7 @@ test('duplicate initialization is inert; departure removes listeners and allows 
   assert.equal(m.visible().length, 0);
   assert.equal(m.input.listeners.get('input').size, 1);
   m.click('reset');
-  assert.equal(m.visible().length, 35);
+  assert.equal(m.visible().length, 36);
 });
 
 test('missing directory markup is a safe no-op', () => {

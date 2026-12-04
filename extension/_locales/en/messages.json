@@ -1,0 +1,4 @@
+{
+  "appName": { "message": "JudgeIP — IP Purity Check", "description": "Extension name" },
+  "appDesc": { "message": "One-click check of your current exit IP purity, risk and type. Multi-source evidence scoring by judgeip.com.", "description": "Extension description" }
+}

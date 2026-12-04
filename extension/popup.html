@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JudgeIP</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="topbar">
+  <img src="icons/icon48.png" alt="" class="logo" width="20" height="20">
+  <span class="brand">JudgeIP</span>
+  <span class="tagline" data-i18n="tagline">IP 纯净度检测</span>
+</header>
+
+<main id="app">
+  <!-- 加载态 -->
+  <section id="state-loading" class="state">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="muted" data-i18n="loading">正在多源聚合检测…</p>
+  </section>
+
+  <!-- 错误态 -->
+  <section id="state-error" class="state" hidden>
+    <p class="err-text" data-i18n="errorFetch">检测失败，请检查网络后重试</p>
+    <button id="btn-retry" class="btn btn-primary" data-i18n="retry">重新检测</button>
+  </section>
+
+  <!-- 结果态 -->
+  <section id="state-result" class="state" hidden>
+    <div class="score-row">
+      <div class="score-ring" id="score-ring">
+        <svg viewBox="0 0 84 84" width="84" height="84">
+          <circle class="ring-bg" cx="42" cy="42" r="36"></circle>
+          <circle class="ring-val" id="ring-val" cx="42" cy="42" r="36"></circle>
+        </svg>
+        <div class="score-num"><span id="score">–</span><small id="grade"></small></div>
+      </div>
+      <div class="score-meta">
+        <div class="ip-line"><code id="ip">–</code>
+          <button id="btn-copy" class="icon-btn" title="复制 IP" data-i18n-title="copyIp">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2H3.5A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+          </button>
+        </div>
+        <div class="geo-line muted" id="geo">–</div>
+        <div class="risk-line" id="risk-badge"></div>
+      </div>
+    </div>
+
+    <ul class="signal-list" id="signals"></ul>
+
+    <div class="actions">
+      <a id="link-full" class="btn btn-primary" href="#" target="_blank" rel="noopener" data-i18n="fullReport">查看完整报告 ›</a>
+      <button id="btn-refresh" class="btn btn-ghost" data-i18n="refresh">重新检测</button>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span class="muted" data-i18n="powered">多源证据 · judgeip.com</span>
+  <a href="https://judgeip.com" target="_blank" rel="noopener" class="foot-link" data-i18n="openSite">打开网站</a>
+</footer>
+
+<script src="popup.js"></script>
+</body>
+</html>

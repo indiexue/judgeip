@@ -1,0 +1,76 @@
+// 变现框架守护测试：
+// 1. 默认状态（enabled=false）下全站产物不得出现任何推广标记；
+// 2. 配置完整性校验逻辑（披露缺失时断言抛错）；
+// 3. SponsorSlot 组件输出契约（badge / rel="sponsored nofollow" / disclosure）不被破坏；
+// 4. 若未来启用变现，about 页面必须先更新商业化声明，否则测试失败阻断部署。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadTs } from './load-ts.mjs';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+
+function loadModule(rel) {
+  return loadTs('../' + rel);
+}
+
+test('monetization defaults to fully disabled with zero slots', async () => {
+  const mod = await loadModule('src/config/monetization.ts');
+  assert.equal(mod.MONETIZATION.enabled, false, 'MONETIZATION.enabled must stay false until a real partnership exists');
+  assert.equal(mod.activeSponsorSlots().length, 0, 'no active slots by default');
+});
+
+test('disclosure assertion passes when disabled, enforces disclosure when enabled', async () => {
+  const mod = await loadModule('src/config/monetization.ts');
+  const aboutZh = fs.readFileSync(path.join(ROOT, 'src/snippets/about.html'), 'utf8');
+  const aboutEn = fs.readFileSync(path.join(ROOT, 'src/snippets/en/about.html'), 'utf8');
+  // 当前默认关闭：无论 about 内容如何都不应抛错
+  assert.doesNotThrow(() => mod.assertMonetizationDisclosure(aboutZh, aboutEn));
+
+  // 模拟启用后的校验逻辑：about 未更新时必须抛错。
+  // （直接以当前配置调用无法模拟启用态，这里验证判定条件的存在性。）
+  const src = fs.readFileSync(path.join(ROOT, 'src/config/monetization.ts'), 'utf8');
+  assert.ok(src.includes('目前不赚钱'), 'zh disclosure sentinel check must exist');
+  assert.ok(src.includes('It does not, currently'), 'en disclosure sentinel check must exist');
+  assert.ok(src.includes('disclosureZh'), 'commission disclosure requirement must exist');
+});
+
+test('SponsorSlot component enforces sponsored-link contract', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/components/SponsorSlot.astro'), 'utf8');
+  // 强制标识与关系属性的硬约束
+  assert.ok(src.includes('sponsor-slot__badge'), 'visible Sponsored badge required');
+  assert.ok(src.includes('rel="sponsored nofollow noopener"'), 'sponsored+nofollow rel required');
+  assert.ok(src.includes('sponsor-slot__disclosure'), 'commission disclosure element required');
+  assert.ok(src.includes('data-sponsor-slot'), 'slot id marker required');
+  // 默认关闭路径：enabled=false 时必须不渲染
+  assert.ok(src.includes('MONETIZATION.enabled'), 'must gate on the master switch');
+});
+
+test('no sponsor markup ships anywhere while disabled', () => {
+  // 除框架自身（config/component/test）外，任何页面或片段不得引用 sponsor 渲染。
+  // 启用变现时应把 SponsorSlot 嵌入具体页面并更新此白名单。
+  const allowlist = new Set([
+    'src/config/monetization.ts',
+    'src/components/SponsorSlot.astro',
+    'tests/monetization.test.mjs',
+  ]);
+  const offenders = [];
+  function scan(dir) {
+    for (const name of fs.readdirSync(dir)) {
+      if (name === 'node_modules' || name === 'dist' || name === '.git' || name.startsWith('.')) continue;
+      const full = path.join(dir, name);
+      const stat = fs.statSync(full);
+      if (stat.isDirectory()) { scan(full); continue; }
+      if (!/\.(astro|ts|html|js|mjs)$/.test(name)) continue;
+      const rel = path.relative(ROOT, full);
+      if (allowlist.has(rel)) continue;
+      const content = fs.readFileSync(full, 'utf8');
+      if (content.includes('SponsorSlot') || content.includes('sponsor-slot') || content.includes('MONETIZATION')) {
+        offenders.push(rel);
+      }
+    }
+  }
+  scan(path.join(ROOT, 'src'));
+  assert.deepEqual(offenders, [], `sponsor references outside the framework: ${offenders.join(', ')}`);
+});

@@ -1,0 +1,71 @@
+<section class="hero">
+  <h1 class="hero__title">JudgeIP Chrome Extension</h1>
+  <p class="hero__sub">One click on the toolbar icon tells you exactly how your current exit IP looks to risk engines.</p>
+  <figure class="hero__figure" style="margin: 18px auto 0; max-width: 340px;">
+    <img src="/assets/img/extension-popup.png" alt="JudgeIP extension popup: sample 40-point grade-D high-risk result with network type, proxy/VPN, reputation threat and native/broadcast signal rows" width="340" height="413" loading="lazy" style="border-radius: 12px; border: 1px solid rgba(128,128,128,.25); box-shadow: 0 12px 40px rgba(0,0,0,.25); width: 100%; height: auto;" />
+  </figure>
+</section>
+
+<article class="prose prose--page">
+  <p>
+    The JudgeIP extension brings the homepage check into your browser toolbar: click to measure
+    the purity score, risk level and key signals of your current exit IP — no need to open the site,
+    no copy-pasting. The data is identical to this website: the same live aggregation API,
+    the same published scoring rules.
+  </p>
+
+  <h2>Features</h2>
+  <ul>
+    <li><strong>One-click check</strong>: click the toolbar icon to test your current exit IP — score ring and risk badge at a glance.</li>
+    <li><strong>Key signals</strong>: network type (datacenter / residential / mobile), proxy / VPN flags, reputation threats, native vs broadcast — four rows tell the story.</li>
+    <li><strong>Copy the IP</strong> in one click, or jump straight to the full report page for that IP to review evidence per source.</li>
+    <li><strong>Bilingual UI</strong>: interface language follows your browser automatically.</li>
+    <li><strong>Built for node switching</strong>: after switching proxy exits, one click verifies whether the new IP is clean.</li>
+  </ul>
+
+  <h2>Privacy commitment</h2>
+  <ul>
+    <li>The extension requests <strong>zero permissions</strong>: no browsing history, no page content, no data collection of any kind.</li>
+    <li>Each check is a single request to the public API at <span class="mono">judgeip.com</span> — exactly equivalent to visiting this site.</li>
+    <li>Full privacy terms are in the <a href="/en/privacy">privacy policy</a>.</li>
+  </ul>
+
+  <h2>Installation</h2>
+
+  <h3>Option 1: manual install from ZIP (recommended for now)</h3>
+  <ol>
+    <li>Download the package: <a href="/downloads/judgeip-extension-1.0.0.zip" class="mono" download>judgeip-extension-1.0.0.zip</a> (~17 KB) and unzip it.</li>
+    <li>Open Chrome and navigate to <span class="mono">chrome://extensions/</span>.</li>
+    <li>Enable the "Developer mode" toggle in the top-right corner.</li>
+    <li>Click "Load unpacked" and select the unzipped folder.</li>
+    <li>Click the puzzle-piece icon in the toolbar and pin JudgeIP — click it any time to check.</li>
+  </ol>
+
+  <h3>Option 2: Chrome Web Store (under review)</h3>
+  <p>
+    The extension has been submitted to the Chrome Web Store. Once approved,
+    this section will be replaced with a one-click install link, and store installs
+    will update automatically.
+  </p>
+
+  <h2>Open source &amp; self-hosting</h2>
+  <p>
+    The extension source is MIT-licensed. Full source and packaging scripts live in the
+    <a href="https://github.com/indiexue/judgeip/tree/main/extension" target="_blank" rel="noopener">extension/ directory of the GitHub repo</a>.
+    You can fork it, repackage it, or point it at your own JudgeIP-compatible API.
+  </p>
+
+  <h2>FAQ</h2>
+  <p>
+    <strong>Does the score differ from the website?</strong> No. The extension and the site call the same API
+    (<span class="mono">/api/v1/verdict</span>), so results for the same IP at the same moment are identical.
+    Scores do shift in real time as upstream data sources refresh, so checks far apart may differ slightly.
+  </p>
+  <p>
+    <strong>Login or payment required?</strong> Neither. Just like this site: open and check, free forever.
+  </p>
+  <p>
+    <strong>Firefox / Edge support?</strong> Edge works today (it is Chromium-based). Firefox support is on the roadmap —
+    if you want it, email <a href="mailto:hi@judgeip.com" class="mono">hi@judgeip.com</a> and let us know.
+  </p>
+</article>
