@@ -318,11 +318,15 @@
     headScripts.forEach(function (tag) {
       var src = tag.getAttribute('src');
       if (!src) return;
-      if (PERSISTENT_JS[src]) {
+      var baseSrc = src.split('?')[0];
+      if (PERSISTENT_JS[src] || PERSISTENT_JS[baseSrc]) {
         /* 仅当当前文档还没加载过该基础脚本时补加载一次（例如从 / 跳到 /fingerprint 需要 vendor 脚本，或从 /tools 跳到 /split 需要 probe.js） */
         chain = chain.then(function () {
           if (gen !== navGeneration) return;
-          if (document.head.querySelector('script[src="' + src.replace(/"/g, '\\"') + '"]')) return;
+          var escBase = baseSrc.replace(/"/g, '\\"');
+          if (document.head.querySelector('script[src="' + src.replace(/"/g, '\\"') + '"]') ||
+              document.head.querySelector('script[src="' + escBase + '"]') ||
+              document.head.querySelector('script[src^="' + escBase + '?"]')) return;
           return runScriptTag(src);
         });
         return;
@@ -448,50 +452,26 @@
           curLangSwitch.setAttribute('href', nxtLangSwitch.getAttribute('href') || '/');
         }
 
-        /* 同步顶栏所有菜单项与子菜单项的 is-active / aria-current 状态 */
-        var activeHrefSet = {};
-        var nxtActives = nxtHeader.querySelectorAll('.is-active');
-        for (var i = 0; i < nxtActives.length; i++) {
-          var h = nxtActives[i].getAttribute('href');
-          if (h) activeHrefSet[h] = true;
-        }
-        var curItems = curHeader.querySelectorAll('.nav__item, .nav__subitem');
-        for (var j = 0; j < curItems.length; j++) {
-          var item = curItems[j];
-          var href = item.getAttribute('href') || '';
-          var isGroupToggle = item.hasAttribute('data-nav-group-toggle');
-          var active = false;
-          if (isGroupToggle) {
-            /* 组标签看对应新 DOM 里同位置是否高亮 */
-            var nxtMatch = nxtHeader.querySelector('[data-nav-group-toggle][href="' + href.replace(/"/g, '\\"') + '"]');
-            active = !!(nxtMatch && nxtMatch.classList.contains('is-active'));
-          } else {
-            active = !!activeHrefSet[href];
-          }
-          item.classList.toggle('is-active', active);
-          if (!isGroupToggle && item.classList.contains('nav__item')) {
-            if (active) item.setAttribute('aria-current', 'page');
-            else item.removeAttribute('aria-current');
-          }
-        }
+        var nextItems = new Map(Array.from(nxtHeader.querySelectorAll('.nav__item'), function (item) {
+          return [item.getAttribute('href'), item];
+        }));
+        curHeader.querySelectorAll('.nav__item').forEach(function (item) {
+          var nextItem = nextItems.get(item.getAttribute('href'));
+          item.classList.toggle('is-active', !!nextItem && nextItem.classList.contains('is-active'));
+          var current = nextItem && nextItem.getAttribute('aria-current');
+          if (current) item.setAttribute('aria-current', current);
+          else item.removeAttribute('aria-current');
+        });
       }
 
-      /* 切换页面时立刻收起移动端折叠菜单和桌面端下拉浮层 */
+      /* 切换页面时收起移动端导航 */
       curHeader.classList.remove('is-open');
       var navToggle = curHeader.querySelector('[data-nav-toggle]');
-      if (navToggle) navToggle.setAttribute('aria-expanded', 'false');
-      var groups = curHeader.querySelectorAll('[data-nav-group]');
-      for (var g = 0; g < groups.length; g++) {
-        groups[g].classList.remove('is-open');
-        groups[g].classList.add('is-dismissed');
-        var gt = groups[g].querySelector('[data-nav-group-toggle]');
-        if (gt && gt.hasAttribute('aria-expanded')) gt.setAttribute('aria-expanded', 'false');
+      var nextToggle = nxtHeader.querySelector('[data-nav-toggle]');
+      if (navToggle && nextToggle) {
+        navToggle.setAttribute('aria-expanded', 'false');
+        navToggle.setAttribute('aria-label', nextToggle.getAttribute('aria-label'));
       }
-      /* 鼠标移开或下一帧后允许下拉浮层再次响应 hover */
-      window.setTimeout(function () {
-        var gs = document.querySelectorAll('[data-nav-group].is-dismissed');
-        for (var k = 0; k < gs.length; k++) gs[k].classList.remove('is-dismissed');
-      }, 260);
     }
   }
 
@@ -518,7 +498,7 @@
 
     /* 立即给用户“点击已响应”的顶栏视觉反馈 */
     var clickedNav = document.querySelector('header[data-navbar] a[href="' + key.replace(/"/g, '\\"') + '"]');
-    if (clickedNav && clickedNav.classList.contains('nav__item') && !clickedNav.hasAttribute('data-nav-group-toggle')) {
+    if (clickedNav && clickedNav.classList.contains('nav__item')) {
       var prevActives = document.querySelectorAll('header[data-navbar] .nav__item.is-active');
       for (var p = 0; p < prevActives.length; p++) prevActives[p].classList.remove('is-active');
       clickedNav.classList.add('is-active');

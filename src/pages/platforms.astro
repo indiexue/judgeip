@@ -50,7 +50,7 @@ if (info.isBogon) {
   )}
   canonicalPath="/platforms"
   bodyClass="page-platforms"
-  currentLabel={t('平台检测', 'Platform check')}
+  currentLabel={t('平台与 AI 检测', 'Platform & AI Checks')}
   activeNav="/platforms"
   includeWebApp={true}
   extraJs={target.isSelf ? ['/assets/js/probe.js', '/assets/js/platforms.js'] : []}
@@ -64,6 +64,16 @@ if (info.isBogon) {
       )}
     </p>
   </section>
+
+  <nav class="filter-bar" aria-label={t('平台与 AI 专项', 'Platform and AI diagnostics')}>
+    <div class="filter-bar__pills">
+      <a class="filter-pill" href={href('/ai')}>{t('AI 解锁检测', 'AI Access Check')}</a>
+      <a class="filter-pill" href={href('/gpt')}>{t('GPT · Codex', 'GPT · Codex')}</a>
+      <a class="filter-pill" href={href('/gemini')}>{t('Gemini · AI Studio', 'Gemini · AI Studio')}</a>
+      <a class="filter-pill" href={href('/claude')}>{t('Claude 检测', 'Claude Check')}</a>
+      <a class="filter-pill" href={href('/t')}>{t('场景 IP 检测', 'Scenario IP Checks')}</a>
+    </div>
+  </nav>
 
   <IpQueryForm action={href('/platforms')} value={target.queryValue} error={target.errorMsg || limitedNotice(info, lang)} />
 

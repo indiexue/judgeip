@@ -310,112 +310,6 @@
   };
   initNavbarControls();
 
-  /* 下拉组（宽屏） */
-  var initNavGroups = function () {
-    var groups = document.querySelectorAll('[data-nav-group]');
-    if (!groups.length || !window.matchMedia) return;
-    var hoverNone = window.matchMedia('(hover: none)');
-    var collapsed = window.matchMedia(NAV_COLLAPSED);
-
-    var setExpanded = function (toggle, open) {
-      if (collapsed.matches) return;
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    };
-
-    var syncCollapsed = function () {
-      var curGroups = document.querySelectorAll('[data-nav-group]');
-      Array.prototype.forEach.call(curGroups, function (group) {
-        var t = group.querySelector('[data-nav-group-toggle]');
-        if (!t) return;
-        if (collapsed.matches) {
-          t.removeAttribute('aria-haspopup');
-          t.removeAttribute('aria-expanded');
-          group.classList.remove('is-open');
-        } else {
-          var hovered = false;
-          try { hovered = group.matches(':hover'); } catch (e) { hovered = false; }
-          var shown = !group.classList.contains('is-dismissed') &&
-            (group.classList.contains('is-open') || group.contains(document.activeElement) || hovered);
-          t.setAttribute('aria-haspopup', 'true');
-          t.setAttribute('aria-expanded', shown ? 'true' : 'false');
-        }
-      });
-    };
-    syncCollapsed();
-
-    var closeGroups = function (except) {
-      var curGroups = document.querySelectorAll('[data-nav-group]');
-      for (var g = 0; g < curGroups.length; g++) {
-        if (curGroups[g] === except) continue;
-        curGroups[g].classList.remove('is-open');
-        var t = curGroups[g].querySelector('[data-nav-group-toggle]');
-        if (t) setExpanded(t, false);
-      }
-    };
-
-    Array.prototype.forEach.call(groups, function (group) {
-      if (group.hasAttribute('data-nav-group-bound')) return;
-      group.setAttribute('data-nav-group-bound', '1');
-      var toggle = group.querySelector('[data-nav-group-toggle]');
-      if (!toggle) return;
-
-      group.addEventListener('mouseenter', function () {
-        setExpanded(toggle, true);
-      });
-      group.addEventListener('mouseleave', function () {
-        group.classList.remove('is-dismissed');
-        if (!group.classList.contains('is-open')) setExpanded(toggle, false);
-      });
-      group.addEventListener('focusin', function () {
-        if (!group.classList.contains('is-dismissed')) setExpanded(toggle, true);
-      });
-      group.addEventListener('focusout', function (event) {
-        if (group.contains(event.relatedTarget)) return;
-        group.classList.remove('is-dismissed');
-        setExpanded(toggle, false);
-      });
-
-      toggle.addEventListener('click', function (event) {
-        if (!hoverNone.matches || collapsed.matches || group.classList.contains('is-open')) return;
-        event.preventDefault();
-        closeGroups(group);
-        group.classList.add('is-open');
-        setExpanded(toggle, true);
-      });
-    });
-
-    if (!window.__judgeNavGroupGlobalBound) {
-      window.__judgeNavGroupGlobalBound = true;
-      if (collapsed.addEventListener) collapsed.addEventListener('change', syncCollapsed);
-      else if (collapsed.addListener) collapsed.addListener(syncCollapsed);
-
-      document.addEventListener('click', function (event) {
-        if (event.target.closest && event.target.closest('[data-nav-group]')) return;
-        closeGroups(null);
-      });
-
-      document.addEventListener('keydown', function (event) {
-        if (event.key !== 'Escape') return;
-        var open = document.activeElement && document.activeElement.closest
-          ? document.activeElement.closest('[data-nav-group]') : null;
-        closeGroups(null);
-
-        var hovered = null;
-        try { hovered = document.querySelector('[data-nav-group]:hover'); } catch (e) { hovered = null; }
-        if (hovered && hovered !== open) hovered.classList.add('is-dismissed');
-
-        if (!open) return;
-        open.classList.add('is-dismissed');
-        var t = open.querySelector('[data-nav-group-toggle]');
-        if (t) {
-          setExpanded(t, false);
-          t.focus();
-        }
-      });
-    }
-  };
-  initNavGroups();
-
   /* ---------------------------------------------------------------- 浅色 / 深色
 
      首帧用哪一套已经由 boot.js 定好（<html data-theme>），这里接手之后的事：
@@ -1552,7 +1446,6 @@
       closeHeroMore(null);
       if (event.detail && event.detail.langChanged) {
         initNavbarControls();
-        initNavGroups();
       }
       initGeoSection();
       scanFavicons();

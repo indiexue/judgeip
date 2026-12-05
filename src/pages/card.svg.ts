@@ -45,7 +45,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
   <defs><clipPath id="card-meta-clip"><rect x="28" y="94" width="474" height="28"/></clipPath></defs>
   <rect width="680" height="240" rx="12" fill="#09090b"/>
   <rect x="1" y="1" width="678" height="238" rx="11" fill="none" stroke="#27272a" stroke-width="2"/>
-  <text x="28" y="40" font-family="system-ui,-apple-system,sans-serif" font-size="20" font-weight="800" fill="#fafafa">Judge<tspan fill="#3dd68c">IP</tspan></text>
+  <text x="28" y="40" font-family="system-ui,-apple-system,sans-serif" font-size="20" font-weight="800" fill="#f4f1ea">Judge<tspan fill="#6b93ff">IP</tspan></text>
   <text x="118" y="39" font-family="system-ui,-apple-system,sans-serif" font-size="12" fill="#a1a1aa">judgeip.com</text>
   <text x="28" y="84" font-family="ui-monospace,Menlo,monospace" font-size="${ipFontSize(displayIp, 474, 26)}" font-weight="700" fill="#fafafa">${escXml(displayIp)}</text>
   <text x="28" y="110" clip-path="url(#card-meta-clip)" font-family="system-ui,-apple-system,sans-serif" font-size="13" fill="#d4d4d8"><title>${escXml(loc + ' · ' + info.asnCode + ' · ' + info.isp)}</title>${escXml(cardText(loc + ' · ' + info.asnCode + ' · ' + info.isp, 60))}</text>

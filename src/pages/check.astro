@@ -1,10 +1,11 @@
 ---
 import IpcxLayout from '../layouts/IpcxLayout.astro';
 import { extractVisitorIp } from '../lib/ip-utils';
-import { getLang, pick } from '../lib/i18n';
+import { getLang, localePath, pick } from '../lib/i18n';
 
 const lang = getLang(Astro.locals);
 const t = (zh: string, en: string) => pick(lang, zh, en);
+const href = (path: string) => localePath(path, lang);
 const visitorIp = extractVisitorIp(Astro.request);
 const dimensions = [
   ['purity', '1. IP 类型与信誉', '1. IP type and reputation'],
@@ -83,6 +84,14 @@ const dimensions = [
       </section>
     </div>
   </div>
+  <nav class="filter-bar" aria-label={t('复查单项检测', 'Individual checks')}>
+    <div class="filter-bar__pills">
+      <a class="filter-pill" href={href('/webrtc')}>{t('WebRTC 泄漏检测', 'WebRTC Leak Test')}</a>
+      <a class="filter-pill" href={href('/dnsleak')}>{t('DNS 泄漏检测', 'DNS Leak Test')}</a>
+      <a class="filter-pill" href={href('/fingerprint')}>{t('浏览器指纹', 'Browser Fingerprint')}</a>
+      <a class="filter-pill" href={href('/headers')}>{t('HTTP 请求头', 'HTTP Headers')}</a>
+    </div>
+  </nav>
   <article class="prose">
     <h2>{t('如何理解结果', 'How to read the results')}</h2>
     <p>{t('同一台设备访问不同服务时，可能使用不同的 IP、DNS 或 UDP 出口。时区和首选语言也不一定与出口地区相同，这些差异并不都代表泄露或配置错误。', 'Different services may see different IP, DNS or UDP exits from the same device. Your timezone and preferred language may also differ from the exit region; these differences do not always indicate a leak or a configuration error.')}</p>

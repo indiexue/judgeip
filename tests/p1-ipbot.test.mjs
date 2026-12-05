@@ -237,7 +237,7 @@ test('P1 wiring: /mtr route, sitemap, layout nav/cmdk, and SPA persistent JS', (
   assert.match(layout, /\/assets\/css\/cmdk\.css/);
   assert.match(layout, /\/assets\/js\/cmdk\.js/);
   assert.match(layout, /data-cmdk-open/);
-  assert.match(layout, /path:\s*'\/mtr'/);
+  assert.match(layout, /related:[\s\S]*'\/mtr'/);
   assert.match(spa, /'\/assets\/js\/cmdk\.js':\s*true/);
   assert.match(sitemap, /'\/mtr'/);
   assert.match(toolsZh, /href="\/mtr"/);

@@ -481,7 +481,7 @@ async function fetchJson<T>(url: string, timeoutMs = 2400, extraHeaders?: Record
 
 /* InternetDB 对没有扫描记录的 IP 返回 404，这是明确答复，按空记录处理；超时和其他状态码才算没查到 */
 async function fetchShodan<T>(ipv4: string): Promise<T | null> {
-  const res = await fetchUpstream(`https://internetdb.shodan.io/${encodeURIComponent(ipv4)}`, 2000);
+  const res = await fetchUpstream(`https://internetdb.shodan.io/${encodeURIComponent(ipv4)}`, 3500);
   if (res?.status === 404) return { ports: [], tags: [], vulns: [], hostnames: [], noRecord: true } as T;
   if (!res?.ok) return null;
   try {
@@ -791,12 +791,12 @@ async function fetchRirAndRouting(
   const tBgp = Date.now();
   const tRir = Date.now();
   const [whoisResp, netResp, rdnsResp] = await Promise.all([
-    fetchJson<RipeWhois>(`https://stat.ripe.net/data/whois/data.json?resource=${encodeURIComponent(ip)}`, 3200),
-    fetchJson<RipeNetInfo>(`https://stat.ripe.net/data/network-info/data.json?resource=${encodeURIComponent(ip)}`, 2600).then((r) => {
-      onSource?.({ id: 'bgp', label: 'RIPEstat BGP', status: r?.data ? 'ok' : 'fail', ms: Date.now() - tBgp });
+    fetchJson<RipeWhois>(`https://stat.ripe.net/data/whois/data.json?resource=${encodeURIComponent(ip)}`, 4500, undefined, 'stat.ripe.net/whois'),
+    fetchJson<RipeNetInfo>(`https://stat.ripe.net/data/network-info/data.json?resource=${encodeURIComponent(ip)}`, 4000, undefined, 'stat.ripe.net/network-info').then((r) => {
+      onSource?.({ id: 'bgp', label: 'RIPEstat BGP', status: r?.data ? 'ok' : 'fail', ms: Date.now() - tBgp, ...(r?.data ? {} : { detail: upstreamFailure('stat.ripe.net/network-info') }) });
       return r;
     }),
-    fetchJson<RipeReverseDns>(`https://stat.ripe.net/data/reverse-dns-ip/data.json?resource=${encodeURIComponent(ip)}`, 2200),
+    fetchJson<RipeReverseDns>(`https://stat.ripe.net/data/reverse-dns-ip/data.json?resource=${encodeURIComponent(ip)}`, 3500, undefined, 'stat.ripe.net/reverse-dns-ip'),
   ]);
 
   let rirName = '';
@@ -832,25 +832,29 @@ async function fetchRirAndRouting(
   const bgpAsn = bgpAsns[0];
   const originAsn = bgpAsns.length === 1 ? bgpAsn : undefined;
 
-  // 第二轮并发：地址段的 RDAP 记录（取登记机构和所在国家）与 RPKI。
-  // RDAP 同时为 RIPEstat whois 没给 country 的情况兜底；RIPEstat RIR 分配表只在 RDAP 也没给国家时使用。
+  // 第二轮并发：地址段的 RDAP 记录（取登记机构和所在国家）、RPKI，以及当 whois 未给国家时并发查 RIPEstat RIR 分配表，
+  // 避免 whois 超时后再串行叠加两轮超时。
   const rdapBase = RDAP_BASES[rirName] || RDAP_BASES['RIPE NCC'];
   type RdapIp = Parameters<typeof parseRdapFallback>[0] & { entities?: RdapEntity[] };
   const tRpki = Date.now();
-  const [rdapRaw, rpkiResp] = await Promise.all([
-    fetchJson<RdapIp>(`${rdapBase}/ip/${encodeURIComponent(ip)}`, 2600),
+  const [rdapRaw, rpkiResp, rirAllocPrefetch] = await Promise.all([
+    fetchJson<RdapIp>(`${rdapBase}/ip/${encodeURIComponent(ip)}`, 4000),
     bgpPrefix && bgpAsn
-      ? fetchJson<RipeRpki>(`https://stat.ripe.net/data/rpki-validation/data.json?resource=${bgpAsn}&prefix=${encodeURIComponent(bgpPrefix)}`, 1600)
+      ? fetchJson<RipeRpki>(`https://stat.ripe.net/data/rpki-validation/data.json?resource=${bgpAsn}&prefix=${encodeURIComponent(bgpPrefix)}`, 3500, undefined, 'stat.ripe.net/rpki-validation')
+      : Promise.resolve(null),
+    !rirCountry
+      ? fetchJson<RipeRir>(`https://stat.ripe.net/data/rir/data.json?resource=${encodeURIComponent(ip)}&lod=2`, 3500, undefined, 'stat.ripe.net/rir')
       : Promise.resolve(null),
   ]);
 
-  const registrant = rdapRegistrant(rdapRaw);
+  let effectiveRdap = rdapRaw;
+  let registrant = rdapRegistrant(effectiveRdap);
   if (registrant && whoisLines.length < 12) {
     whoisLines.push({ source: 'RDAP', field: 'registrant', value: `${registrant.name}${registrant.country ? ` (${registrant.country})` : ''}` });
   }
 
   if (!rirCountry) {
-    const fromRdap = parseRdapFallback(rdapRaw);
+    const fromRdap = parseRdapFallback(effectiveRdap);
     if (fromRdap.rirCountry) {
       rirCountry = fromRdap.rirCountry;
       if (!rirName && fromRdap.rirName) rirName = fromRdap.rirName;
@@ -858,8 +862,7 @@ async function fetchRirAndRouting(
         if (whoisLines.length < 12) whoisLines.push(line);
       }
     } else {
-      const rirAlloc = await fetchJson<RipeRir>(`https://stat.ripe.net/data/rir/data.json?resource=${encodeURIComponent(ip)}&lod=2`, 2200);
-      const alloc = rirAlloc?.data?.rirs?.find((r) => r?.country && /^[a-zA-Z]{2}$/.test(r.country) && r.country.toUpperCase() !== 'EU');
+      const alloc = rirAllocPrefetch?.data?.rirs?.find((r) => r?.country && /^[a-zA-Z]{2}$/.test(r.country) && r.country.toUpperCase() !== 'EU');
       if (alloc?.country) {
         rirCountry = alloc.country.toUpperCase();
         if (!rirName && alloc.rir) rirName = alloc.rir === 'RIPE' ? 'RIPE NCC' : alloc.rir;
@@ -869,10 +872,37 @@ async function fetchRirAndRouting(
         if (whoisLines.length < 12) {
           whoisLines.push({ source: 'RIPEstat rir', field: 'country', value: rirCountry });
         }
+      } else if (!effectiveRdap && !RDAP_BASES[rirName]) {
+        // RIPEstat whois、RIPE RDAP 与 RIR 分配表都失败时，最后兜底 IANA rdap.org 引导
+        const bootRdap = await fetchJson<RdapIp>(`https://rdap.org/ip/${encodeURIComponent(ip)}`, 4000);
+        if (bootRdap) {
+          effectiveRdap = bootRdap;
+          if (!registrant) {
+            registrant = rdapRegistrant(bootRdap);
+            if (registrant && whoisLines.length < 12) {
+              whoisLines.push({ source: 'RDAP', field: 'registrant', value: `${registrant.name}${registrant.country ? ` (${registrant.country})` : ''}` });
+            }
+          }
+          const fromBoot = parseRdapFallback(bootRdap);
+          if (fromBoot.rirCountry) {
+            rirCountry = fromBoot.rirCountry;
+            if (!rirName && fromBoot.rirName) rirName = fromBoot.rirName;
+            for (const line of fromBoot.lines) {
+              if (whoisLines.length < 12) whoisLines.push(line);
+            }
+          }
+        }
       }
     }
   }
-  onSource?.({ id: 'rir', label: 'RIR / RDAP', status: rirCountry || rirName ? 'ok' : 'fail', ms: Date.now() - tRir });
+  const rirOk = Boolean(rirCountry || rirName);
+  onSource?.({
+    id: 'rir',
+    label: 'RIR / RDAP',
+    status: rirOk ? 'ok' : 'fail',
+    ms: Date.now() - tRir,
+    ...(rirOk ? {} : { detail: upstreamFailure('stat.ripe.net/whois') || upstreamFailure(rdapBase) || upstreamFailure('stat.ripe.net/rir') }),
+  });
 
   const ptrRecord = rdnsResp?.data?.result?.[0] || '';
   // RIPEstat 把 DNS 应答码写在 error 里：NXDOMAIN 或无应答记录才算没设置，超时、SERVFAIL 等算查询失败
@@ -887,7 +917,13 @@ async function fetchRirAndRouting(
     if (st === 'valid') rpkiStatus = 'valid';
     else if (st.startsWith('invalid')) rpkiStatus = 'invalid';
     else if (st === 'unknown') rpkiStatus = 'not_found';
-    onSource?.({ id: 'rpki', label: 'RPKI ROA', status: rpkiStatus !== 'unknown' ? 'ok' : 'fail', ms: Date.now() - tRpki });
+    onSource?.({
+      id: 'rpki',
+      label: 'RPKI ROA',
+      status: rpkiStatus !== 'unknown' ? 'ok' : 'fail',
+      ms: Date.now() - tRpki,
+      ...(rpkiStatus !== 'unknown' ? {} : { detail: upstreamFailure('stat.ripe.net/rpki-validation') }),
+    });
   } else {
     onSource?.({ id: 'rpki', label: 'RPKI ROA', status: 'skip', ms: 0 });
   }
@@ -908,11 +944,16 @@ export async function checkIpv4Dnsbl(
   const reversed = parsed.normalized.split('.').reverse().join('.');
   return Promise.all(DNSBL_ZONES.map(async ({ zone, name }): Promise<DnsblCheck> => {
     const query = `${reversed}.${zone}`;
-    const res = await fetchJson<{
+    type DohJson = {
       Status?: number;
       Answer?: Array<{ type?: number; data?: string }>;
       Authority?: Array<{ type?: number }>;
-    }>(`https://1.1.1.1/dns-query?name=${encodeURIComponent(query)}&type=A`, 1600, { Accept: 'application/dns-json' });
+    };
+    const encodedQuery = encodeURIComponent(query);
+    let res = await fetchJson<DohJson>(`https://1.1.1.1/dns-query?name=${encodedQuery}&type=A`, 3200, { Accept: 'application/dns-json' });
+    if (!res) {
+      res = await fetchJson<DohJson>(`https://cloudflare-dns.com/dns-query?name=${encodedQuery}&type=A`, 3000, { Accept: 'application/dns-json' });
+    }
     const answers = Array.isArray(res?.Answer) ? res.Answer.filter((a) => a?.type === 1).map((a) => String(a.data || '')) : [];
     const rcode = typeof res?.Status === 'number' ? DNS_RCODES[res.Status] || `RCODE ${res.Status}` : '';
     const answer = answers.length ? `A ${answers.slice(0, 4).join(', ')}` : rcode || undefined;
@@ -1582,14 +1623,14 @@ async function runLookup(
   const elapsed = (t0: number) => Math.max(0, Date.now() - t0);
   // 重新聚合只跳过整份报告的缓存，不重复消耗限额上游的额度。
   const [ipWhoRaw, ipQueryRaw, pcEntry, shodanRaw, routing, dnsblChecks, ipapiIsRaw, abuseRaw, [publicReputation, reputationHistory], rangeChecks, ip2lRaw] = await Promise.all([
-    fetchJson<IpWhoResp>(ipWhoUrl, 2300).then((r) => {
+    fetchJson<IpWhoResp>(ipWhoUrl, 4000).then((r) => {
       const ok = r?.success === true;
       const message = r && !ok ? String(r.message || 'success: false') : '';
       if (message && QUOTA_MESSAGE.test(message)) pauseUpstream(ipWhoUrl, message.slice(0, 80));
       onSrc({ id: 'ipwhois', label: 'ipwho.is', status: ok ? 'ok' : 'fail', ms: elapsed(tStart), ...(ok ? {} : { detail: message.slice(0, 120) || upstreamFailure(ipWhoUrl) }) });
       return r;
     }),
-    fetchJson<IpQueryResp>(ipQueryUrl, 2200).then((r) => {
+    fetchJson<IpQueryResp>(ipQueryUrl, 4000).then((r) => {
       onSrc({ id: 'ipquery', label: 'ipquery.io', status: r?.ip ? 'ok' : 'fail', ms: elapsed(tStart), ...(r?.ip ? {} : { detail: upstreamFailure(ipQueryUrl) }) });
       return r;
     }),
@@ -1598,7 +1639,7 @@ async function runLookup(
       let healthId = 'proxycheck.io';
       const { value: r, hit } = await cachedUpstream('proxycheck', parsed.normalized, async () => {
         const out = await withKeys('proxycheck.io', keys.proxycheckKey, async (key, id) => {
-          const res = await fetchJson<Record<string, unknown>>(proxyCheckUrl(key), 2200, undefined, id);
+          const res = await fetchJson<Record<string, unknown>>(proxyCheckUrl(key), 4000, undefined, id);
           const entry = res?.[parsed.normalized];
           const ok = (res?.status === 'ok' || res?.status === 'warning') && entry && typeof entry === 'object' && !Array.isArray(entry) && Object.keys(entry).length > 0;
           message = res && !ok ? `${String(res.status || '')}: ${String(res.message || '')}` : '';
@@ -1613,7 +1654,7 @@ async function runLookup(
     })(),
     parsed.version === 4
       ? fetchShodan<ShodanResp>(parsed.normalized).then((r) => {
-          onSrc({ id: 'shodan', label: 'Shodan InternetDB', status: r ? 'ok' : 'fail', ms: elapsed(tStart) });
+          onSrc({ id: 'shodan', label: 'Shodan InternetDB', status: r ? 'ok' : 'fail', ms: elapsed(tStart), ...(r ? {} : { detail: upstreamFailure('internetdb.shodan.io') }) });
           return r;
         })
       : Promise.resolve(null).then((r) => {
@@ -1634,7 +1675,7 @@ async function runLookup(
     // 方案 B 可选增强源：配置了 Key 时并发接入 ipapi.is 与 AbuseIPDB
     keys.ipapiIsKey
       ? cachedUpstream('ipapi-is', parsed.normalized, () => withKeys('api.ipapi.is', keys.ipapiIsKey, async (key, id) => {
-          const res = await fetchJson<IpapiIsResp & { error?: string; message?: string }>(`https://api.ipapi.is/?q=${encodeURIComponent(parsed.normalized)}&key=${encodeURIComponent(key)}`, 2300, undefined, id);
+          const res = await fetchJson<IpapiIsResp & { error?: string; message?: string }>(`https://api.ipapi.is/?q=${encodeURIComponent(parsed.normalized)}&key=${encodeURIComponent(key)}`, 4000, undefined, id);
           const error = String(res?.error || res?.message || '');
           if (res && typeof res.asn !== 'object' && QUOTA_MESSAGE.test(error)) pauseUpstream(id, error.slice(0, 80));
           return res?.asn && typeof res.asn === 'object' ? res : null;
@@ -1643,7 +1684,7 @@ async function runLookup(
     keys.abuseIpdbKey
       ? cachedUpstream('abuseipdb', parsed.normalized, () => withKeys('api.abuseipdb.com', keys.abuseIpdbKey, (key, id) => fetchJson<AbuseIpdbResp>(
           `https://api.abuseipdb.com/api/v2/check?ipAddress=${encodeURIComponent(parsed.normalized)}&maxAgeInDays=90`,
-          2300,
+          4000,
           { Key: key },
           id,
         )).then((r) => (typeof r.value?.data?.abuseConfidenceScore === 'number' ? r.value : null))).then((r) => r.value)
@@ -1663,7 +1704,7 @@ async function runLookup(
           let healthId = 'api.ip2location.io';
           const { value, hit } = await cachedUpstream('ip2location', parsed.normalized, async () => {
             const out = await withKeys('api.ip2location.io', keys.ip2locationKey, async (key, id) => {
-              const res = await fetchJson<Ip2LocationResp>(`https://api.ip2location.io/?key=${encodeURIComponent(key)}&ip=${encodeURIComponent(parsed.normalized)}&format=json`, 2200, undefined, id);
+              const res = await fetchJson<Ip2LocationResp>(`https://api.ip2location.io/?key=${encodeURIComponent(key)}&ip=${encodeURIComponent(parsed.normalized)}&format=json`, 4000, undefined, id);
               message = String(res?.error?.error_message || '');
               if (message && /key|limit|quota|exceed|credit/i.test(message)) pauseUpstream(id, message.slice(0, 80));
               return res && res.country_code ? res : null;

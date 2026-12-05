@@ -45,6 +45,13 @@ const channels = [
     </p>
   </section>
 
+  <nav class="filter-bar" aria-label={t('出口排查工具', 'Egress diagnostics')}>
+    <div class="filter-bar__pills">
+      <a class="filter-pill" href={href('/split')}>{t('网站分流测试', 'Split Routing Test')}</a>
+      <a class="filter-pill" href={href('/connectivity')}>{t('网络连通性', 'Connectivity')}</a>
+    </div>
+  </nav>
+
   <div class="probe" id="egress" data-visible-ip={visitorIp}>
     <div class="probe__bar">
       <button class="probe__run" type="button" data-eg-run>{t('重新检测', 'Run again')}</button>
@@ -126,7 +133,7 @@ const channels = [
       <li>{t('企业网络和多线路由器可能按目的地选不同线路，出口不同不一定是泄露。', 'Corporate networks and multi-WAN routers may pick a line per destination, so a different egress is not always a leak.')}</li>
     </ul>
     <p>
-      <a href={href('/split')}>{t('网站分流测试', 'Split routing test')}</a> · <a href={href('/dnsleak')}>{t('DNS 泄露检测', 'DNS leak test')}</a> · <a href={href('/webrtc')}>{t('WebRTC 泄露检测', 'WebRTC leak test')}</a> · <a href={href('/platforms')}>{t('平台检测', 'Platform check')}</a>
+      <a href={href('/check')}>{t('环境体检', 'Checkup')}</a>
     </p>
   </article>
 </IpcxLayout>

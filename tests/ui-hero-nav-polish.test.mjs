@@ -187,23 +187,24 @@ test('Item 2: hero bottom bar groups secondary links into More popover and makes
   assert.equal(byId.get('copy-cli-cmd').getAttribute('data-copy'), 'curl -sL judgeip.com/1.1.1.1');
 });
 
-test('Item 3: SiteStatsBar is moved to footer and top navbar is trimmed to 6 top-level entries', () => {
+test('Item 3: SiteStatsBar is moved to footer and top navbar keeps five focused entries', () => {
   assert.ok(!homeAstro.includes('<SiteStatsBar'), 'Hero page must not render SiteStatsBar above #ip-hero');
   for (const page of ['src/pages/gpt.astro', 'src/pages/claude.astro', 'src/pages/ai.astro', 'src/pages/gemini.astro']) {
     assert.ok(!read(page).includes('<SiteStatsBar'), `${page} must not duplicate SiteStatsBar above main content`);
   }
   assert.match(layoutAstro, /<footer class="foot">[\s\S]*<SiteStatsBar \/>/);
-  assert.match(layoutAstro, /src="\/assets\/js\/stats\.js" defer/);
+  assert.match(layoutAstro, /src=(?:"\/assets\/js\/stats\.js"|\{withAssetVer\('\/assets\/js\/stats\.js'\)\}) defer/);
   assert.match(spaJs, /'\/assets\/js\/stats\.js': true/);
   assert.match(statsJs, /judgeip:after-swap/);
 
-  // Count topNav items and verify moved routes live in navGroups + active flags
+  // Count focused top-level entries and verify grouped routes stay reachable through related links
   const topNavBlock = layoutAstro.match(/const topNav = \[([\s\S]*?)\];/)?.[1] || '';
   const topNavPaths = [...topNavBlock.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(topNavPaths, ['/', '/egress', '/platforms', '/t']);
-  assert.match(layoutAstro, /isLeakActive = \[[^\]]*'\/check'/);
-  assert.match(layoutAstro, /isToolsActive = \[[^\]]*'\/claude'[^\]]*'\/gpt'[^\]]*'\/ai'/);
-  assert.match(layoutAstro, /isToolsActive = \[[^\]]*'\/t'/);
+  assert.deepEqual(topNavPaths, ['/', '/check', '/egress', '/platforms', '/tools']);
+  assert.match(layoutAstro, /related:[\s\S]*'\/webrtc'/);
+  assert.match(layoutAstro, /related:[\s\S]*'\/split'/);
+  assert.match(layoutAstro, /related:[\s\S]*'\/gpt'/);
+  assert.match(layoutAstro, /related:[\s\S]*'\/mtr'/);
   assert.match(css, /scrollbar-width:\s*none/);
 });
 

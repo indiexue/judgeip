@@ -44,11 +44,13 @@
 
   if (!P) {
     unavailable(T('检测脚本加载失败，请刷新页面重试', 'Failed to load the check script. Reload the page and try again'));
+    if (typeof window.JudgeResolveSelfV4 === 'function') window.JudgeResolveSelfV4('', { fresh: false });
     return;
   }
 
   if (!window.fetch || !window.Promise) {
     unavailable(T('当前浏览器太旧，无法检测', 'This browser is too old to run the check'));
+    if (typeof window.JudgeResolveSelfV4 === 'function') window.JudgeResolveSelfV4('', { fresh: false });
     return;
   }
 
@@ -613,8 +615,20 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     });
   }
 
-  /* 若连接时是 IPv6，无需等待 1500ms，立即在首帧就去拿公网 IPv4 并替换主卡片！ */
+  /* 若连接时是 IPv6 或内网回环，无需等待 800ms，立即在首帧就去拿公网 IPv4 并替换主卡片！ */
   var initialIsV6 = visibleIp !== '' && P.isIPv6(visibleIp);
+  var heroEl = document.getElementById('ip-hero');
+  var awaitingV4 = !!(heroEl && heroEl.getAttribute('data-awaiting-v4') === '1');
+  var needsV4Promote = initialIsV6 || awaitingV4;
+
+  function notifyResolvedV4(ip, fresh) {
+    if (typeof window.JudgeResolveSelfV4 === 'function') {
+      window.JudgeResolveSelfV4(ip || '', { fresh: !!fresh });
+      return;
+    }
+    window.__judgeipPendingSelfV4 = ip || '';
+    if (ip) promoteIpv4ToMainCard(ip);
+  }
 
   var HOMENET_CACHE_KEY = 'judgeip_homenet_cache_v1';
   var HOMENET_CACHE_MAX = 4;
@@ -721,8 +735,12 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     renderAddress('v4', entry.v4 || null);
     renderAddress('v6', entry.v6 || null);
     renderFamily(entry.v4 || null, entry.v6 || null);
-    if (entry.v4 && initialIsV6 && !hasPromotedMainCard(entry.v4)) {
-      promoteIpv4ToMainCard(entry.v4);
+    if (needsV4Promote) {
+      if (entry.v4 && !hasPromotedMainCard(entry.v4)) {
+        notifyResolvedV4(entry.v4, false);
+      } else if (!entry.v4) {
+        notifyResolvedV4('', false);
+      }
     }
     if (entry.trace) {
       P.iata(iataUrl).then(function (colos) {
@@ -751,8 +769,12 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
 
     var v4Promise = lookupChain(endpoints.v4, V4, 0).then(function (ip) {
       if (seq !== runSeq || !root.isConnected) return ip;
-      if (ip && initialIsV6 && (forceFresh || !hasPromotedMainCard(ip))) {
-        promoteIpv4ToMainCard(ip);
+      if (needsV4Promote) {
+        if (ip && (forceFresh || !hasPromotedMainCard(ip))) {
+          notifyResolvedV4(ip, !!forceFresh);
+        } else if (!ip) {
+          notifyResolvedV4('', !!forceFresh);
+        }
       }
       renderAddress('v4', ip);
       return ip;
@@ -823,7 +845,7 @@ return '<div class="scene-card is-' + esc(sc.tone) + '">' +
     }
   }
 
-  if (initialIsV6) {
+  if (needsV4Promote) {
     start(false);
   } else if (document.readyState === 'complete') {
     start(false);

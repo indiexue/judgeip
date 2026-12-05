@@ -1,5 +1,6 @@
 ---
 import { getLang, localePath, splitLocale, type Lang } from '../lib/i18n';
+import { withAssetVer } from '../lib/asset-version';
 import SiteStatsBar from '../components/SiteStatsBar.astro';
 
 interface BreadcrumbItem {
@@ -82,74 +83,18 @@ const canonicalUrl = en ? enUrl : zhUrl;
 const search = Astro.url.search || '';
 const switchHref = (en ? basePath : localePath(basePath, 'en')) + search;
 
-const isLeakActive = ['/check', '/webrtc', '/dnsleak', '/fingerprint', '/headers'].includes(activeNav);
-const isNetActive = ['/connectivity', '/egress', '/cloudflare', '/cdn', '/split', '/ping', '/mtr', '/speedtest', '/dns-check'].includes(activeNav);
-const isToolsActive = ['/tools', '/platforms', '/t', '/compare', '/batch', '/claude', '/gpt', '/gemini', '/ai', '/native-ip', '/residential-ip', '/tiktok-ip', '/whois', '/dns-tools', '/ip-calc', '/card', '/video-check', '/status', '/scoring', '/data', '/api-docs', '/guides', '/asn', '/pricing'].includes(activeNav);
-
 const topNav = [
-  { path: '/', label: t('首页', 'Home') },
-  { path: '/egress', label: t('我的出口', 'My Egress') },
-  { path: '/platforms', label: t('平台检测', 'Platforms') },
-  { path: '/t', label: t('场景检测', 'Scenarios') },
-];
-
-const navGroups = [
+  { path: '/', label: t('IP 检测', 'IP Check'), related: [] },
+  { path: '/check', label: t('环境体检', 'Checkup'), related: ['/webrtc', '/dnsleak', '/fingerprint', '/headers'] },
+  { path: '/egress', label: t('我的出口', 'My Egress'), related: ['/split', '/connectivity'] },
+  { path: '/platforms', label: t('平台与 AI 检测', 'Platform & AI Checks'), related: ['/t', '/ai', '/gpt', '/gemini', '/claude', '/tiktok-ip'] },
   {
-    label: t('分流与网络', 'Routing'),
-    path: '/split',
-    active: isNetActive && activeNav !== '/egress',
-    wide: false,
-    items: [
-      { path: '/split', label: t('网站分流测试', 'Split Routing'), desc: t('34 个主流网站实际出口 IP', 'Actual egress IP across 34 sites') },
-      { path: '/connectivity', label: t('网络连通性', 'Connectivity'), desc: t('国内外 44 站可用性与延迟', '44 global & China sites latency') },
-      { path: '/cloudflare', label: t('Cloudflare 检测', 'Cloudflare Edge'), desc: t('边缘机房、Turnstile 与 WARP', 'Edge colo, Turnstile & WARP') },
-      { path: '/cdn', label: t('CDN 命中节点', 'CDN Nodes'), desc: t('主流 CDN 命中的边缘机房', 'Hit nodes across major CDNs') },
-      { path: '/ping', label: t('全球 Ping 测试', 'Global Ping'), desc: t('多地区节点延迟与抖动', 'Multi-region HTTP/TCP RTT') },
-      { path: '/mtr', label: t('全球 MTR 路由', 'Global MTR'), desc: t('多地区逐跳路由与 CN2/9929 识别', 'Multi-region hops & carrier hints') },
-      { path: '/speedtest', label: t('轻量网络测速', 'Speed Test'), desc: t('下载/上传带宽与负载延迟', 'Download/upload & loaded latency') },
-      { path: '/dns-check', label: t('DNS 污染检测', 'DNS Poisoning'), desc: t('DoH 基线对比多地解析与封锁', 'DoH baseline vs multi-region DNS') },
-    ],
-  },
-  {
-    label: t('泄漏与指纹', 'Leaks'),
-    path: '/check',
-    active: isLeakActive,
-    wide: false,
-    items: [
-      { path: '/check', label: t('环境体检', 'Env Checkup'), desc: t('6 项隐私、分流与泄露一站核验', '6-point leak, routing & browser checkup') },
-      { path: '/webrtc', label: t('WebRTC 泄漏', 'WebRTC Leak'), desc: t('STUN 候选公网与内网地址', 'STUN candidate public & local IPs') },
-      { path: '/dnsleak', label: t('DNS 泄漏检测', 'DNS Leak'), desc: t('递归解析器归属与跨区检查', 'Resolver ownership & region check') },
-      { path: '/fingerprint', label: t('浏览器指纹', 'Fingerprint'), desc: t('Canvas / WebGL / TLS 一致性', 'Canvas, WebGL & TLS signals') },
-      { path: '/headers', label: t('HTTP 请求头 / UA', 'Headers & UA'), desc: t('边缘收到的原始请求头与代理解析', 'Raw request headers & proxy hints') },
-    ],
-  },
-  {
-    label: t('全部功能', 'All Tools'),
     path: '/tools',
-    active: isToolsActive && activeNav !== '/platforms',
-    wide: true,
-    items: [
-      { path: '/t', label: t('场景 IP 检测', 'Scenario Checks'), desc: t('AI / 收款 / 电商 / 流媒体 / 社媒 13 个场景', '13 scenarios: AI, payments, ecommerce, streaming, social') },
-      { path: '/claude', label: t('Claude 检测', 'Claude Check'), desc: t('浏览器时区、语言与送中风控信号', 'Browser locale & region-flag risk check') },
-      { path: '/gpt', label: t('GPT · Codex 检测', 'GPT · Codex'), desc: t('ChatGPT 网页、登录与 API 分出口检查', 'Separate ChatGPT web, auth & API exits') },
-      { path: '/gemini', label: t('Gemini · AI Studio', 'Gemini · AI Studio'), desc: t('Gemini 网页、AI Studio、API 与 NotebookLM', 'Gemini Web, AI Studio, API & NotebookLM') },
-      { path: '/ai', label: t('AI 解锁检测', 'AI Access'), desc: t('ChatGPT / Claude / Gemini 可用性', 'AI service egress & region check') },
-      { path: '/compare', label: t('多 IP 对比', 'Compare IPs'), desc: t('最多 6 个 IP 并排对比加减分', 'Side-by-side score & factor diff') },
-      { path: '/batch', label: t('批量 IP 筛查', 'Batch Screen'), desc: t('一次检测 20 条 IP 并导出 CSV', 'Screen up to 20 IPs & export CSV') },
-      { path: '/pricing', label: t('AI 价格对比', 'AI Pricing'), desc: t('哪个区订阅最便宜', 'Cheapest regions for AI subscriptions') },
-      { path: '/asn', label: t('ASN 目录', 'ASN Directory'), desc: t('240+ 住宅/机房/VPN 自治系统检索', 'Search 240+ ISP, hosting & VPN ASNs') },
-      { path: '/native-ip', label: t('原生 IP 检测', 'Native IP'), desc: t('RIR 注册国与定位国对比打分', 'Registry vs geolocation country') },
-      { path: '/residential-ip', label: t('住宅 IP 检测', 'Residential IP'), desc: t('住宅 / 移动 / 机房属性核验', 'ISP vs hosting ASN verification') },
-      { path: '/tiktok-ip', label: t('TikTok IP 检测', 'TikTok IP'), desc: t('住宅原生权重与设备时区语言比对', 'TikTok weights & browser locale') },
-      { path: '/whois', label: t('Whois / RDAP', 'Whois / RDAP'), desc: t('IP 网段、ASN 与域名注册记录', 'Live RIR & domain RDAP lookup') },
-      { path: '/dns-tools', label: t('DNS 与黑名单', 'DNS & DNSBL'), desc: t('多记录解析与垃圾邮件黑名单', 'DoH records & spam blocklists') },
-      { path: '/ip-calc', label: t('IP 子网计算器', 'CIDR Calculator'), desc: t('IPv4 / IPv6 掩码与地址范围', 'IPv4 / IPv6 netmask & range') },
-      { path: '/card', label: t('IP 信息卡', 'IP Share Card'), desc: t('生成可嵌入 SVG / PNG 签名卡片', 'Downloadable SVG & PNG card') },
-      { path: '/video-check', label: t('视频参数验真', 'Video Spec Check'), desc: t('本地解析 MP4/WebM 分辨率与码率', 'Local MP4/WebM resolution & bitrate') },
-      { path: '/guides', label: t('深度指南', 'Guides'), desc: t('住宅/原生 IP、AI 风控与终端代理排障', 'IP purity, AI risk & proxy guides') },
-      { path: '/api-docs', label: t('CLI / API / MCP', 'CLI / API / MCP'), desc: t('免密钥终端报告与 MCP 接入', 'Keyless curl, JSON & MCP server') },
-      { path: '/scoring', label: t('评分规则', 'Scoring Rules'), desc: t('公开每一项加减分与判定依据', 'Published points & raw evidence') },
-      { path: '/tools', label: t('查看全部工具 ›', 'Browse all tools ›'), desc: t('完整工具目录与数据说明', 'Full directory & data notes') },
+    label: t('更多工具', 'More Tools'),
+    related: [
+      '/compare', '/batch', '/native-ip', '/residential-ip', '/whois', '/asn', '/dns-tools', '/ip-calc', '/card',
+      '/ping', '/mtr', '/speedtest', '/dns-check', '/cloudflare', '/cdn', '/status', '/pricing', '/video-check',
+      '/guides', '/scoring', '/data', '/api-docs',
     ],
   },
 ];
@@ -158,67 +103,27 @@ const footCols = [
   {
     id: 'foot-detect',
     title: t('核心检测', 'Detection'),
-    links: [
-      { path: '/', label: t('我的 IP', 'My IP') },
-      { path: '/egress', label: t('我的出口', 'My Egress') },
-      { path: '/platforms', label: t('平台检测', 'Platform Check') },
-      { path: '/t', label: t('场景检测', 'Scenarios') },
-      { path: '/check', label: t('环境体检', 'Checkup') },
-      { path: '/claude', label: t('Claude 检测', 'Claude Check') },
-      { path: '/gpt', label: t('GPT · Codex 检测', 'GPT · Codex') },
-      { path: '/gemini', label: t('Gemini · AI Studio', 'Gemini · AI Studio') },
-      { path: '/ai', label: t('AI 解锁检测', 'AI Access') },
-    ],
-  },
-  {
-    id: 'foot-routing',
-    title: t('分流与隐私', 'Routing & Privacy'),
-    links: [
-      { path: '/split', label: t('网站分流测试', 'Split Routing') },
-      { path: '/connectivity', label: t('网络连通性', 'Connectivity') },
-      { path: '/webrtc', label: t('WebRTC 泄漏', 'WebRTC Leak') },
-      { path: '/dnsleak', label: t('DNS 泄漏检测', 'DNS Leak') },
-      { path: '/fingerprint', label: t('浏览器指纹', 'Fingerprint') },
-      { path: '/cloudflare', label: t('Cloudflare 节点', 'Cloudflare Edge') },
-      { path: '/cdn', label: t('CDN 命中节点', 'CDN Nodes') },
-    ],
+    links: topNav,
   },
   {
     id: 'foot-tools',
     title: t('查询与对比', 'Lookup & Tools'),
     links: [
       { path: '/compare', label: t('多 IP 对比', 'Compare IPs') },
-      { path: '/batch', label: t('批量 IP 筛查', 'Batch Screen') },
-      { path: '/native-ip', label: t('原生 IP 检测', 'Native IP') },
-      { path: '/residential-ip', label: t('住宅 IP 检测', 'Residential IP') },
-      { path: '/tiktok-ip', label: t('TikTok IP 检测', 'TikTok IP') },
       { path: '/whois', label: 'Whois / RDAP' },
       { path: '/asn', label: t('ASN 目录', 'ASN Directory') },
-      { path: '/dns-tools', label: t('DNS / 黑名单', 'DNS & DNSBL') },
-      { path: '/ip-calc', label: t('IP 计算器', 'CIDR Calculator') },
-      { path: '/ping', label: t('全球 Ping', 'Global Ping') },
-      { path: '/mtr', label: t('全球 MTR', 'Global MTR') },
-      { path: '/speedtest', label: t('轻量测速', 'Speed Test') },
-      { path: '/dns-check', label: t('DNS 污染检测', 'DNS Poisoning') },
-      { path: '/video-check', label: t('视频参数验真', 'Video Spec') },
-      { path: '/card', label: t('IP 信息卡', 'IP Card') },
+      { path: '/status', label: t('服务状态', 'Service Status') },
     ],
   },
   {
     id: 'foot-about',
     title: t('说明与接口', 'Docs & API'),
     links: [
-      { path: '/tools', label: t('全部工具', 'All Tools') },
       { path: '/scoring', label: t('评分规则', 'Scoring Rules') },
       { path: '/data', label: t('数据说明', 'Data Sources') },
       { path: '/data/sources', label: t('数据源观测', 'Source Observability') },
-      { path: '/api-docs', label: t('API 与 MCP', 'API & MCP') },
-      { path: '/pricing', label: t('AI 价格对比', 'AI Pricing') },
-      { path: '/headers', label: t('HTTP 请求头', 'HTTP Headers') },
-      { path: '/status', label: t('服务状态', 'Service Status') },
       { path: '/guides', label: t('深度指南', 'Guides') },
-      { path: '/about', label: t('关于本站', 'About') },
-      { path: '/contact', label: t('联系我们', 'Contact') },
+      { path: '/api-docs', label: t('CLI / API / MCP', 'CLI / API / MCP') },
     ],
   },
 ];
@@ -363,7 +268,7 @@ const structuredData = {
     {bingVerification && <meta name="msvalidate.01" content={bingVerification} />}
     <meta name="author" content="JudgeIP" />
     <meta name="color-scheme" content="only light" data-light="only light" data-dark="dark" />
-    <meta name="theme-color" content="#f7f8f7" data-light="#f7f8f7" data-dark="#09090b" />
+    <meta name="theme-color" content="#f4f1ea" data-light="#f4f1ea" data-dark="#0c0d10" />
     <meta name="format-detection" content="telephone=no" />
 
     <meta property="og:type" content={ogType} />
@@ -383,9 +288,9 @@ const structuredData = {
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
-    <link rel="stylesheet" href="/assets/vendor/open-props.subset.css" />
-    <link rel="stylesheet" href="/assets/vendor/normalize.min.css" />
-    <link rel="stylesheet" href="/assets/css/app.css" />
+    <link rel="stylesheet" href={withAssetVer('/assets/vendor/open-props.subset.css')} />
+    <link rel="stylesheet" href={withAssetVer('/assets/vendor/normalize.min.css')} />
+    <link rel="stylesheet" href={withAssetVer('/assets/css/app.css')} />
     <!-- 首屏仅保留入口样式，面板的完整样式与脚本首次使用时才请求。 -->
     <style is:global>
       .cmdk-trigger { display: none; }
@@ -426,13 +331,13 @@ const structuredData = {
         :root.has-js .cmdk-trigger { width: 32px; height: 32px; padding: 0; justify-content: center; }
       }
     </style>
-    {extraCss.map((cssHref) => <link rel="stylesheet" href={cssHref} />)}
-    <script is:inline src="/assets/js/boot.js"></script>
-    <script is:inline src="/assets/js/app.js" defer></script>
-    <script is:inline src="/assets/js/spa.js" defer></script>
-    <script is:inline src="/assets/js/stats.js" defer></script>
-    <script is:inline src="/assets/js/cmdk-lazy.js" data-cmdk-js="/assets/js/cmdk.js" data-cmdk-css="/assets/css/cmdk.css" defer></script>
-    {extraJs.map((src) => <script is:inline src={src} defer></script>)}
+    {extraCss.map((cssHref) => <link rel="stylesheet" href={withAssetVer(cssHref)} />)}
+    <script is:inline src={withAssetVer('/assets/js/boot.js')}></script>
+    <script is:inline src={withAssetVer('/assets/js/app.js')} defer></script>
+    <script is:inline src={withAssetVer('/assets/js/spa.js')} defer></script>
+    <script is:inline src={withAssetVer('/assets/js/stats.js')} defer></script>
+    <script is:inline src={withAssetVer('/assets/js/cmdk-lazy.js')} data-cmdk-js={withAssetVer('/assets/js/cmdk.js')} data-cmdk-css={withAssetVer('/assets/css/cmdk.css')} defer></script>
+    {extraJs.map((src) => <script is:inline src={withAssetVer(src)} defer></script>)}
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   </head>
   <body class={bodyClass}>
@@ -446,21 +351,16 @@ const structuredData = {
         <a class="brand" href={href('/')} aria-label={t('JudgeIP 首页', 'JudgeIP home')}>
           <span class="brand__mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none">
-              <rect width="32" height="32" rx="8" fill="currentColor" />
+              <rect width="32" height="32" rx="5" fill="currentColor" />
+              <rect x="3" y="3" width="26" height="26" rx="2.5" stroke="#F4F1EA" stroke-opacity="0.22" stroke-width="1.2" />
               <path
-                d="M16 6.8L24.2 10.6V16.8C24.2 21.6 20.7 25.4 16 26.5C11.3 25.4 7.8 21.6 7.8 16.8V10.6L16 6.8Z"
-                fill="#fff"
-                fill-opacity="0.16"
-                stroke="#fff"
-                stroke-width="1.7"
-                stroke-linejoin="round"
+                d="M18.2 9.2V19C18.2 21.6 16.5 23.3 13.7 23.3C12 23.3 10.6 22.6 9.7 21.4"
+                stroke="#F4F1EA"
+                stroke-width="2.6"
+                stroke-linecap="square"
               />
-              <path
-                d="M17.5 11.6V17.6C17.5 19.4 16.3 20.5 14.4 20.5C13.4 20.5 12.5 20.1 11.9 19.4"
-                stroke="#fff"
-                stroke-width="2.2"
-                stroke-linecap="round"
-              />
+              <rect x="16.9" y="7.8" width="3.3" height="3.3" rx="0.6" fill="var(--brand-dot)" />
+              <path d="M6.5 9.2V6.5H9.2M25.5 22.8V25.5H22.8" stroke="var(--brand-dot)" stroke-width="1.4" stroke-linecap="square" />
             </svg>
           </span>
           <span class="brand__word">Judge<span class="brand__accent">IP</span></span>
@@ -469,33 +369,17 @@ const structuredData = {
         <span class="navbar__current" aria-hidden="true">{currentLabel}</span>
 
         <nav class="nav" id="site-nav" aria-label={t('主导航', 'Main navigation')}>
-          {topNav.map((item) => (
-            <a class={`nav__item${activeNav === item.path ? ' is-active' : ''}`} href={href(item.path)} data-nav-label={item.label} aria-current={activeNav === item.path ? 'page' : undefined}>{item.label}</a>
-          ))}
-
-          {navGroups.map((group) => (
-            <div class={`nav__group${group.wide ? ' nav__group--wide' : ''}`} data-nav-group>
-              <a class={`nav__item nav__item--group${group.active ? ' is-active' : ''}`} href={href(group.path)} aria-haspopup="true" aria-expanded="false" data-nav-group-toggle>
-                {group.wide && (
-                  <svg class="nav__grid-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                    <rect x="2" y="2" width="4.8" height="4.8" rx="1"></rect>
-                    <rect x="9.2" y="2" width="4.8" height="4.8" rx="1"></rect>
-                    <rect x="2" y="9.2" width="4.8" height="4.8" rx="1"></rect>
-                    <rect x="9.2" y="9.2" width="4.8" height="4.8" rx="1"></rect>
-                  </svg>
-                )}
-                {group.label}
-              </a>
-              <div class={`nav__sub${group.wide ? ' nav__sub--grid' : ''}`} role="group" aria-label={group.label}>
-                {group.items.map((item) => (
-                  <a class={`nav__subitem${activeNav === item.path ? ' is-active' : ''}`} href={href(item.path)}>
-                    <span class="nav__sublabel">{item.label}</span>
-                    {item.desc && <span class="nav__subdesc">{item.desc}</span>}
-                  </a>
-                ))}
-              </div>
-            </div>
-          ))}
+          {topNav.map((item) => {
+            const itemActive = activeNav === item.path || item.related.includes(activeNav);
+            return (
+              <a
+                class:list={['nav__item', { 'is-active': itemActive }]}
+                href={href(item.path)}
+                data-nav-label={item.label}
+                aria-current={itemActive ? 'page' : undefined}
+              >{item.label}</a>
+            );
+          })}
         </nav>
 
         <div class="navbar__actions">
@@ -506,18 +390,6 @@ const structuredData = {
             </svg>
             <kbd class="cmdk-trigger__kbd">⌘K</kbd>
           </button>
-
-          <a class="nav-api-pill" href={href('/api-docs')} title={t('免密钥 CLI / JSON API / MCP 服务', 'Keyless CLI, JSON API & MCP')}>
-            <span class="mono">API · MCP</span>
-          </a>
-
-          <a class={`nav-mail-btn${activeNav === '/contact' ? ' is-active' : ''}`} href={href('/contact')} title={t('联系邮箱：hi@judgeip.com（点击查看联系与反馈方式）', 'Contact: hi@judgeip.com (feedback, corrections & inquiries)')} aria-label={t('联系邮箱 hi@judgeip.com', 'Contact email hi@judgeip.com')}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
-              <path d="m3 6 9 7 9-7"></path>
-            </svg>
-            <span class="nav-mail-btn__label">{t('联系', 'Contact')}</span>
-          </a>
 
           <a class="lang-switch" href={switchHref} hreflang={en ? 'zh-CN' : 'en'} lang={en ? 'zh-CN' : 'en'} title={en ? '切换到中文' : 'Switch to English'}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -561,21 +433,16 @@ const structuredData = {
             <a class="brand brand--foot" href={href('/')} aria-label={t('JudgeIP 首页', 'JudgeIP home')}>
               <span class="brand__mark" aria-hidden="true">
                 <svg viewBox="0 0 32 32" fill="none">
-                  <rect width="32" height="32" rx="8" fill="currentColor" />
+                  <rect width="32" height="32" rx="5" fill="currentColor" />
+                  <rect x="3" y="3" width="26" height="26" rx="2.5" stroke="#F4F1EA" stroke-opacity="0.22" stroke-width="1.2" />
                   <path
-                    d="M16 6.8L24.2 10.6V16.8C24.2 21.6 20.7 25.4 16 26.5C11.3 25.4 7.8 21.6 7.8 16.8V10.6L16 6.8Z"
-                    fill="#fff"
-                    fill-opacity="0.16"
-                    stroke="#fff"
-                    stroke-width="1.7"
-                    stroke-linejoin="round"
+                    d="M18.2 9.2V19C18.2 21.6 16.5 23.3 13.7 23.3C12 23.3 10.6 22.6 9.7 21.4"
+                    stroke="#F4F1EA"
+                    stroke-width="2.6"
+                    stroke-linecap="square"
                   />
-                  <path
-                    d="M17.5 11.6V17.6C17.5 19.4 16.3 20.5 14.4 20.5C13.4 20.5 12.5 20.1 11.9 19.4"
-                    stroke="#fff"
-                    stroke-width="2.2"
-                    stroke-linecap="round"
-                  />
+                  <rect x="16.9" y="7.8" width="3.3" height="3.3" rx="0.6" fill="var(--brand-dot)" />
+                  <path d="M6.5 9.2V6.5H9.2M25.5 22.8V25.5H22.8" stroke="var(--brand-dot)" stroke-width="1.4" stroke-linecap="square" />
                 </svg>
               </span>
               <span class="brand__word">Judge<span class="brand__accent">IP</span></span>

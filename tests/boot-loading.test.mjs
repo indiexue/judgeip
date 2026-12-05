@@ -13,10 +13,13 @@ const ipSearch = read('public/assets/js/ip-search.js');
    由 boot.js 的 has-js 门控——JS 可用时显示骨架与多源聚合面板，
    无 JS 浏览器与爬虫直接读到占位快照，双端都没有误导性的「暂无评分」。 */
 
-test('home and /ip pages render the hero in boot-loading state for public IPs only', () => {
-  assert.match(index, /bootLoading=\{!info\.isBogon\}/, 'index.astro must pass bootLoading');
+test('home and /ip pages render the hero in boot-loading state for public IPs and self-IP awaiting v4', () => {
+  assert.match(index, /bootLoading=\{!info\.isBogon \|\| isSelf\}/, 'index.astro must pass bootLoading for public IPs and self-IP visits');
+  assert.match(index, /resolvingIp=\{awaitingV4\}/, 'index.astro must pass resolvingIp when self-IP is IPv6 or bogon');
   assert.match(ipPage, /bootLoading=\{!info\.isBogon\}/, '[ip].astro must pass bootLoading');
   assert.match(home, /'is-boot-loading':\s*bootLoading/, 'component must map bootLoading onto the hero class');
+  assert.match(home, /'is-resolving-ip':\s*resolvingIp/, 'component must map resolvingIp onto the hero class');
+  assert.match(home, /data-awaiting-v4=\{resolvingIp \? '1' : '0'\}/, 'component must expose data-awaiting-v4');
 });
 
 test('boot loading state is gated on the synchronous has-js flag so no-JS clients see the snapshot', () => {
@@ -41,4 +44,11 @@ test('ip-search hands the boot skeleton off to the streaming loader instead of h
   const handoff = ipSearch.indexOf('handoffBoot');
   assert.ok(handoff !== -1, 'initial query must detect the boot skeleton handoff');
   assert.match(ipSearch, /startElapsedTicker\(startedAt\)/, 'elapsed ticker must run during the initial stream');
+});
+
+test('self-IP IPv6/bogon boot keeps loading state and hides IPv6 identity until IPv4 resolution settles', () => {
+  assert.match(css, /:root\.has-js \.hero-box\.is-resolving-ip \.hero-box__identity/, 'resolving state must hide IPv6/loopback identity while awaiting IPv4');
+  assert.match(css, /:root\.has-js \.hero-box\.is-resolving-ip \.hero-identity-loading/, 'resolving state must show inline loading label');
+  assert.match(ipSearch, /data-awaiting-v4/, 'ip-search must inspect data-awaiting-v4 on boot');
+  assert.match(ipSearch, /window\.JudgeResolveSelfV4\s*=\s*resolveSelfV4/, 'ip-search must expose JudgeResolveSelfV4 for homenet handoff');
 });

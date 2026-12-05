@@ -63,6 +63,7 @@
   var aggElapsed = heroBox.querySelector('[data-agg-elapsed]');
   var aggBar = heroBox.querySelector('[data-agg-bar]');
   var aggChips = heroBox.querySelectorAll('[data-agg-source]');
+  var resolvingLabel = heroBox.querySelector('[data-resolving-label]');
   var totalSources = aggChips.length || 10;
 
   var activeController = null;
@@ -70,6 +71,8 @@
   var elapsedStartedAt = 0;
   var queryGeneration = 0;
   var finishTimer = null;
+  var v4WaitTimer = null;
+  var awaitingV4Pending = false;
   var streamSourceRecords = {};
 
   function resetStreamRecords() {
@@ -210,8 +213,14 @@
     } catch (e) {}
   }
 
+  function isCacheableReport(info) {
+    if (!info || !info.ip || info.isBogon || info.lookupStatus === 'limited') return false;
+    if (info.version === 4 && typeof info.score !== 'number') return false;
+    return true;
+  }
+
   function saveSelfSnapshot(visitorIp, info) {
-    if (!info || !info.ip || info.lookupStatus === 'limited') return;
+    if (!isCacheableReport(info)) return;
     var primaryKey = buildSelfCacheKey(visitorIp || info.ip);
     var reportKey = buildSelfCacheKey(info.ip);
     if (!primaryKey && !reportKey) return;
@@ -280,7 +289,7 @@
   }
 
   function saveBackSnapshot(rawTarget, isSelfMode, info) {
-    if (!info || !info.ip || info.lookupStatus === 'limited') return;
+    if (!isCacheableReport(info)) return;
     if (isSelfMode) {
       saveSelfSnapshot(initialVisitorIp || info.ip, info);
     }
@@ -305,7 +314,7 @@
   function loadBackSnapshot(rawTarget, isSelfMode) {
     var map = readBackCacheMap();
     var entry = map[buildBackCacheKey(rawTarget, isSelfMode)];
-    if (!entry || !entry.info) return null;
+    if (!entry || !isCacheableReport(entry.info)) return null;
     if (Date.now() - (entry.savedAt || 0) >= BACK_CACHE_TTL_MS) return null;
     if (isSelfMode && initialVisitorIp) {
       var curKey = normalizeIpKey(initialVisitorIp);
@@ -507,6 +516,8 @@
   }
 
   function applyReportToDom(info, isSelfMode, reportOpts) {
+    heroBox.classList.remove('is-resolving-ip');
+    if (resolvingLabel) resolvingLabel.hidden = true;
     var currentIpEl = document.getElementById('current-ip');
     if (currentIpEl) {
       currentIpEl.setAttribute('data-mask-kind', 'ip');
@@ -905,6 +916,26 @@
 
   window.JudgeApplyReport = applyReportToDom;
 
+  function primeIdentityStrip(ip) {
+    var clean = String(ip || '').trim();
+    if (!clean) return;
+    var currentIpEl = document.getElementById('current-ip');
+    if (currentIpEl) {
+      currentIpEl.setAttribute('data-mask-kind', 'ip');
+      currentIpEl.setAttribute('data-mask-raw', clean);
+      if (isMasked()) {
+        currentIpEl.textContent = maskIp(clean);
+        currentIpEl.setAttribute('data-copy-value', clean);
+      } else {
+        currentIpEl.textContent = clean;
+        currentIpEl.removeAttribute('data-copy-value');
+      }
+    }
+    setFieldText('protoVersion', clean.indexOf(':') !== -1 ? 'IPv6' : 'IPv4');
+    heroBox.classList.remove('is-resolving-ip');
+    if (resolvingLabel) resolvingLabel.hidden = true;
+  }
+
   function enterLoading() {
     showError('');
     heroBox.classList.add('is-loading');
@@ -925,11 +956,75 @@
     startElapsedTicker(Date.now());
   }
 
+  function beginResolvingV4(opts) {
+    var fresh = !!(opts && opts.fresh);
+    if (v4WaitTimer) {
+      window.clearTimeout(v4WaitTimer);
+      v4WaitTimer = null;
+    }
+    awaitingV4Pending = true;
+    showError('');
+    heroBox.classList.add('is-loading');
+    heroBox.classList.add('is-resolving-ip');
+    heroBox.classList.remove('is-boot-loading');
+    if (resolvingLabel) resolvingLabel.hidden = false;
+    form.classList.add('is-loading');
+    if (searchBtn) searchBtn.disabled = true;
+    if (refreshBtn) refreshBtn.disabled = true;
+
+    for (var i = 0; i < aggChips.length; i++) {
+      aggChips[i].classList.remove('is-ok', 'is-skip', 'is-fail');
+    }
+    if (aggBar) {
+      aggBar.classList.remove('is-determinate');
+      aggBar.style.width = '24%';
+    }
+    if (aggTitle) {
+      aggTitle.textContent = T('正在聚合 ' + totalSources + ' 个数据源并计算评分…', 'Aggregating ' + totalSources + ' data sources & scoring…');
+    }
+    startElapsedTicker(Date.now());
+
+    v4WaitTimer = window.setTimeout(function () {
+      v4WaitTimer = null;
+      if (!awaitingV4Pending || !heroBox.isConnected) return;
+      resolveSelfV4('', { fresh: fresh });
+    }, 6500);
+  }
+
+  function resolveSelfV4(v4, resolveOpts) {
+    if (!heroBox.isConnected) return;
+    var cleanV4 = String(v4 || '').trim();
+    var isFresh = !!(resolveOpts && resolveOpts.fresh);
+    if (v4WaitTimer) {
+      window.clearTimeout(v4WaitTimer);
+      v4WaitTimer = null;
+    }
+    var isSelfNow = heroBox.getAttribute('data-is-self') === '1' && (!searchInput || !searchInput.value.trim());
+    if (!isSelfNow) {
+      awaitingV4Pending = false;
+      return;
+    }
+    if (cleanV4 && /^\d{1,3}(\.\d{1,3}){3}$/.test(cleanV4)) {
+      awaitingV4Pending = false;
+      primeIdentityStrip(cleanV4);
+      runStreamQuery(cleanV4, { forceSelf: true, fresh: isFresh, skipHistory: true, initial: false });
+      return;
+    }
+    if (!awaitingV4Pending) return;
+    awaitingV4Pending = false;
+    heroBox.classList.remove('is-resolving-ip');
+    runStreamQuery('me', { fresh: isFresh, skipHistory: true, initial: false });
+  }
+
+  window.JudgeResolveSelfV4 = resolveSelfV4;
+
   function exitLoading() {
     window.clearInterval(elapsedTimer);
     elapsedTimer = null;
     heroBox.classList.remove('is-loading');
     heroBox.classList.remove('is-boot-loading');
+    heroBox.classList.remove('is-resolving-ip');
+    if (resolvingLabel) resolvingLabel.hidden = true;
     form.classList.remove('is-loading');
     if (searchBtn) searchBtn.disabled = false;
     if (refreshBtn) refreshBtn.disabled = false;
@@ -957,8 +1052,20 @@
   function runStreamQuery(rawTarget, options) {
     var opts = options || {};
     var trimmed = String(rawTarget || '').trim();
-    var isSelfMode = trimmed === '' || trimmed.toLowerCase() === 'me';
+    var isSelfMode = !!opts.forceSelf || trimmed === '' || trimmed.toLowerCase() === 'me';
+    var streamTarget = (trimmed === '' || trimmed.toLowerCase() === 'me') ? 'me' : trimmed;
     var generation = ++queryGeneration;
+
+    if (v4WaitTimer) {
+      window.clearTimeout(v4WaitTimer);
+      v4WaitTimer = null;
+    }
+    awaitingV4Pending = false;
+    if (heroBox.classList.contains('is-resolving-ip')) {
+      if (streamTarget !== 'me') primeIdentityStrip(streamTarget);
+      heroBox.classList.remove('is-resolving-ip');
+    }
+    if (resolvingLabel) resolvingLabel.hidden = true;
 
     if (activeController) {
       try { activeController.abort(); } catch (e) {}
@@ -988,7 +1095,7 @@
       startElapsedTicker(startedAt);
     }
 
-    var streamUrl = '/api/ipinfo/stream?ip=' + encodeURIComponent(isSelfMode ? 'me' : trimmed) +
+    var streamUrl = '/api/ipinfo/stream?ip=' + encodeURIComponent(streamTarget) +
       (isEn ? '&lang=en' : '') +
       (opts.fresh ? '&fresh=1' : '');
 
@@ -1092,7 +1199,8 @@
     }).then(function (info) {
       if (generation !== queryGeneration || !heroBox.isConnected) return;
       heroBox.setAttribute('data-is-self', isSelfMode ? '1' : '0');
-      applyReportToDom(info, isSelfMode, { fresh: !!opts.fresh });
+      var promoted = isSelfMode && initialVisitorIp && normalizeIpKey(info.ip) !== normalizeIpKey(initialVisitorIp);
+      applyReportToDom(info, isSelfMode, { fresh: !!opts.fresh, refreshMultiGeo: !!promoted });
       saveBackSnapshot(isSelfMode ? 'me' : info.ip, isSelfMode, info);
       if (searchInput && !isSelfMode) searchInput.value = info.ip;
       if (!opts.skipHistory && window.history && window.history.pushState) {
@@ -1158,6 +1266,10 @@
           detail: { ip: currentIp, visitorIp: initialVisitorIp, isSelf: isSelfNow }
         }));
       } catch (e) {}
+      if (isSelfNow && heroBox.getAttribute('data-awaiting-v4') === '1') {
+        beginResolvingV4({ fresh: true });
+        return;
+      }
       runStreamQuery(isSelfNow ? 'me' : currentIp, { fresh: true, skipHistory: true });
     });
   }
@@ -1174,7 +1286,10 @@
   function tryRestoreSelfByIp() {
     if (!initialVisitorIp) return false;
     var selfEntry = loadSelfSnapshot(initialVisitorIp);
-    if (!selfEntry) return false;
+    if (!selfEntry || !isCacheableReport(selfEntry.info)) return false;
+    if (heroBox.getAttribute('data-awaiting-v4') === '1' && selfEntry.info.version !== 4) {
+      return false;
+    }
     var promoted = normalizeIpKey(selfEntry.info.ip) !== normalizeIpKey(initialVisitorIp);
     return restoreFromBackSnapshot(selfEntry, 'me', { refreshMultiGeo: promoted });
   }
@@ -1213,6 +1328,14 @@
       window.clearTimeout(finishTimer);
       finishTimer = null;
     }
+    if (v4WaitTimer) {
+      window.clearTimeout(v4WaitTimer);
+      v4WaitTimer = null;
+    }
+    awaitingV4Pending = false;
+    if (window.JudgeResolveSelfV4 === resolveSelfV4) {
+      try { delete window.JudgeResolveSelfV4; } catch (e) { window.JudgeResolveSelfV4 = undefined; }
+    }
     if (elapsedTimer) {
       window.clearInterval(elapsedTimer);
       elapsedTimer = null;
@@ -1243,6 +1366,15 @@
     if (cachedEntry && restoreFromBackSnapshot(cachedEntry, initialQuery || 'me')) {
       return;
     }
+  }
+  if (!initialQuery && heroBox.getAttribute('data-awaiting-v4') === '1') {
+    beginResolvingV4({ fresh: false });
+    if (window.__judgeipPendingSelfV4 !== undefined) {
+      var pendingV4 = window.__judgeipPendingSelfV4;
+      window.__judgeipPendingSelfV4 = undefined;
+      resolveSelfV4(pendingV4, { fresh: false });
+    }
+    return;
   }
   runStreamQuery(initialQuery || 'me', { fresh: false, skipHistory: true, initial: true });
 })();
