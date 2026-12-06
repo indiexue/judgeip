@@ -137,8 +137,40 @@
 
   var selectedIps = {};
 
+  function extractSceneScores(info) {
+    var map = {};
+    if (!info || !Array.isArray(info.scenes)) return map;
+    info.scenes.forEach(function (sc) {
+      if (sc && sc.key && typeof sc.score === 'number') {
+        map[sc.key] = sc.score;
+      }
+    });
+    return map;
+  }
+
+  function pickTopNode(scored, metricFn) {
+    if (!scored.length) return null;
+    var best = null;
+    var bestVal = -Infinity;
+    scored.forEach(function (item) {
+      var val = metricFn(item);
+      if (typeof val !== 'number' || isNaN(val)) return;
+      if (!best || val > bestVal ||
+        (val === bestVal && (item.score || 0) > (best.score || 0)) ||
+        (val === bestVal && (item.score || 0) === (best.score || 0) && item.isNative === true && best.isNative !== true) ||
+        (val === bestVal && (item.score || 0) === (best.score || 0) &&
+          (typeof item.subnetNeighbors === 'number' ? item.subnetNeighbors : 999) <
+          (typeof best.subnetNeighbors === 'number' ? best.subnetNeighbors : 999))) {
+        best = item;
+        bestVal = val;
+      }
+    });
+    return best ? { item: best, val: Math.round(bestVal) } : null;
+  }
+
   function recordLookup(info) {
     if (!info || !info.ip || info.isBogon || info.lookupStatus === 'limited') return;
+    if (info.version === 4 && typeof info.score !== 'number') return;
     var list = readHistory();
     var existingNote = '';
     var filtered = list.filter(function (item) {
@@ -157,6 +189,9 @@
       countryCode: info.countryCode || '',
       countryZh: info.countryZh || '',
       asnCode: info.asnCode || '—',
+      isNative: info.isNative === true ? true : info.isNative === false ? false : null,
+      subnetNeighbors: typeof info.subnetNeighbors === 'number' ? info.subnetNeighbors : null,
+      sceneScores: extractSceneScores(info),
       note: existingNote,
       t: Date.now()
     });
@@ -167,6 +202,8 @@
   function renderHistoryPanel() {
     var panel = document.getElementById('ip-history-panel');
     if (!panel) return;
+    var topEl = panel.querySelector('[data-ip-history-top]');
+    var topCmpBtn = panel.querySelector('[data-ip-history-top-compare]');
     var listEl = panel.querySelector('[data-ip-history-list]');
     var cmpBtn = panel.querySelector('[data-ip-history-compare]');
     var clearBtn = panel.querySelector('[data-ip-history-clear]');
@@ -181,10 +218,93 @@
     list.forEach(function (item) { ipSet[item.ip] = true; });
     Object.keys(selectedIps).forEach(function (ip) { if (!ipSet[ip]) delete selectedIps[ip]; });
 
+    // 本地已测节点场景选优 TOP 榜（≥ 2 条有评分记录时自动点亮）
+    var scored = list.filter(function (item) { return typeof item.score === 'number'; });
+    var topWinnerIps = {};
+    if (topEl) {
+      if (scored.length >= 2) {
+        var overallBest = pickTopNode(scored, function (x) { return x.score; });
+        var aiBest = pickTopNode(scored, function (x) {
+          return x.sceneScores && typeof x.sceneScores.ai === 'number' ? x.sceneScores.ai : x.score;
+        });
+        var mediaBest = pickTopNode(scored, function (x) {
+          var s = x.sceneScores || {};
+          if (typeof s.streaming === 'number' && typeof s.social === 'number') return (s.streaming + s.social) / 2;
+          if (typeof s.streaming === 'number') return s.streaming;
+          if (typeof s.social === 'number') return s.social;
+          return x.score;
+        });
+
+        var cards = [
+          {
+            key: 'overall',
+            label: T('综合最干净', 'Best Overall'),
+            pick: overallBest,
+            metricLabel: overallBest ? (overallBest.val + ' · ' + overallBest.item.grade) : '—'
+          },
+          {
+            key: 'ai',
+            label: T('最适合 Claude / AI', 'Best for Claude / AI'),
+            pick: aiBest,
+            metricLabel: aiBest ? ('AI ' + aiBest.val) : '—'
+          },
+          {
+            key: 'media',
+            label: T('最适合流媒体 / 社媒', 'Best for Media / Social'),
+            pick: mediaBest,
+            metricLabel: mediaBest ? (T('适配 ', 'Fit ') + mediaBest.val) : '—'
+          }
+        ].filter(function (c) { return !!c.pick; });
+
+        cards.forEach(function (c) { topWinnerIps[c.pick.item.ip] = true; });
+
+        topEl.innerHTML = cards.map(function (c) {
+          var it = c.pick.item;
+          var subBits = [];
+          if (it.note) subBits.push(it.note);
+          if (it.countryCode) subBits.push(it.countryCode);
+          if (it.isNative === true) subBits.push(T('原生', 'Native'));
+          if (typeof it.subnetNeighbors === 'number') subBits.push(T(it.subnetNeighbors + ' 脏邻居', it.subnetNeighbors + ' hits'));
+          return (
+            '<a class="ip-top-card" href="' + lp('/?ip=' + encodeURIComponent(it.ip)) + '">' +
+              '<div class="ip-top-card__head">' +
+                '<span class="ip-top-card__cat">' + esc(c.label) + '</span>' +
+                '<span class="ip-top-card__rank mono">#1</span>' +
+              '</div>' +
+              '<div class="ip-top-card__main">' +
+                '<span class="ip-top-card__ip mono" data-mask-kind="ip">' + esc(it.ip) + '</span>' +
+                '<span class="tag tag--ok mono">' + esc(c.metricLabel) + '</span>' +
+              '</div>' +
+              '<div class="ip-top-card__sub">' + esc(subBits.join(' · ') || it.ipTypeLabel) + '</div>' +
+            '</a>'
+          );
+        }).join('');
+        topEl.hidden = false;
+        applyMask(topEl);
+      } else {
+        topEl.hidden = true;
+        topEl.innerHTML = '';
+      }
+    }
+
+    if (topCmpBtn) {
+      if (scored.length >= 2) {
+        var rankedIps = scored.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); }).slice(0, 6).map(function (x) { return x.ip; });
+        topCmpBtn.hidden = false;
+        topCmpBtn.setAttribute('data-top-ips', rankedIps.join(','));
+        topCmpBtn.textContent = T('一键对比前 ' + rankedIps.length + ' 个', 'Compare top ' + rankedIps.length);
+      } else {
+        topCmpBtn.hidden = true;
+      }
+    }
+
     listEl.innerHTML = list.map(function (item) {
       var checked = selectedIps[item.ip] ? ' checked' : '';
       var tone = item.scoreTone === 'good' ? 'ok' : item.scoreTone === 'warn' ? 'warn' : item.scoreTone === 'bad' ? 'leak' : 'muted';
       var scoreStr = item.score !== null ? (item.score + ' · ' + item.grade) : '—';
+      var topBadge = topWinnerIps[item.ip] && scored.length >= 2
+        ? '<span class="ip-hist__crown mono">' + T('优选', 'TOP') + '</span>'
+        : '';
       var noteHtml = item.note
         ? '<span class="ip-hist__note">' + esc(item.note) + '</span>'
         : '<span class="ip-hist__note is-empty">' + T('添加备注', 'Add note') + '</span>';
@@ -195,8 +315,10 @@
           '</label>' +
           '<a class="ip-hist__ip mono" data-mask-kind="ip" href="' + lp('/?ip=' + encodeURIComponent(item.ip)) + '">' + esc(item.ip) + '</a>' +
           '<span class="tag tag--' + tone + '">' + esc(scoreStr) + '</span>' +
+          topBadge +
           '<span class="ip-hist__meta dim">' + esc(item.countryCode || item.countryZh || '—') + ' · ' + esc(item.asnCode) + ' · ' + esc(item.ipTypeLabel) + '</span>' +
           '<button type="button" class="ip-hist__note-btn" data-hist-edit-note="' + esc(item.ip) + '" title="' + T('点击编辑备注标签（如：美西家宽A）', 'Edit note tag') + '">' + noteHtml + '</button>' +
+          '<a class="ip-hist__receipt" href="' + lp('/card?ip=' + encodeURIComponent(item.ip) + '&mask=1') + '" title="' + T('生成该节点的验货单', 'Open Audit Receipt') + '">' + T('验货单', 'Receipt') + '</a>' +
           '<span class="ip-hist__time mono dim">' + fmtTime(item.t) + '</span>' +
         '</div>'
       );
@@ -255,6 +377,14 @@
           item.note = next.trim().slice(0, 24);
           writeHistory(list);
           renderHistoryPanel();
+        }
+        return;
+      }
+      var topCmpBtn = e.target && e.target.closest ? e.target.closest('[data-ip-history-top-compare]') : null;
+      if (topCmpBtn && !topCmpBtn.hidden) {
+        var topIps = topCmpBtn.getAttribute('data-top-ips') || '';
+        if (topIps) {
+          window.location.href = lp('/compare?ips=' + encodeURIComponent(topIps));
         }
         return;
       }

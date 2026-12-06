@@ -5,6 +5,7 @@ import { lookupIpFull } from '../lib/ipcx-lookup';
 import { localizeLookup } from '../lib/lookup-en';
 import { getLang, localePath, pick } from '../lib/i18n';
 import { cardText, ipFontSize } from '../lib/card-text';
+import { buildAuditReceipt, maskIpForReceipt } from '../lib/audit-receipt';
 
 const lang = getLang(Astro.locals);
 const t = (zh: string, en: string) => pick(lang, zh, en);
@@ -20,11 +21,31 @@ if (rawIp && !parsed) {
   });
 }
 const targetIp = parsed ? parsed.normalized : visitorIp;
+const initialMasked = Astro.url.searchParams.get('mask') === '1';
 const cfMeta = (Astro.request as Request & { cf?: Record<string, unknown> }).cf || null;
 const info = localizeLookup(await lookupIpFull(targetIp, cfMeta, targetIp === visitorIp, null, { visitorIp }), lang);
+const receiptFull = buildAuditReceipt(info, lang, { masked: false });
+const receiptMasked = buildAuditReceipt(info, lang, { masked: true });
 
-const scoreColor = info.score === null ? '#a1a1aa' : info.scoreTone === 'good' ? '#4ade80' : info.scoreTone === 'warn' ? '#facc15' : '#f87171';
-const nativeText = info.isBogon ? t('保留地址', 'Reserved') : info.isNative === null ? t('未知', 'Unknown') : info.isNative ? t('原生 IP', 'Native IP') : t('广播 IP', 'Geo-announced IP');
+const scoreColor = info.score === null ? '#a8a39a' : info.scoreTone === 'good' ? '#4ade80' : info.scoreTone === 'warn' ? '#fbbf24' : '#f87171';
+const stampStyle = receiptFull.stamp === 'pass'
+  ? { bg: '#0f6d43', fg: '#fffdfa' }
+  : receiptFull.stamp === 'avoid'
+    ? { bg: '#b92b27', fg: '#fffdfa' }
+    : { bg: '#d97706', fg: '#1c1104' };
+const toneColor = (tone: string) => (
+  tone === 'pass' ? '#0f6d43'
+    : tone === 'fail' ? '#b3261e'
+      : tone === 'warn' ? '#a15206'
+        : '#4e4942'
+);
+const toneBg = (tone: string) => (
+  tone === 'pass' ? '#eaf7f0'
+    : tone === 'fail' ? '#fdeeee'
+      : tone === 'warn' ? '#fef6e4'
+        : '#ede8dc'
+);
+
 const locationText = [info.countryZh, info.region !== '—' ? info.region : '', info.city !== '—' ? info.city : '']
   .filter(Boolean)
   .filter((v, idx, arr) => arr.indexOf(v) === idx)
@@ -33,19 +54,23 @@ const locationText = [info.countryZh, info.region !== '—' ? info.region : '', 
 const imageUrl = `https://judgeip.com${href('/card.svg')}?ip=${encodeURIComponent(info.ip)}`;
 const shareReportUrl = `https://judgeip.com${href('/')}?ip=${encodeURIComponent(info.ip)}`;
 const markdownSnippet = `[![JudgeIP ${info.ip}](${imageUrl})](${shareReportUrl})`;
+const maskedIpText = maskIpForReceipt(info.ip);
+const maskedPrefixText = info.bgpPrefix && info.bgpPrefix !== '—'
+  ? (info.bgpPrefix.includes(':') ? `${info.bgpPrefix.split(':').slice(0, 2).join(':')}::/*` : `${info.bgpPrefix.split('.').slice(0, 2).join('.')}.*.*/*`)
+  : '—';
 ---
 
 <IpcxLayout
-  title={t('IP 信息分享卡片 · JudgeIP', 'IP share card · JudgeIP')}
-  description={t('生成并下载 IP 评分与网络信息卡片。', 'Create and download an IP score and network information card.')}
+  title={t('IP 验货单与分享卡片 · JudgeIP', 'Verifiable IP Audit Receipt & Card · JudgeIP')}
+  description={t('生成可核验的 JudgeIP 验货单：真假家宽、原生归属、/24 邻居黑底与场景建议一图看清，支持脱敏导出 PNG 与群聊转发。', 'Generate a verifiable JudgeIP Audit Receipt covering residential authenticity, native origin, /24 neighbor reputation and use-case advice, with one-click PNG export and IP masking.')}
   canonicalPath="/card"
   bodyClass="page-card"
-  currentLabel={t('IP 信息卡片', 'IP card')}
+  currentLabel={t('IP 验货单', 'Audit Receipt')}
   activeNav="/card"
 >
   <section class="hero">
-    <h1 class="hero__title">{t('IP 信息分享卡片', 'IP share card')}</h1>
-    <p class="hero__lede">{t('生成 IP 信息卡片，可隐藏部分地址、下载 PNG 或复制查询链接。打码仅影响预览和下载图片，链接中仍包含完整 IP。', 'Create an IP information card, mask part of the address, download a PNG or copy a report link. Masking only affects the preview and downloaded image; links still contain the full IP.')}</p>
+    <h1 class="hero__title">{t('IP 验货单', 'IP Audit Receipt')}</h1>
+    <p class="hero__lede">{t('把核心归属、风控与可用性结论收进一张卡片，方便留档、脱敏截图或发给别人复核。', 'A single-card snapshot of an IP’s origin, reputation and verdict—ready to mask, export as PNG, or share for verification.')}</p>
   </section>
 
   <form class="query" method="get" action={href('/card')} novalidate>
@@ -61,112 +86,144 @@ const markdownSnippet = `[![JudgeIP ${info.ip}](${imageUrl})](${shareReportUrl})
         type="text"
         name="ip"
         value={rawIp ? info.ip : ''}
-        placeholder={t('输入 IP，留空使用本机地址', 'Enter an IP, or leave blank for your current address')}
+        placeholder={t('输入要验货的 IP，留空使用本机地址', 'Enter an IP to audit, or leave blank for your current IP')}
         aria-label={t('IP 地址', 'IP address')}
         autocomplete="off"
         spellcheck="false"
       />
-      <button class="query__submit" type="submit">{t('生成', 'Create')}</button>
+      <button class="query__submit" type="submit">{t('生成', 'Generate')}</button>
     </div>
   </form>
 
-  <div class="probe" id="ip-card-tool" data-ip={info.ip}>
+  <div
+    class="probe"
+    id="ip-card-tool"
+    data-ip={info.ip}
+    data-masked-ip={maskedIpText}
+    data-prefix={info.bgpPrefix}
+    data-masked-prefix={maskedPrefixText}
+    data-verdict-full={receiptFull.copyText}
+    data-verdict-masked={receiptMasked.copyText}
+  >
     <div class="probe__bar" style="flex-wrap:wrap; gap:10px;">
-      <button class="probe__run" type="button" id="btn-download-png">{t('下载 PNG 卡片', 'Download PNG')}</button>
-      <button class="copy" type="button" id="btn-toggle-mask" style="padding:8px 14px;">{t('隐藏部分 IP', 'Mask IP')}</button>
+      <button class="probe__run" type="button" id="btn-download-png">{t('下载 PNG', 'Download PNG')}</button>
+      <button class="copy" type="button" id="btn-copy-verdict" data-copy-target="card-verdict-text" data-copy-done={t('已复制文字', 'Copied')} style="padding:8px 14px;">
+        <span class="copy__label">{t('复制文字版', 'Copy Summary')}</span>
+      </button>
+      <button class="copy" type="button" id="btn-toggle-mask" style="padding:8px 14px;">
+        {initialMasked ? t('显示完整 IP', 'Show full IP') : t('隐藏末段 IP', 'Mask IP')}
+      </button>
       <button class="copy" type="button" data-copy-target="card-share-url" data-copy-done={t('已复制链接', 'Link copied')} style="padding:8px 14px;">
-        <span class="copy__label">{t('复制查询链接', 'Copy report link')}</span>
+        <span class="copy__label">{t('复制链接', 'Copy Link')}</span>
       </button>
       <span id="card-share-url" hidden>{shareReportUrl}</span>
+      <span id="card-verdict-text" hidden>{initialMasked ? receiptMasked.copyText : receiptFull.copyText}</span>
     </div>
 
-    <!-- SVG Card Preview (Renders crisply at any DPI and exports cleanly to Canvas PNG) -->
-    <div style="margin: 16px 0 24px; display:flex; justify-content:center;">
+    <!-- Swiss Judicial Dossier SVG Audit Receipt (Exports cleanly at 2x DPI PNG) -->
+    <div style="margin: 18px 0 24px; display:flex; justify-content:center;">
       <svg
         id="judgeip-svg-card"
         xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 720 380"
-        style="width:100%; max-width:720px; height:auto; border-radius:16px; box-shadow: var(--shadow-2); border: 1px solid var(--border);"
+        viewBox="0 0 760 520"
+        style="width:100%; max-width:760px; height:auto; border-radius:6px; box-shadow: var(--shadow-2); border: 1px solid var(--border);"
       >
         <defs>
-          <clipPath id="card-meta-clip"><rect x="36" y="108" width="476" height="28" /></clipPath>
-          <linearGradient id="cardBg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#111113" />
-            <stop offset="100%" stop-color="#09090b" />
-          </linearGradient>
+          <clipPath id="card-meta-clip"><rect x="34" y="128" width="510" height="24" /></clipPath>
         </defs>
-        <rect width="720" height="380" rx="14" fill="url(#cardBg)" />
-        <rect x="1" y="1" width="718" height="378" rx="13" fill="none" stroke="#27272a" stroke-width="2" />
 
-        <!-- Brand Header -->
-        <text x="36" y="48" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" font-size="24" font-weight="800" fill="#f4f1ea">Judge<tspan fill="#6b93ff">IP</tspan></text>
-        <text x="155" y="46" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a1a1aa">{t('IP 评分与网络信息 · judgeip.com', 'IP score & network data · judgeip.com')}</text>
+        <!-- Outer Paper Sheet -->
+        <rect width="760" height="520" rx="6" fill="#fffdfa" />
+        <rect x="1" y="1" width="758" height="518" rx="5" fill="none" stroke="#dcd5c6" stroke-width="2" />
 
-        <!-- Target IP -->
-        <text x="36" y="96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size={ipFontSize(info.ip, 476, 30)} font-weight="700" fill="#fafafa" id="svg-ip-text">{info.ip}</text>
-        <text x="36" y="124" clip-path="url(#card-meta-clip)" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#d4d4d8">
+        <!-- Top Carbon Crown -->
+        <path d="M 1 6 Q 1 1 6 1 L 754 1 Q 759 1 759 6 L 759 170 L 1 170 Z" fill="#141311" />
+        <rect x="1" y="1" width="758" height="3" fill="#4c7bff" />
+
+        <!-- Brand & Receipt Stamp -->
+        <text x="34" y="42" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" font-size="21" font-weight="800" fill="#f4f1ea">Judge<tspan fill="#6b93ff">IP</tspan></text>
+        <text x="132" y="41" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" letter-spacing="1" fill="#b4ada1">{t('AUDIT RECEIPT · 验货单', 'VERIFIED AUDIT RECEIPT')}</text>
+
+        <rect x="530" y="21" width="196" height="28" rx="3" fill={stampStyle.bg} />
+        <text x="628" y="39" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" fill={stampStyle.fg}>{receiptFull.stampLabel}</text>
+
+        <!-- Target IP & Meta -->
+        <text x="34" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size={ipFontSize(initialMasked ? maskedIpText : info.ip, 505, 32)} font-weight="700" fill="#f7f4ec" id="svg-ip-text">{initialMasked ? maskedIpText : info.ip}</text>
+        <text x="34" y="144" clip-path="url(#card-meta-clip)" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" fill="#d4cfc4">
           <title>{locationText} · {info.asnCode} · {info.isp}</title>
-          {cardText(`${locationText || t('未知位置', 'Unknown location')} · ${info.asnCode} · ${info.isp}`, 60)}
+          {cardText(`${locationText || t('未知位置', 'Unknown location')} · ${info.asnCode} · ${info.isp}`, 64)}
         </text>
 
         <!-- Score Box Right -->
-        <rect x="536" y="34" width="148" height="96" rx="12" fill="#18181b" stroke={scoreColor} stroke-opacity="0.45" stroke-width="1.5" />
-        <text x="610" y="58" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a1a1aa">{t('纯净度评分', 'IP score')}</text>
-        <text x="610" y="96" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="34" font-weight="800" fill={scoreColor}>{info.score ?? '—'}</text>
-        <text x="610" y="118" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill={scoreColor}>{info.score === null ? t('数据不足', 'Insufficient data') : `${t('等级', 'Grade')} ${info.grade}`}</text>
+        <rect x="574" y="64" width="152" height="88" rx="4" fill="#1f1e1b" stroke={scoreColor} stroke-opacity="0.55" stroke-width="1.4" />
+        <text x="650" y="85" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#b4ada1">{t('纯净度评分', 'PURITY SCORE')}</text>
+        <text x="650" y="122" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="34" font-weight="800" fill={scoreColor}>{info.score ?? '—'}</text>
+        <text x="650" y="142" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" fill={scoreColor}>{info.score === null ? t('数据不足', 'Incomplete') : `${t('等级', 'Grade')} ${info.grade}`}</text>
 
-        <line x1="36" y1="150" x2="684" y2="150" stroke="#27272a" stroke-width="1" />
+        <!-- 4 Human-Readable Audit Rulings -->
+        <text x="34" y="198" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.8" fill="#7a7368">{t('四项核心验货裁决', 'FOUR-POINT AUDIT VERDICT')}</text>
 
-        <!-- Attribute Grid -->
-        <g font-family="system-ui, -apple-system, sans-serif" font-size="13">
-          <text x="36" y="184" fill="#a1a1aa">{t('网络类型', 'Network type')}</text>
-          <text x="135" y="184" fill="#fafafa" font-weight="600">{info.ipTypeLabel}</text>
+        {receiptFull.rulings.map((r, idx) => {
+          const y = 212 + idx * 46;
+          return (
+            <g>
+              <rect x="34" y={y} width="692" height="38" rx="4" fill="#f7f4ec" stroke="#e5dfd1" stroke-width="1" />
+              <rect x="34" y={y} width="4" height="38" rx="1" fill={toneColor(r.tone)} />
+              <rect x="48" y={y + 8} width="78" height="22" rx="3" fill={toneBg(r.tone)} />
+              <text x="87" y={y + 23} text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" fill={toneColor(r.tone)}>{r.title}</text>
+              <text x="140" y={y + 23.5} font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" fill="#141311">{cardText(r.verdict, 68)}</text>
+            </g>
+          );
+        })}
 
-          <text x="36" y="218" fill="#a1a1aa">{t('IP 属性', 'IP origin')}</text>
-          <text x="135" y="218" fill={info.isNative === null ? '#a1a1aa' : info.isNative ? '#4ade80' : '#facc15'} font-weight="600">{nativeText}</text>
+        <!-- Compact Forensic Technical Bar -->
+        <line x1="34" y1="412" x2="726" y2="412" stroke="#dcd5c6" stroke-width="1" />
+        <g font-family="system-ui, -apple-system, sans-serif" font-size="12">
+          <text x="34" y="436" fill="#7a7368">{t('注册局', 'Registry')}</text>
+          <text x="34" y="456" fill="#141311" font-weight="600">{cardText(`${info.rirName || '—'}${info.rirCountry ? ` (${info.rirCountry})` : ''}`, 18)}</text>
 
-          <text x="36" y="252" fill="#a1a1aa">{t('注册机构', 'Registry')}</text>
-          <text x="135" y="252" fill="#fafafa" font-weight="600">{info.rirName}{info.rirCountry ? ` (${info.rirCountry})` : ''}</text>
+          <text x="190" y="436" fill="#7a7368">{t('BGP 前缀', 'BGP Prefix')}</text>
+          <text x="190" y="456" font-family="ui-monospace, monospace" font-size="12" fill="#141311" font-weight="600" id="svg-prefix-text">{cardText(initialMasked ? maskedPrefixText : info.bgpPrefix, 22)}</text>
 
-          <text x="36" y="286" fill="#a1a1aa">{t('路由前缀', 'Route prefix')}</text>
-          <text x="135" y="286" font-family="ui-monospace, monospace" font-size={ipFontSize(info.bgpPrefix, 225, 13)} fill="#e4e4e7">{info.bgpPrefix}</text>
+          <text x="392" y="436" fill="#7a7368">{t('RPKI 签名', 'RPKI ROA')}</text>
+          <text x="392" y="456" fill={info.rpkiStatus === 'valid' ? '#0f6d43' : '#4e4942'} font-weight="600">{cardText(info.rpkiLabel, 18)}</text>
 
-          <text x="376" y="184" fill="#a1a1aa">{t('代理状态', 'Proxy')}</text>
-          <text x="476" y="184" fill={info.isProxy === null ? '#a1a1aa' : info.isProxy ? '#facc15' : '#4ade80'} font-weight="600">{info.isProxy === null ? t('未知', 'Unknown') : info.isProxy ? info.proxyLabel : t('未见标记', 'No flags')}</text>
-
-          <text x="376" y="218" fill="#a1a1aa">{t('威胁 / 黑名单', 'Threats / lists')}</text>
-          <text x="476" y="218" fill={info.hasThreat === null ? '#a1a1aa' : info.hasThreat ? '#f87171' : '#4ade80'} font-weight="600">{info.hasThreat === null ? t('数据不完整', 'Incomplete') : info.hasThreat ? t('存在记录', 'Records found') : t('未见记录', 'No records')}</text>
-
-          <text x="376" y="252" fill="#a1a1aa">{t('RPKI 授权', 'RPKI')}</text>
-          <text x="476" y="252" fill={info.rpkiStatus === 'valid' ? '#4ade80' : '#d4d4d8'} font-weight="600">{info.rpkiLabel}</text>
-
-
+          <text x="556" y="436" fill="#7a7368">{t('/24 脏邻居', '/24 Neighbors')}</text>
+          <text x="556" y="456" font-family="ui-monospace, monospace" fill={typeof info.subnetNeighbors === 'number' && info.subnetNeighbors >= 8 ? '#b3261e' : '#0f6d43'} font-weight="700">
+            {typeof info.subnetNeighbors === 'number' ? `${info.subnetNeighbors} / 255` : '—'}
+          </text>
         </g>
 
-        <line x1="36" y1="316" x2="684" y2="316" stroke="#27272a" stroke-width="1" />
-        <text x="36" y="348" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#71717a">
-          {t('JudgeIP.com · 路由、注册与威胁情报', 'JudgeIP.com · Routing, registry & threat data')}
+        <!-- Receipt Verification Footer -->
+        <rect x="1" y="476" width="758" height="43" fill="#f4f1ea" />
+        <line x1="1" y1="476" x2="759" y2="476" stroke="#dcd5c6" stroke-width="1" />
+        <text x="34" y="502" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#4e4942">
+          {t(`核验号 ${receiptFull.receiptId} · judgeip.com`, `ID ${receiptFull.receiptId} · judgeip.com`)}
         </text>
-        <text x="684" y="348" text-anchor="end" font-family="ui-monospace, monospace" font-size="12" fill="#71717a">
-          {new Date().toISOString().slice(0, 10)}
+        <text x="726" y="502" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#7a7368">
+          {receiptFull.checkedAtShort}
         </text>
       </svg>
     </div>
 
     <div class="groups">
       <section class="group">
-        <h2 class="group__title">{t('论坛 / Markdown 嵌入代码', 'Embed / Markdown')}</h2>
+        <h2 class="group__title">{t('复验与论坛嵌入', 'Verification & Embed')}</h2>
         <div class="rows">
           <div class="row">
-            <span class="row__label">{t('直链地址', 'Report URL')}</span>
+            <span class="row__label">{t('验货单编号', 'Receipt ID')}</span>
+            <span class="row__value"><span class="mono">{receiptFull.receiptId}</span> <span class="geo__note">{receiptFull.checkedAtShort}</span></span>
+          </div>
+          <div class="row">
+            <span class="row__label">{t('复验直链', 'Verify URL')}</span>
             <span class="row__value"><span class="mono">{shareReportUrl}</span></span>
           </div>
           <div class="row">
-            <span class="row__label">{t('SVG 图片地址', 'SVG image URL')}</span>
+            <span class="row__label">{t('SVG 徽标图', 'SVG image URL')}</span>
             <span class="row__value"><span class="mono">{imageUrl}</span></span>
           </div>
           <div class="row">
-            <span class="row__label">{t('Markdown 代码', 'Markdown code')}</span>
+            <span class="row__label">{t('Markdown 嵌入', 'Markdown embed')}</span>
             <span class="row__value">
               <span class="mono" id="md-badge-code">{markdownSnippet}</span>
               <button class="copy" type="button" data-copy-target="md-badge-code" data-copy-done={t('已复制', 'Copied')} style="margin-left:8px;">
@@ -185,31 +242,34 @@ const markdownSnippet = `[![JudgeIP ${info.ip}](${imageUrl})](${shareReportUrl})
       if (!tool) return;
       var T = window.T || function (zh) { return zh; };
       var fullIp = tool.getAttribute('data-ip') || '';
+      var maskedIp = tool.getAttribute('data-masked-ip') || fullIp;
+      var fullPrefix = tool.getAttribute('data-prefix') || '—';
+      var maskedPrefix = tool.getAttribute('data-masked-prefix') || '—';
+      var verdictFull = tool.getAttribute('data-verdict-full') || '';
+      var verdictMasked = tool.getAttribute('data-verdict-masked') || verdictFull;
+
       var svgIp = document.getElementById('svg-ip-text');
+      var svgPrefix = document.getElementById('svg-prefix-text');
+      var verdictStore = document.getElementById('card-verdict-text');
       var maskBtn = document.getElementById('btn-toggle-mask');
       var dlBtn = document.getElementById('btn-download-png');
       var svgEl = document.getElementById('judgeip-svg-card');
-      var masked = false;
+      var masked = new URLSearchParams(window.location.search).get('mask') === '1';
 
-      function maskIp(val) {
-        if (val.indexOf(':') !== -1) return val.split(':').slice(0, 2).join(':') + ':*:*';
-        var p = val.split('.');
-        return p.length === 4 ? p[0] + '.' + p[1] + '.*.*' : '*.*.*.*';
+      function applyMask(state) {
+        masked = !!state;
+        if (svgIp) svgIp.textContent = masked ? maskedIp : fullIp;
+        if (svgPrefix) svgPrefix.textContent = masked ? maskedPrefix : fullPrefix;
+        if (verdictStore) verdictStore.textContent = masked ? verdictMasked : verdictFull;
+        if (maskBtn) maskBtn.textContent = masked ? T('显示完整 IP', 'Show full IP') : T('隐藏末段 IP', 'Mask IP');
       }
 
-      if (maskBtn && svgIp) {
-        function applyMask(state) {
-          masked = state;
-          svgIp.textContent = masked ? maskIp(fullIp) : fullIp;
-          maskBtn.textContent = masked ? T('显示完整 IP', 'Show full IP') : T('隐藏部分 IP', 'Mask IP');
-        }
+      if (maskBtn) {
         maskBtn.addEventListener('click', function () {
           applyMask(!masked);
         });
-        if (new URLSearchParams(window.location.search).get('mask') === '1') {
-          applyMask(true);
-        }
       }
+      applyMask(masked);
 
       if (dlBtn && svgEl) {
         dlBtn.addEventListener('click', function () {
@@ -220,13 +280,13 @@ const markdownSnippet = `[![JudgeIP ${info.ip}](${imageUrl})](${shareReportUrl})
           var img = new Image();
           img.onload = function () {
             var canvas = document.createElement('canvas');
-            canvas.width = 1440;
-            canvas.height = 760;
+            canvas.width = 1520;
+            canvas.height = 1040;
             var ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, 1440, 760);
+            ctx.drawImage(img, 0, 0, 1520, 1040);
             URL.revokeObjectURL(url);
             var a = document.createElement('a');
-            a.download = 'judgeip-' + (masked ? 'masked' : fullIp.replace(/[^a-zA-Z0-9.-]/g, '_')) + '.png';
+            a.download = 'judgeip-receipt-' + (masked ? 'masked' : fullIp.replace(/[^a-zA-Z0-9.-]/g, '_')) + '.png';
             a.href = canvas.toDataURL('image/png');
             a.click();
           };

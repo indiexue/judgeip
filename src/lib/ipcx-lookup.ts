@@ -18,7 +18,7 @@ import {
 } from './asn-intelligence';
 import { parseIp } from './ip-utils';
 import { rateLimit } from './rate-limit';
-import { checkPublicReputation, checkReputationHistory, type ReputationCheck } from './reputation-feeds';
+import { checkPublicReputation, checkReputationHistory, type ReputationCheck, type SubnetHit } from './reputation-feeds';
 import { checkRangeFeeds } from './range-feeds';
 import { CACHE_COMPLETE_MINUTES, CACHE_PARTIAL_SECONDS, CACHE_MAX_ENTRIES } from './data-sources';
 import {
@@ -154,6 +154,25 @@ export interface HomeIpLookupResult extends IpRankings {
   /* 同 /24 网段在 IPsum 中命中的邻居 IP 数（不含自身） */
   subnetNeighbors?: number | null;
   subnetCidr?: string;
+  /* 同 /24 网段 256 格热力图明细（零额外 API 调用，直接从本地 IPsum 二进制索引扫描） */
+  subnetMap?: {
+    cidr: string;
+    selfOctet: number;
+    neighbors: number;
+    selfListed: boolean;
+    nearestDistance: number | null;
+    hits: SubnetHit[];
+    updatedAt?: string;
+  } | null;
+  /* 近 30 天 IPsum 历史信誉时间轴摘要（含当前命中与摘帽余波天数） */
+  reputationHistorySummary?: {
+    status: 'listed' | 'not_listed' | 'unavailable';
+    currentLists: number;
+    lastSeen?: string;
+    maxLists?: number;
+    daysAgo?: number;
+    updatedAt?: string;
+  } | null;
   /* 按上游家族去重后的地理定位共识 */
   geoConsensus?: GeoConsensusSummary | null;
   /* 各上游源耗时与状态明细，用于在流式完成后折叠展示「查询详情」 */
@@ -1623,17 +1642,26 @@ async function runLookup(
   const elapsed = (t0: number) => Math.max(0, Date.now() - t0);
   // 重新聚合只跳过整份报告的缓存，不重复消耗限额上游的额度。
   const [ipWhoRaw, ipQueryRaw, pcEntry, shodanRaw, routing, dnsblChecks, ipapiIsRaw, abuseRaw, [publicReputation, reputationHistory], rangeChecks, ip2lRaw] = await Promise.all([
-    fetchJson<IpWhoResp>(ipWhoUrl, 4000).then((r) => {
-      const ok = r?.success === true;
-      const message = r && !ok ? String(r.message || 'success: false') : '';
-      if (message && QUOTA_MESSAGE.test(message)) pauseUpstream(ipWhoUrl, message.slice(0, 80));
-      onSrc({ id: 'ipwhois', label: 'ipwho.is', status: ok ? 'ok' : 'fail', ms: elapsed(tStart), ...(ok ? {} : { detail: message.slice(0, 120) || upstreamFailure(ipWhoUrl) }) });
+    (async () => {
+      let message = '';
+      const { value: r, hit } = await cachedUpstream('ipwhois', parsed.normalized, async () => {
+        const res = await fetchJson<IpWhoResp>(ipWhoUrl, 4000);
+        const ok = res?.success === true;
+        message = res && !ok ? String(res.message || 'success: false') : '';
+        if (message && QUOTA_MESSAGE.test(message)) pauseUpstream(ipWhoUrl, message.slice(0, 80));
+        return ok ? res : null;
+      });
+      onSrc({ id: 'ipwhois', label: 'ipwho.is', status: r ? 'ok' : 'fail', ms: elapsed(tStart), ...(hit ? { cached: true } : {}), ...(r ? {} : { detail: message.slice(0, 120) || upstreamFailure(ipWhoUrl) }) });
       return r;
-    }),
-    fetchJson<IpQueryResp>(ipQueryUrl, 4000).then((r) => {
-      onSrc({ id: 'ipquery', label: 'ipquery.io', status: r?.ip ? 'ok' : 'fail', ms: elapsed(tStart), ...(r?.ip ? {} : { detail: upstreamFailure(ipQueryUrl) }) });
+    })(),
+    (async () => {
+      const { value: r, hit } = await cachedUpstream('ipquery', parsed.normalized, async () => {
+        const res = await fetchJson<IpQueryResp>(ipQueryUrl, 4000);
+        return res && res.ip && (res.isp || res.risk || res.location) ? res : null;
+      });
+      onSrc({ id: 'ipquery', label: 'ipquery.io', status: r ? 'ok' : 'fail', ms: elapsed(tStart), ...(hit ? { cached: true } : {}), ...(r ? {} : { detail: upstreamFailure(ipQueryUrl) }) });
       return r;
-    }),
+    })(),
     (async () => {
       let message = '';
       let healthId = 'proxycheck.io';
@@ -1809,6 +1837,48 @@ async function runLookup(
   const deviceSharing = classifyDeviceSharing(pcEntry?.device_estimate);
   const subnetNeighbors = typeof publicReputation.subnetNeighbors === 'number' ? publicReputation.subnetNeighbors : null;
   const subnetCidr = publicReputation.subnet || undefined;
+  const subnetHits = Array.isArray(publicReputation.subnetHits) ? publicReputation.subnetHits : null;
+  const selfOctet = typeof publicReputation.selfOctet === 'number' ? publicReputation.selfOctet : null;
+  const subnetMap = subnetCidr && subnetNeighbors !== null && selfOctet !== null && subnetHits
+    ? (() => {
+        let nearest: number | null = null;
+        for (const h of subnetHits) {
+          if (h.octet === selfOctet) continue;
+          const dist = Math.abs(h.octet - selfOctet);
+          if (nearest === null || dist < nearest) nearest = dist;
+        }
+        return {
+          cidr: subnetCidr,
+          selfOctet,
+          neighbors: subnetNeighbors,
+          selfListed: publicReputation.status === 'listed',
+          nearestDistance: nearest,
+          hits: subnetHits,
+          updatedAt: publicReputation.updatedAt,
+        };
+      })()
+    : null;
+  const reputationHistorySummary = parsed.version === 4
+    ? (() => {
+        const currentLists = publicReputation.status === 'listed' ? (publicReputation.count || 1) : 0;
+        const lastSeen = reputationHistory.lastSeen;
+        const daysAgo = lastSeen
+          ? Math.max(0, Math.floor((Date.now() - Date.parse(`${lastSeen}T00:00:00Z`)) / (24 * 3600 * 1000)))
+          : undefined;
+        return {
+          status: reputationHistory.status === 'listed'
+            ? 'listed' as const
+            : reputationHistory.status === 'not_listed'
+              ? 'not_listed' as const
+              : 'unavailable' as const,
+          currentLists,
+          ...(lastSeen ? { lastSeen } : {}),
+          ...(typeof reputationHistory.maxLists === 'number' ? { maxLists: reputationHistory.maxLists } : {}),
+          ...(typeof daysAgo === 'number' && Number.isFinite(daysAgo) ? { daysAgo } : {}),
+          ...(reputationHistory.updatedAt || publicReputation.updatedAt ? { updatedAt: reputationHistory.updatedAt || publicReputation.updatedAt } : {}),
+        };
+      })()
+    : null;
 
   const isp = ipWho?.connection?.isp
     || ipQuery?.isp?.isp
@@ -2406,6 +2476,8 @@ async function runLookup(
     deviceSharing,
     subnetNeighbors,
     subnetCidr,
+    subnetMap,
+    reputationHistorySummary,
     geoConsensus,
     sourceDetails,
     isp,

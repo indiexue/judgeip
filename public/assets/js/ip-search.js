@@ -860,6 +860,108 @@
       );
     }
 
+    var subnetPanel = document.querySelector('[data-field="subnetRepPanel"]');
+    if (subnetPanel) {
+      var sm = !info.isBogon && info.version === 4 ? info.subnetMap : null;
+      subnetPanel.hidden = !sm;
+      if (sm) {
+        var metaEl = subnetPanel.querySelector('[data-field="subnetRepMeta"]');
+        var bodyEl = subnetPanel.querySelector('[data-field="subnetRepBody"]');
+        if (metaEl) {
+          metaEl.textContent = T(
+            'IPsum 每日威胁索引 · 同段 ' + sm.neighbors + '/255 个邻居命中',
+            'IPsum daily index · ' + sm.neighbors + '/255 neighbors listed'
+          );
+        }
+        if (bodyEl) {
+          var hitMap = {};
+          (sm.hits || []).forEach(function (h) { hitMap[h.octet] = h.lists; });
+          var prefix = String(sm.cidr || '').replace(/\.0\/24$/, '');
+          var pct = ((sm.neighbors / 255) * 100).toFixed(1);
+          var healthTone = sm.neighbors >= 10 ? 'danger' : sm.neighbors >= 3 ? 'amber' : sm.neighbors > 0 ? 'gray' : 'green';
+          var healthLabel = sm.neighbors >= 10
+            ? T('高危脏段 (' + sm.neighbors + '/255 · ' + pct + '%)', 'Dirty /24 (' + sm.neighbors + '/255 · ' + pct + '%)')
+            : sm.neighbors >= 3
+              ? T('轻度污染 (' + sm.neighbors + '/255 · ' + pct + '%)', 'Some dirty neighbors (' + sm.neighbors + '/255)')
+              : sm.neighbors > 0
+                ? T('偶发命中 (' + sm.neighbors + '/255)', 'Sparse hits (' + sm.neighbors + '/255)')
+                : T('全段洁净 (0/255)', 'Clean /24 (0/255)');
+          var cellsHtml = '';
+          for (var oct = 0; oct < 256; oct++) {
+            var lists = hitMap[oct] || 0;
+            var isSelfCell = oct === sm.selfOctet;
+            var sev = lists >= 6 ? 'sev-3' : lists >= 3 ? 'sev-2' : lists > 0 ? 'sev-1' : 'sev-0';
+            var tip = isSelfCell
+              ? T('.' + oct + ' · 当前 IP' + (lists ? '（命中 ' + lists + ' 库）' : '（未命中）'), '.' + oct + ' · Current IP' + (lists ? ' (' + lists + ' lists)' : ' (clean)'))
+              : lists > 0
+                ? T((isMasked() ? '*.*.*' : prefix) + '.' + oct + ' · 命中 ' + lists + ' 个威胁库', (isMasked() ? '*.*.*' : prefix) + '.' + oct + ' · listed on ' + lists + ' feeds')
+                : '.' + oct + ' · ' + T('洁净', 'Clean');
+            cellsHtml += '<span class="subnet-cell ' + sev + (isSelfCell ? ' is-self' : '') + '" title="' + esc(tip) + '"></span>';
+          }
+          var distHtml = sm.nearestDistance !== null && sm.nearestDistance !== undefined
+            ? '<span class="subnet-rep__dist mono">' + T('最近脏邻居 ±' + sm.nearestDistance, 'Nearest hit ±' + sm.nearestDistance) + '</span>'
+            : '';
+
+          var hist = info.reputationHistorySummary || null;
+          var histBadgeTone = hist && hist.currentLists > 0 ? 'danger' : hist && hist.status === 'listed' ? 'amber' : 'green';
+          var histBadgeText = hist && hist.currentLists > 0
+            ? T('今日命中 ' + hist.currentLists + ' 库', 'Listed today (' + hist.currentLists + ')')
+            : hist && hist.status === 'listed'
+              ? T('近期曾命中 (' + hist.lastSeen + ')', 'Listed ' + hist.lastSeen)
+              : T('30 天持续洁净', 'Clean 30 days');
+          var stripHtml = '';
+          for (var dIdx = 0; dIdx < 30; dIdx++) {
+            var dAgo = 29 - dIdx;
+            var isToday = dAgo === 0;
+            var isLastSeen = !!(hist && hist.status === 'listed' && typeof hist.daysAgo === 'number' && dAgo === hist.daysAgo);
+            var isWake = !!(hist && hist.status === 'listed' && hist.currentLists === 0 && typeof hist.daysAgo === 'number' && dAgo < hist.daysAgo && dAgo >= Math.max(0, hist.daysAgo - 7));
+            var barCls = isToday && hist && hist.currentLists > 0
+              ? 'is-hit'
+              : isLastSeen
+                ? 'is-past'
+                : isWake
+                  ? 'is-wake'
+                  : 'is-clean';
+            stripHtml += '<span class="hist-strip__bar ' + barCls + '"></span>';
+          }
+          var verdictCls = hist && hist.currentLists > 0 ? 'is-bad' : hist && hist.status === 'listed' ? 'is-warn' : 'is-good';
+          var verdictText = hist && hist.currentLists > 0
+            ? T('当前正在 ' + hist.currentLists + ' 个 IPsum 威胁名单中，高概率触发登录/支付风控拦截。', 'Currently listed across ' + hist.currentLists + ' IPsum feeds; high risk of login or payment blocks.')
+            : hist && hist.status === 'listed'
+              ? (typeof hist.daysAgo === 'number' && hist.daysAgo <= 14
+                ? T('近期刚摘帽：' + hist.daysAgo + ' 天前（' + hist.lastSeen + '）曾命中 ' + (hist.maxLists || 2) + ' 个威胁库，部分平台风控缓存仍可能残留。', 'Recently delisted: appeared on ' + (hist.maxLists || 2) + ' feeds ' + hist.daysAgo + 'd ago (' + hist.lastSeen + '); residual risk may remain.')
+                : T('30 天内有历史记录：' + hist.lastSeen + ' 曾命中 ' + (hist.maxLists || 2) + ' 个威胁库，当前已移出，建议关键账号观察使用。', 'Historical hit on ' + hist.lastSeen + ' (' + (hist.maxLists || 2) + ' feeds); currently delisted, monitor for sensitive accounts.'))
+              : T('近 30 天持续未出现在 IPsum 威胁库中，无近期摘帽余波风险。', 'No IPsum threat listings over the past 30 days and no delisting aftermath risk.');
+
+          bodyEl.innerHTML =
+            '<div class="subnet-rep__col subnet-rep__map-col">' +
+              '<div class="subnet-rep__bar">' +
+                '<span class="subnet-rep__cidr mono" data-mask-kind="cidr">' + esc(sm.cidr) + '</span>' +
+                '<span class="badge badge--' + healthTone + '">' + esc(healthLabel) + '</span>' +
+                distHtml +
+              '</div>' +
+              '<div class="subnet-grid" role="img" aria-label="' + esc(sm.cidr) + '">' + cellsHtml + '</div>' +
+              '<div class="subnet-legend">' +
+                '<span class="subnet-legend__item"><i class="subnet-cell is-self"></i>' + T('当前 IP (.' + sm.selfOctet + ')', 'This IP (.' + sm.selfOctet + ')') + '</span>' +
+                '<span class="subnet-legend__item"><i class="subnet-cell sev-0"></i>' + T('洁净', 'Clean') + '</span>' +
+                '<span class="subnet-legend__item"><i class="subnet-cell sev-1"></i>' + T('1–2 库', '1–2 feeds') + '</span>' +
+                '<span class="subnet-legend__item"><i class="subnet-cell sev-2"></i>' + T('3–5 库', '3–5 feeds') + '</span>' +
+                '<span class="subnet-legend__item"><i class="subnet-cell sev-3"></i>' + T('6+ 库', '6+ feeds') + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="subnet-rep__col subnet-rep__hist-col">' +
+              '<div class="subnet-rep__bar">' +
+                '<span class="subnet-rep__hist-title">' + T('近 30 天黑名单历史轨迹', '30-Day Blocklist Timeline') + '</span>' +
+                '<span class="badge badge--' + histBadgeTone + '">' + esc(histBadgeText) + '</span>' +
+              '</div>' +
+              '<div class="hist-strip" aria-hidden="true">' + stripHtml + '</div>' +
+              '<div class="hist-strip__axis mono"><span>' + T('30 天前', '30d ago') + '</span><span>' + T('15 天前', '15d ago') + '</span><span>' + T('今日', 'Today') + '</span></div>' +
+              '<p class="hist-verdict ' + verdictCls + '">' + esc(verdictText) + '</p>' +
+            '</div>';
+        }
+      }
+    }
+
     var dnsblStrip = document.querySelector('[data-field="dnsblStrip"]');
     if (dnsblStrip) {
       var showStrip = info.version === 4 && Array.isArray(info.dnsblChecks) && info.dnsblChecks.length > 0 && !info.isBogon;
