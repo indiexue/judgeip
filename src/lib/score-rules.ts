@@ -71,10 +71,10 @@ export const SCORE_RULES: ScoreRule[] = [
       { when: { zh: '家庭宽带、教育网', en: 'Residential broadband, education' }, delta: 0 },
     ],
     basis: {
-      zh: '综合本站 ASN 库、PeeringDB 自治系统登记类型、运营商名称关键词，以及 ipwho.is、ipquery.io、proxycheck.io（及可选 ipapi.is）的多源标记交叉判定。是否机房按来源加权投票 E = H / (H + N)，缺失值不计入分母：至少两家、或唯一回答的一家标记为机房才判成机房，扣分随赞成票占比加重；只有一家标记、其余都说不是时只轻扣分。当 PeeringDB 或运营商自称家宽/企业而独立情报库或 Radar 机器人占比强烈指向机房时，标记「!」自称冲突并额外扣分、同时取消双 ISP。相反，经低机器人占比或多源佐证的高信誉消费级 ASN，对纯数据库型轻扣分给予最多 25% 减免（不影响硬实测与黑名单）。地址段的 RDAP 登记方与宣告它的 ASN 不是同一家，且该 ASN 注册不满两年或没有 PeeringDB 登记时，视为租用地址段：按商业网络计，另扣分，不显示家庭宽带或双 ISP。内置 ASN 表里的运营商不做这项判断。',
-      en: 'Cross-classified from the curated ASN table, PeeringDB network type, operator keywords, and hosting / mobile flags from ipwho.is, ipquery.io and proxycheck.io (plus optional ipapi.is). Data center status uses weighted voting E = H / (H + N) with missing values excluded from both numerator and denominator: it takes two sources, or the only source that answered, to call it a data center, and the deduction scales with agreement; a lone dissenting flag only costs a small deduction. When self-declared metadata (PeeringDB or org name) claims residential/ISP/enterprise while independent DBs or Radar bot share point to hosting, a "!" conflict badge and extra penalty apply and Dual ISP is suppressed. Conversely, reputable consumer ASNs corroborated by low Radar bot share or clean opposing sources receive up to 25% relief on DB-only soft flags (never on hard observations or blocklists). When the RDAP registrant and announcing ASN differ and the ASN is under two years old or absent from PeeringDB, the range counts as leased: scored as business with an extra deduction and never residential or Dual ISP.',
+      zh: '综合本站 ASN 库、PeeringDB 自治系统登记类型、运营商名称关键词，以及 ipapi.is、ipquery.io、proxycheck.io 的多源标记交叉判定。是否机房按来源加权投票 E = H / (H + N)，缺失值不计入分母：至少两家、或唯一回答的一家标记为机房才判成机房，扣分随赞成票占比加重；只有一家标记、其余都说不是时只轻扣分。当 PeeringDB 或运营商自称家宽/企业而独立情报库或 Radar 机器人占比强烈指向机房时，标记「!」自称冲突并额外扣分、同时取消双 ISP。相反，经低机器人占比或多源佐证的高信誉消费级 ASN，对纯数据库型轻扣分给予最多 25% 减免（不影响硬实测与黑名单）。地址段的 RDAP 登记方与宣告它的 ASN 不是同一家，且该 ASN 注册不满两年或没有 PeeringDB 登记时，视为租用地址段：按商业网络计，另扣分，不显示家庭宽带或双 ISP。内置 ASN 表里的运营商不做这项判断。',
+      en: 'Cross-classified from the curated ASN table, PeeringDB network type, operator keywords, and hosting / mobile flags from ipapi.is, ipquery.io and proxycheck.io. Data center status uses weighted voting E = H / (H + N) with missing values excluded from both numerator and denominator: it takes two sources, or the only source that answered, to call it a data center, and the deduction scales with agreement; a lone dissenting flag only costs a small deduction. When self-declared metadata (PeeringDB or org name) claims residential/ISP/enterprise while independent DBs or Radar bot share point to hosting, a "!" conflict badge and extra penalty apply and Dual ISP is suppressed. Conversely, reputable consumer ASNs corroborated by low Radar bot share or clean opposing sources receive up to 25% relief on DB-only soft flags (never on hard observations or blocklists). When the RDAP registrant and announcing ASN differ and the ASN is under two years old or absent from PeeringDB, the range counts as leased: scored as business with an extra deduction and never residential or Dual ISP.',
     },
-    sources: [{ zh: 'JudgeIP ASN 表', en: 'JudgeIP ASN table' }, 'PeeringDB', 'RDAP', 'ipwho.is', 'ipquery.io', 'proxycheck.io'],
+    sources: [{ zh: 'JudgeIP ASN 表', en: 'JudgeIP ASN table' }, 'PeeringDB', 'RDAP', 'ipapi.is', 'ipquery.io', 'proxycheck.io'],
   },
   {
     key: 'native',
@@ -87,7 +87,7 @@ export const SCORE_RULES: ScoreRule[] = [
       zh: '注册国家取自 RIR WHOIS / RDAP 记录里的国家字段，定位国家取自多源地理库。两者相同，且 RDAP 里地址段登记机构的地址也在同一国家，记为原生 IP。国家字段可以由持有方随意填写，登记机构的地址更难改，所以两者都要对得上。内置 ASN 表里的家宽和移动运营商只看国家字段。',
       en: 'The registered country comes from RIR WHOIS / RDAP records; the geolocated country comes from geolocation databases. An IP counts as native when both match and the range registrant\'s RDAP address is in the same country. Holders can set the country field freely, while the registrant address is harder to change, so both have to agree. Residential and mobile carriers in the curated ASN table are judged on the country field only.',
     },
-    sources: ['RIPEstat whois', 'RDAP', 'ipwho.is', 'ipquery.io'],
+    sources: ['RIPEstat whois', 'RDAP', 'ipapi.is', 'ipquery.io'],
   },
   {
     key: 'proxy',
@@ -97,10 +97,10 @@ export const SCORE_RULES: ScoreRule[] = [
       { when: { zh: '只有一家来源标记，或只开放了代理软件专用端口（机房地址仅 proxycheck 一家标记时不计）', en: 'A single source flags it, or only a proxy-software port is open (a proxycheck-only flag on a data center address is not counted)' }, delta: SCORE_DELTAS.proxySingle },
     ],
     basis: {
-      zh: '综合 ipwho.is、ipquery.io、proxycheck.io（及可选 ipapi.is）的 proxy / vpn / tor 标记、Shodan 的 vpn / tor 标签、是否开放 1080、3128、9050 等代理软件专用端口，以及 ASN 是否属于商业 VPN 骨干网。',
-      en: 'Combines proxy / vpn / tor flags from ipwho.is, ipquery.io and proxycheck.io (plus optional ipapi.is), Shodan vpn / tor tags, open proxy-software ports such as 1080, 3128 and 9050, and commercial VPN ASNs.',
+      zh: '综合 ipapi.is、ipquery.io、proxycheck.io 的 proxy / vpn / tor 标记、Shodan 的 vpn / tor 标签、是否开放 1080、3128、9050 等代理软件专用端口，以及 ASN 是否属于商业 VPN 骨干网。',
+      en: 'Combines proxy / vpn / tor flags from ipapi.is, ipquery.io and proxycheck.io, Shodan vpn / tor tags, open proxy-software ports such as 1080, 3128 and 9050, and commercial VPN ASNs.',
     },
-    sources: ['ipwho.is', 'ipquery.io', 'proxycheck.io', 'Shodan InternetDB'],
+    sources: ['ipapi.is', 'ipquery.io', 'proxycheck.io', 'Shodan InternetDB'],
   },
   {
     key: 'reputation',

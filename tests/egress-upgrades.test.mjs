@@ -174,7 +174,7 @@ test('P2: GEO_FAMILY deduplicates upstream MaxMind/GeoLite2 providers in geo con
   // Three MaxMind-family entries (US) vs two independent families (SG) -> deduplicated 1 family US vs 2 families SG
   const res = computeGeoConsensus([
     { source: 'cloudflare', country: 'US' },
-    { source: 'ipwhois', country: 'US' },
+    { source: 'maxmind', country: 'US' },
     { source: 'geojs', country: 'US' },
     { source: 'ip2location', country: 'SG' },
     { source: 'dbip', country: 'SG' },
@@ -216,20 +216,25 @@ test('P0/P1/P2 end-to-end: lookupIpFull produces quantified scenes, riskChecks, 
     const url = typeof input === 'string' ? input : input.url;
     if (url.includes('ipsum.bin')) return new Response(ipsumBuf, { status: 200 });
     if (url.includes('ipsum-history.bin')) return new Response(null, { status: 404 });
-    if (url.includes('ipwho.is')) {
+    if (url.includes('api.ipapi.is')) {
       return Response.json({
-        success: true,
         ip: targetIp,
-        country: 'United States',
-        country_code: 'US',
-        region: 'California',
-        city: 'Los Angeles',
-        postal: '90001',
-        latitude: 34.05,
-        longitude: -118.24,
-        timezone: { id: 'America/Los_Angeles' },
-        connection: { asn: 399900, isp: 'Fake Home Fiber ISP', org: 'Fake Residential Broadband' },
-        security: { hosting: true, proxy: false, vpn: false, tor: false },
+        is_datacenter: true,
+        is_proxy: false,
+        is_vpn: false,
+        is_tor: false,
+        company: { name: 'Fake Home Fiber ISP', type: 'hosting' },
+        asn: { asn: 399900, org: 'Fake Residential Broadband', type: 'hosting', country: 'US' },
+        location: {
+          country: 'United States',
+          country_code: 'US',
+          state: 'California',
+          city: 'Los Angeles',
+          zip: '90001',
+          latitude: 34.05,
+          longitude: -118.24,
+          timezone: 'America/Los_Angeles',
+        },
       });
     }
     if (url.includes('ipquery.io')) {

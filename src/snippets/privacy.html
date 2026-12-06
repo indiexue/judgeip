@@ -24,9 +24,9 @@
   <h3>2. IP 查询</h3>
   <p>
     当你打开首页、IP 报告页、平台检测页、场景页或分享卡片，或者通过命令行、JSON 接口、MCP 查询一个 IP 时，本站服务器会把这个 IP 发送给下列数据服务，
-    以取得归属地、ASN、网络类型、代理与威胁标记等信息：ipwho.is、ipquery.io、proxycheck.io、RIPEstat 与各地区互联网注册机构的 RDAP 服务、
+    以取得归属地、ASN、网络类型、代理与威胁标记等信息：ipapi.is、ipquery.io、proxycheck.io、RIPEstat 与各地区互联网注册机构的 RDAP 服务、
     Shodan InternetDB（仅 IPv4），以及经 Cloudflare DNS over HTTPS 查询的四个 DNSBL 黑名单（仅 IPv4）。
-    PeeringDB 只按 ASN 查询，不收到 IP。若本站配置了 AbuseIPDB 或 ipapi.is 的密钥，这个 IP 也会发给它们；未配置时页面会注明「未配置」。
+    PeeringDB 只按 ASN 查询，不收到 IP。若本站配置了 AbuseIPDB 的密钥，这个 IP 也会发给它；未配置时页面会注明「未配置」。
     这些请求都经 HTTPS 发出，对方看到的是本站服务器的地址，不会收到你的浏览器信息。IPsum 信誉名单在部署时编译进本站，查询时不联系外部。
   </p>
   <p>

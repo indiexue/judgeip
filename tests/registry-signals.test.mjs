@@ -32,7 +32,7 @@ const org = (name, label, kind = 'org') => ({
 /* 91.108.219.230 的实际登记情况：拉脱维亚公司持有、国家字段写成 US 的段，由 2025 年新注册的 ASN 宣告 */
 function leasedRange(ip, overrides = {}) {
   return {
-    'ipwho.is': { success: true, country_code: 'US', continent_code: 'NA', connection: { asn: 213541, isp: 'WS Telecom Inc', org: 'WS Telecom Inc' }, security: { proxy: false, vpn: false, tor: false, hosting: false } },
+    'api.ipapi.is': { ip, is_datacenter: false, is_proxy: false, is_vpn: false, is_tor: false, company: { name: 'WS Telecom Inc' }, asn: { asn: 213541, org: 'WS Telecom Inc', country: 'US' }, location: { country_code: 'US', continent: 'NA' } },
     internetdb: () => json({ detail: 'No information available' }, 404),
     'whois/data': { data: { authorities: ['RIPE'], records: [[{ key: 'inetnum', value: '91.108.216.0 - 91.108.219.255' }, { key: 'netname', value: 'DE2207' }, { key: 'country', value: 'US' }]] } },
     'network-info': { data: { prefix: '91.108.216.0/22', asns: ['213541'] } },
@@ -93,7 +93,7 @@ test('failed sources report why, and an exhausted free quota pauses the source',
   const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
   const calls = {};
   const table = {
-    'ipwho.is': () => json({ success: false }, 429, { 'Retry-After': '120' }),
+    'api.ipapi.is': () => json({ error: 'Rate limit exceeded' }, 429, { 'Retry-After': '120' }),
     'proxycheck.io': { status: 'denied', message: '1,000 free queries exhausted. Please try the API again tomorrow or purchase a higher paid plan.' },
     'dns-query': { Status: 3, Authority: [{ type: 6 }] },
   };
@@ -103,13 +103,13 @@ test('failed sources report why, and an exhausted free quota pauses the source',
     return seen;
   };
   const first = await events('73.170.9.1');
-  assert.equal(first.ipwhois.status, 'fail');
-  assert.equal(first.ipwhois.detail, 'cooldown (HTTP 429)');
+  assert.equal(first.ipapi_is.status, 'fail');
+  assert.equal(first.ipapi_is.detail, 'cooldown (HTTP 429)');
   assert.equal(first.proxycheck.status, 'fail');
   assert.match(first.proxycheck.detail, /^denied: 1,000 free queries exhausted/);
 
   const second = await events('73.170.9.2');
-  assert.equal(calls['ipwho.is'], 1);
+  assert.equal(calls['api.ipapi.is'], 1);
   assert.equal(calls['proxycheck.io'], 1, 'no further requests once the quota is gone');
   assert.match(second.proxycheck.detail, /^cooldown \(denied: /);
 });
@@ -117,7 +117,7 @@ test('failed sources report why, and an exhausted free quota pauses the source',
 test('an established ASN is only treated as leasing when PeeringDB confirms it is not listed', async () => {
   const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
   const established = (ip, asn, peeringdb) => leasedRange(ip, {
-    'ipwho.is': { success: true, country_code: 'US', continent_code: 'NA', connection: { asn, isp: 'WS Telecom Inc', org: 'WS Telecom Inc' }, security: { proxy: false, vpn: false, tor: false, hosting: false } },
+    'api.ipapi.is': { ip, is_datacenter: false, is_proxy: false, is_vpn: false, is_tor: false, company: { name: 'WS Telecom Inc' }, asn: { asn, org: 'WS Telecom Inc', country: 'US' }, location: { country_code: 'US', continent: 'NA' } },
     'network-info': { data: { prefix: '91.108.216.0/22', asns: [String(asn)] } },
     [`rdap.db.ripe.net/autnum/${asn}`]: { entities: [org('WS Telecom Inc', 'Sheridan\nUNITED STATES')], events: [{ eventAction: 'registration', eventDate: '2010-03-01T00:00:00Z' }] },
     peeringdb: peeringdb,
@@ -133,7 +133,7 @@ test('a single BGP origin ASN wins over a stale upstream ASN', async () => {
   const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
   const ip = '91.108.219.242';
   const info = await withFetch(upstream(leasedRange(ip, {
-    'ipwho.is': { success: true, country_code: 'US', continent_code: 'NA', connection: { asn: 7922, isp: 'Comcast Cable', org: 'Comcast Cable' }, security: { proxy: false, vpn: false, tor: false, hosting: false } },
+    'api.ipapi.is': { ip, is_datacenter: false, is_proxy: false, is_vpn: false, is_tor: false, company: { name: 'Comcast Cable' }, asn: { asn: 7922, org: 'Comcast Cable', country: 'US' }, location: { country_code: 'US', continent: 'NA' } },
   })), () => lookupIpFull(ip));
   assert.equal(info.asn, 213541);
   assert.equal(info.usageType, 'business');

@@ -316,6 +316,62 @@ export function countryCodeToZh(cc: string, fallback = ''): string {
   }
 }
 
+let enRegionNameMap: Map<string, string> | null = null;
+function countryNameToIsoCode(name: string): string {
+  const clean = name.trim().toLowerCase();
+  if (!clean) return '';
+  if (!enRegionNameMap) {
+    const map = new Map<string, string>([
+      ['united states', 'US'],
+      ['united states of america', 'US'],
+      ['usa', 'US'],
+      ['united kingdom', 'GB'],
+      ['uk', 'GB'],
+      ['great britain', 'GB'],
+      ['south korea', 'KR'],
+      ['korea, republic of', 'KR'],
+      ['republic of korea', 'KR'],
+      ['north korea', 'KP'],
+      ['russia', 'RU'],
+      ['russian federation', 'RU'],
+      ['taiwan', 'TW'],
+      ['hong kong', 'HK'],
+      ['macao', 'MO'],
+      ['macau', 'MO'],
+      ['vietnam', 'VN'],
+      ['viet nam', 'VN'],
+      ['czech republic', 'CZ'],
+      ['czechia', 'CZ'],
+      ['turkey', 'TR'],
+      ['türkiye', 'TR'],
+      ['iran', 'IR'],
+      ['syria', 'SY'],
+      ['venezuela', 'VE'],
+      ['moldova', 'MD'],
+      ['tanzania', 'TZ'],
+      ['bolivia', 'BO'],
+      ['brunei', 'BN'],
+      ['laos', 'LA'],
+      ['palestine', 'PS'],
+    ]);
+    try {
+      const dn = new Intl.DisplayNames(['en'], { type: 'region' });
+      for (let a = 65; a <= 90; a++) {
+        for (let b = 65; b <= 90; b++) {
+          const code = String.fromCharCode(a, b);
+          const label = dn.of(code);
+          if (label && label !== code) {
+            const low = label.toLowerCase();
+            if (!map.has(low)) map.set(low, code);
+          }
+        }
+      }
+    } catch { /* fallback aliases above remain available */ }
+    enRegionNameMap = map;
+  }
+  return enRegionNameMap.get(clean) || '';
+}
+
 export function guessRirByContinentOrCountry(continentCode: string, countryCode: string): string {
   const cc = (countryCode || '').toUpperCase();
   const cont = (continentCode || '').toUpperCase();
@@ -376,7 +432,7 @@ const upstreamHealth = new Map<string, { failures: number; coolUntil: number; re
 const COOLDOWN_FAILURES = 3;
 const COOLDOWN_MS = 60 * 1000;
 const MAX_COOLDOWN_MS = 5 * 60 * 1000;
-/* 免费额度用完（proxycheck 返回 denied、ipwho.is 返回 limit）时暂停更久，额度一般按天或按月恢复 */
+/* 免费额度用完（proxycheck 返回 denied、ipapi.is 返回 limit）时暂停更久，额度一般按天或按月恢复 */
 const QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
 
 function upstreamCooling(host: string, now = Date.now()): boolean {
@@ -1005,7 +1061,6 @@ export async function checkIpv4Dnsbl(
  */
 export const GEO_FAMILY: Record<string, { family: string; weight: number }> = {
   cloudflare: { family: 'maxmind', weight: 1.0 },
-  ipwhois: { family: 'maxmind', weight: 0.9 },
   geojs: { family: 'maxmind', weight: 0.85 },
   maxmind: { family: 'maxmind', weight: 1.0 },
   ipquery: { family: 'ipquery', weight: 0.85 },
@@ -1353,7 +1408,7 @@ function limitedLookup(parsed: NonNullable<ReturnType<typeof parseIp>>, cf: Reco
 }
 
 export const STREAM_SOURCES: Array<{ id: string; label: string }> = [
-  { id: 'ipwhois', label: 'ipwho.is' },
+  { id: 'ipapi_is', label: 'ipapi.is' },
   { id: 'ipquery', label: 'ipquery.io' },
   { id: 'proxycheck', label: 'proxycheck.io' },
   { id: 'rir', label: 'RIR / RDAP' },
@@ -1534,22 +1589,6 @@ async function runLookup(
 
   const keys = await resolveOptionalKeys(optionalKeys);
 
-  interface IpWhoResp {
-    success?: boolean;
-    message?: string;
-    continent_code?: string;
-    country_code?: string;
-    country?: string;
-    region?: string;
-    city?: string;
-    postal?: string;
-    latitude?: number;
-    longitude?: number;
-    connection?: { asn?: number; org?: string; isp?: string; domain?: string };
-    timezone?: { id?: string };
-    security?: { proxy?: boolean; vpn?: boolean; tor?: boolean; hosting?: boolean };
-  }
-
   interface IpQueryResp {
     ip?: string;
     isp?: { asn?: string; org?: string; isp?: string };
@@ -1601,8 +1640,108 @@ async function runLookup(
     is_abuser?: boolean;
     company?: { name?: string; domain?: string; type?: string; abuser_score?: string };
     asn?: { asn?: number; org?: string; domain?: string; type?: string; country?: string; abuser_score?: string };
-    location?: { country_code?: string; state?: string; city?: string; zip?: string; timezone?: string; latitude?: number; longitude?: number };
+    location?: {
+      country?: string;
+      country_code?: string;
+      continent?: string;
+      state?: string;
+      city?: string;
+      zip?: string;
+      timezone?: string;
+      latitude?: number;
+      longitude?: number;
+    };
   }
+
+  /* 兼容 ipapi.is 两种响应形态：带 IPAPI_IS_KEY 返回嵌套完整对象，无 Key 免费层返回扁平字段 */
+  const normalizeIpapiIsResp = (raw: unknown): IpapiIsResp | null => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const obj = raw as Record<string, unknown>;
+    if (obj.error) return null;
+
+    let asnObj: IpapiIsResp['asn'] | undefined;
+    if (obj.asn && typeof obj.asn === 'object' && !Array.isArray(obj.asn)) {
+      const a = obj.asn as Record<string, unknown>;
+      const num = typeof a.asn === 'number' ? a.asn : Number((String(a.asn || '').match(/(\d+)/) || [])[1]) || undefined;
+      asnObj = {
+        asn: num,
+        org: typeof a.org === 'string' ? a.org : undefined,
+        domain: typeof a.domain === 'string' ? a.domain : undefined,
+        type: typeof a.type === 'string' ? a.type : undefined,
+        country: typeof a.country === 'string' ? a.country : undefined,
+        abuser_score: typeof a.abuser_score === 'string' ? a.abuser_score : undefined,
+      };
+    } else if (typeof obj.asn === 'string') {
+      const m = obj.asn.trim().match(/^AS(\d+)\s*(.*)$/i);
+      if (m) {
+        asnObj = { asn: Number(m[1]) || undefined, org: m[2]?.trim() || undefined };
+      }
+    }
+
+    let companyObj: IpapiIsResp['company'] | undefined;
+    if (obj.company && typeof obj.company === 'object' && !Array.isArray(obj.company)) {
+      const c = obj.company as Record<string, unknown>;
+      companyObj = {
+        name: typeof c.name === 'string' ? c.name : undefined,
+        domain: typeof c.domain === 'string' ? c.domain : undefined,
+        type: typeof c.type === 'string' ? c.type : undefined,
+        abuser_score: typeof c.abuser_score === 'string' ? c.abuser_score : undefined,
+      };
+    } else if (typeof obj.company === 'string' && obj.company.trim()) {
+      companyObj = { name: obj.company.trim() };
+    }
+
+    let locObj: IpapiIsResp['location'] | undefined;
+    if (obj.location && typeof obj.location === 'object' && !Array.isArray(obj.location)) {
+      const l = obj.location as Record<string, unknown>;
+      locObj = {
+        country: typeof l.country === 'string' ? l.country : undefined,
+        country_code: typeof l.country_code === 'string' ? l.country_code : undefined,
+        continent: typeof l.continent === 'string' ? l.continent : undefined,
+        state: typeof l.state === 'string' ? l.state : undefined,
+        city: typeof l.city === 'string' ? l.city : undefined,
+        zip: typeof l.zip === 'string' ? l.zip : undefined,
+        timezone: typeof l.timezone === 'string' ? l.timezone : undefined,
+        latitude: typeof l.latitude === 'number' ? l.latitude : undefined,
+        longitude: typeof l.longitude === 'number' ? l.longitude : undefined,
+      };
+    } else if (obj.country || obj.city || obj.region || obj.timezone) {
+      const countryStr = typeof obj.country === 'string' ? obj.country.trim() : '';
+      const cc = /^[A-Za-z]{2}$/.test(countryStr) ? countryStr.toUpperCase() : countryNameToIsoCode(countryStr);
+      locObj = {
+        country: countryStr || undefined,
+        country_code: cc || undefined,
+        state: typeof obj.region === 'string' ? obj.region : undefined,
+        city: typeof obj.city === 'string' ? obj.city : undefined,
+        timezone: typeof obj.timezone === 'string' ? obj.timezone : undefined,
+        latitude: typeof obj.lat === 'number' ? obj.lat : undefined,
+        longitude: typeof obj.lon === 'number' ? obj.lon : undefined,
+      };
+    }
+
+    const hasSignal = Boolean(
+      asnObj || companyObj || locObj
+      || typeof obj.is_datacenter === 'boolean'
+      || typeof obj.is_proxy === 'boolean'
+      || typeof obj.is_vpn === 'boolean'
+      || typeof obj.is_tor === 'boolean'
+      || typeof obj.is_abuser === 'boolean',
+    );
+    if (!hasSignal) return null;
+
+    return {
+      ip: typeof obj.ip === 'string' ? obj.ip : undefined,
+      is_mobile: typeof obj.is_mobile === 'boolean' ? obj.is_mobile : undefined,
+      is_datacenter: typeof obj.is_datacenter === 'boolean' ? obj.is_datacenter : undefined,
+      is_tor: typeof obj.is_tor === 'boolean' ? obj.is_tor : undefined,
+      is_proxy: typeof obj.is_proxy === 'boolean' ? obj.is_proxy : undefined,
+      is_vpn: typeof obj.is_vpn === 'boolean' ? obj.is_vpn : undefined,
+      is_abuser: typeof obj.is_abuser === 'boolean' ? obj.is_abuser : undefined,
+      company: companyObj,
+      asn: asnObj,
+      location: locObj,
+    };
+  };
 
   interface Ip2LocationResp {
     country_code?: string;
@@ -1638,7 +1777,6 @@ async function runLookup(
     key ? `&key=${encodeURIComponent(key)}` : ''
   }`;
 
-  const ipWhoUrl = `https://ipwho.is/${encodeURIComponent(parsed.normalized)}?lang=en`;
   const ipQueryUrl = `https://api.ipquery.io/${encodeURIComponent(parsed.normalized)}?format=json`;
   const sourceDetailsMap = new Map<string, LookupSourceEvent>();
   const recordSource = (ev: LookupSourceEvent) => {
@@ -1649,17 +1787,33 @@ async function runLookup(
   const tStart = Date.now();
   const elapsed = (t0: number) => Math.max(0, Date.now() - t0);
   // 重新聚合只跳过整份报告的缓存，不重复消耗限额上游的额度。
-  const [ipWhoRaw, ipQueryRaw, pcEntry, shodanRaw, routing, dnsblChecks, ipapiIsRaw, abuseRaw, [publicReputation, reputationHistory], rangeChecks, ip2lRaw] = await Promise.all([
+  const [ipapiIsRaw, ipQueryRaw, pcEntry, shodanRaw, routing, dnsblChecks, abuseRaw, [publicReputation, reputationHistory], rangeChecks, ip2lRaw] = await Promise.all([
     (async () => {
       let message = '';
-      const { value: r, hit } = await cachedUpstream('ipwhois', parsed.normalized, async () => {
-        const res = await fetchJson<IpWhoResp>(ipWhoUrl, 4000);
-        const ok = res?.success === true;
-        message = res && !ok ? String(res.message || 'success: false') : '';
-        if (message && QUOTA_MESSAGE.test(message)) pauseUpstream(ipWhoUrl, message.slice(0, 80));
-        return ok ? res : null;
+      let healthId = 'api.ipapi.is';
+      const { value: r, hit } = await cachedUpstream('ipapi-is', parsed.normalized, async () => {
+        const out = await withKeys('api.ipapi.is', keys.ipapiIsKey, async (key, id) => {
+          const url = `https://api.ipapi.is/?q=${encodeURIComponent(parsed.normalized)}${key ? `&key=${encodeURIComponent(key)}` : ''}`;
+          const res = await fetchJson<Record<string, unknown>>(url, 4000, undefined, id);
+          const errMsg = String(res?.error || res?.message || '');
+          const normalized = normalizeIpapiIsResp(res);
+          if (!normalized && errMsg) {
+            message = errMsg;
+            if (QUOTA_MESSAGE.test(errMsg)) pauseUpstream(id, errMsg.slice(0, 80));
+          }
+          return normalized;
+        });
+        healthId = out.healthId;
+        return out.value;
       });
-      onSrc({ id: 'ipwhois', label: 'ipwho.is', status: r ? 'ok' : 'fail', ms: elapsed(tStart), ...(hit ? { cached: true } : {}), ...(r ? {} : { detail: message.slice(0, 120) || upstreamFailure(ipWhoUrl) }) });
+      onSrc({
+        id: 'ipapi_is',
+        label: 'ipapi.is',
+        status: r ? 'ok' : 'fail',
+        ms: elapsed(tStart),
+        ...(hit ? { cached: true } : {}),
+        ...(r ? {} : { detail: message.slice(0, 120) || upstreamFailure(healthId) }),
+      });
       return r;
     })(),
     (async () => {
@@ -1708,15 +1862,7 @@ async function runLookup(
           onSrc({ id: 'dnsbl', label: '4× DNSBL', status: 'skip', ms: 0, detail: 'IPv4 only' });
           return checks;
         }),
-    // 方案 B 可选增强源：配置了 Key 时并发接入 ipapi.is 与 AbuseIPDB
-    keys.ipapiIsKey
-      ? cachedUpstream('ipapi-is', parsed.normalized, () => withKeys('api.ipapi.is', keys.ipapiIsKey, async (key, id) => {
-          const res = await fetchJson<IpapiIsResp & { error?: string; message?: string }>(`https://api.ipapi.is/?q=${encodeURIComponent(parsed.normalized)}&key=${encodeURIComponent(key)}`, 4000, undefined, id);
-          const error = String(res?.error || res?.message || '');
-          if (res && typeof res.asn !== 'object' && QUOTA_MESSAGE.test(error)) pauseUpstream(id, error.slice(0, 80));
-          return res?.asn && typeof res.asn === 'object' ? res : null;
-        }).then((r) => r.value)).then((r) => r.value)
-      : Promise.resolve(null),
+    // 方案 B 可选增强源：配置了 AbuseIPDB Key 时并发接入
     keys.abuseIpdbKey
       ? cachedUpstream('abuseipdb', parsed.normalized, () => withKeys('api.abuseipdb.com', keys.abuseIpdbKey, (key, id) => fetchJson<AbuseIpdbResp>(
           `https://api.abuseipdb.com/api/v2/check?ipAddress=${encodeURIComponent(parsed.normalized)}&maxAgeInDays=90`,
@@ -1758,9 +1904,8 @@ async function runLookup(
   ]);
 
   // 严格校验各上游返回：空对象（如测试桩默认返回）或错误状态不采信
-  const ipWho = ipWhoRaw?.success === true ? ipWhoRaw : null;
+  const ipapiIs = ipapiIsRaw;
   const ipQuery = ipQueryRaw && ipQueryRaw.ip && (ipQueryRaw.isp || ipQueryRaw.risk || ipQueryRaw.location) ? ipQueryRaw : null;
-  const ipapiIs = ipapiIsRaw && typeof ipapiIsRaw.asn === 'object' && ipapiIsRaw.asn !== null ? ipapiIsRaw : null;
   // 邮编为 "-" 表示该来源没有
   const ip2l = ip2lRaw ? { ...ip2lRaw, zip_code: ip2lRaw.zip_code && ip2lRaw.zip_code !== '-' ? ip2lRaw.zip_code : undefined } : null;
   const abuseData = abuseRaw && typeof abuseRaw.data?.abuseConfidenceScore === 'number'
@@ -1777,38 +1922,36 @@ async function runLookup(
   const cf = isSelf && cfMeta ? cfMeta : null;
   const countryCode = (
     (cf?.country as string)
-    || ipWho?.country_code
+    || ipapiIs?.location?.country_code
     || ipQuery?.location?.country_code
     || pcEntry?.isocode
-    || ipapiIs?.location?.country_code
+    || ip2l?.country_code
     || ''
   ).toUpperCase();
-  const continentCode = ((cf?.continent as string) || ipWho?.continent_code || '').toUpperCase();
-  const countryZh = countryCodeToZh(countryCode, ipWho?.country || ipQuery?.location?.country || pcEntry?.country || countryCode);
+  const continentCode = ((cf?.continent as string) || ipapiIs?.location?.continent || '').toUpperCase();
+  const countryZh = countryCodeToZh(countryCode, ipapiIs?.location?.country || ipQuery?.location?.country || pcEntry?.country || countryCode);
   const flagEmoji = isoToFlag(countryCode);
-  const region = ipWho?.region || ipQuery?.location?.state || pcEntry?.region || ipapiIs?.location?.state || ip2l?.region_name || (cf?.region as string) || '—';
-  const city = ipWho?.city || ipQuery?.location?.city || pcEntry?.city || ipapiIs?.location?.city || ip2l?.city_name || (cf?.city as string) || '—';
+  const region = ipapiIs?.location?.state || ipQuery?.location?.state || pcEntry?.region || ip2l?.region_name || (cf?.region as string) || '—';
+  const city = ipapiIs?.location?.city || ipQuery?.location?.city || pcEntry?.city || ip2l?.city_name || (cf?.city as string) || '—';
   const postalCode = ([
-    [ipWho?.city, ipWho?.postal],
+    [ipapiIs?.location?.city, ipapiIs?.location?.zip],
     [ipQuery?.location?.city, ipQuery?.location?.zipcode],
     [pcEntry?.city, pcEntry?.postcode],
     [ip2l?.city_name, ip2l?.zip_code],
-    [ipapiIs?.location?.city, ipapiIs?.location?.zip],
     // 只有查访客自己的出口时才有 Cloudflare 的 request.cf
     [cf?.city as string | undefined, cf?.postalCode as string | undefined],
   ] as Array<[string | undefined, string | undefined]>).find(([c, zip]) => c === city && zip && /^[\w -]{2,12}$/.test(zip.trim()))?.[1]?.trim() || '—';
   const englishPlace = (...values: unknown[]) => values.find((v): v is string => typeof v === 'string' && Boolean(v) && !/[\p{Script=Han}]/u.test(v)) || '—';
-  const regionEn = englishPlace(ipWho?.region, ipQuery?.location?.state, pcEntry?.region, ipapiIs?.location?.state, ip2l?.region_name, cf?.region);
-  const cityEn = englishPlace(ipWho?.city, ipQuery?.location?.city, pcEntry?.city, ipapiIs?.location?.city, ip2l?.city_name, cf?.city);
-  const latitude = ipWho?.latitude ?? ipQuery?.location?.latitude ?? pcEntry?.latitude ?? ipapiIs?.location?.latitude ?? ip2l?.latitude ?? (cf?.latitude ? Number(cf.latitude) : null);
-  const longitude = ipWho?.longitude ?? ipQuery?.location?.longitude ?? pcEntry?.longitude ?? ipapiIs?.location?.longitude ?? ip2l?.longitude ?? (cf?.longitude ? Number(cf.longitude) : null);
-  const timezone = ipWho?.timezone?.id || ipQuery?.location?.timezone || pcEntry?.timezone || ipapiIs?.location?.timezone || (cf?.timezone as string) || '—';
+  const regionEn = englishPlace(ipapiIs?.location?.state, ipQuery?.location?.state, pcEntry?.region, ip2l?.region_name, cf?.region);
+  const cityEn = englishPlace(ipapiIs?.location?.city, ipQuery?.location?.city, pcEntry?.city, ip2l?.city_name, cf?.city);
+  const latitude = ipapiIs?.location?.latitude ?? ipQuery?.location?.latitude ?? pcEntry?.latitude ?? ip2l?.latitude ?? (cf?.latitude ? Number(cf.latitude) : null);
+  const longitude = ipapiIs?.location?.longitude ?? ipQuery?.location?.longitude ?? pcEntry?.longitude ?? ip2l?.longitude ?? (cf?.longitude ? Number(cf.longitude) : null);
+  const timezone = ipapiIs?.location?.timezone || ipQuery?.location?.timezone || pcEntry?.timezone || (cf?.timezone as string) || '—';
 
   const parseAsnStr = (s?: string) => (s ? Number((s.match(/(\d+)/) || [])[1]) || null : null);
   // BGP 只有一个源 ASN 时以它为准：上游库的 ASN 可能还是转租前的旧记录
   const asn = routing.originAsn
     || (cf?.asn ? Number(cf.asn) : null)
-    || ipWho?.connection?.asn
     || ipapiIs?.asn?.asn
     || parseAsnStr(ipQuery?.isp?.asn)
     || parseAsnStr(pcEntry?.asn)
@@ -1834,10 +1977,9 @@ async function runLookup(
   // P2: Geo consensus deduplicated by upstream database family (MaxMind / DB-IP / IPinfo / ipapi / etc.)
   const geoConsensus = computeGeoConsensus([
     { source: 'cloudflare', country: cf?.country as string | undefined },
-    { source: 'ipwhois', country: ipWho?.country_code },
+    { source: 'ipapi_is', country: ipapiIs?.location?.country_code },
     { source: 'ipquery', country: ipQuery?.location?.country_code },
     { source: 'proxycheck', country: pcEntry?.isocode },
-    { source: 'ipapi_is', country: ipapiIs?.location?.country_code },
     { source: 'ip2location', country: ip2l?.country_code },
   ]);
 
@@ -1888,23 +2030,21 @@ async function runLookup(
       })()
     : null;
 
-  const isp = ipWho?.connection?.isp
+  const isp = ipapiIs?.company?.name
     || ipQuery?.isp?.isp
     || pcEntry?.provider
-    || ipapiIs?.company?.name
     || abuseData?.isp
     || (cf?.asOrganization as string)
     || profile?.name
     || peeringDb?.name
     || '未知';
-  const org = ipWho?.connection?.org
+  const org = ipapiIs?.asn?.org
     || ipQuery?.isp?.org
     || pcEntry?.organisation
-    || ipapiIs?.asn?.org
     || (cf?.asOrganization as string)
     || isp;
 
-  let domain = ipWho?.connection?.domain || ipapiIs?.company?.domain || ipapiIs?.asn?.domain || abuseData?.domain || '';
+  let domain = ipapiIs?.company?.domain || ipapiIs?.asn?.domain || abuseData?.domain || '';
   if (!domain && org) {
     if (/tencent/i.test(isp + org)) domain = 'tencent.com';
     else if (/alibaba|aliyun/i.test(isp + org)) domain = 'alibabacloud.com';
@@ -1923,10 +2063,14 @@ async function runLookup(
   // 是否机房按来源加权投票：每家只算一票，缺省/null 不计入 H 或 N。
   // 独立第三方 IP 库投票单独保留，供 ASN 自报/实测冲突检测使用（不混入 PeeringDB 自填项）。
   const pdbUsage = mapPeeringDbType(peeringDb?.infoType, `${isp} ${org}`);
+  const ipapiHostingVote: boolean | null = typeof ipapiIs?.is_datacenter === 'boolean'
+    ? (ipapiIs.is_datacenter === true || ipapiCompanyType.toLowerCase() === 'hosting')
+    : ipapiCompanyType
+      ? ipapiCompanyType.toLowerCase() === 'hosting'
+      : null;
   const dbHostingVotes: Array<{ source: string; vote: boolean | null; weight: number }> = [
-    { source: 'ipwho.is', vote: typeof ipWho?.security?.hosting === 'boolean' ? ipWho.security.hosting : null, weight: 1.0 },
+    { source: 'ipapi.is', vote: ipapiHostingVote, weight: 1.2 },
     { source: 'ipquery.io', vote: typeof ipQuery?.risk?.is_datacenter === 'boolean' ? ipQuery.risk.is_datacenter : null, weight: 1.0 },
-    { source: 'ipapi.is', vote: ipapiIs ? (ipapiIs.is_datacenter === true || ipapiCompanyType.toLowerCase() === 'hosting') : null, weight: 1.2 },
     { source: 'proxycheck.io', vote: pcTypeLow === 'hosting' ? true : ['isp', 'residential', 'business', 'wireless', 'education'].includes(pcTypeLow) ? false : null, weight: 1.0 },
   ];
   const hostingVoteItems = [
@@ -2038,9 +2182,8 @@ async function runLookup(
   const ptrStatus = ptrRecord !== '—' ? 'found' : routing.ptrStatus || 'failed';
 
   const torFlag = Boolean(
-    ipWho?.security?.tor
+    ipapiIs?.is_tor
     || ipQuery?.risk?.is_tor
-    || ipapiIs?.is_tor
     || abuseData?.isTor
     || pcTypeLow === 'tor'
     || tags.includes('tor')
@@ -2054,9 +2197,8 @@ async function runLookup(
   const rangeAbuse = rangeChecks.filter((c) => c.kind === 'abuse' && c.status === 'listed');
   const dropListed = rangeAbuse.some((c) => c.source === 'Spamhaus DROP');
   const isVpn = Boolean(
-    ipWho?.security?.vpn
+    ipapiIs?.is_vpn
     || ipQuery?.risk?.is_vpn
-    || ipapiIs?.is_vpn
     || (pcFlag && pcTypeLow === 'vpn')
     || tags.includes('vpn')
     || (profile && profile.riskModifier <= -60)
@@ -2065,26 +2207,23 @@ async function runLookup(
   const proxyFound = Boolean(
     torFlag
     || isVpn
-    || ipWho?.security?.proxy
-    || ipQuery?.risk?.is_proxy
     || ipapiIs?.is_proxy
+    || ipQuery?.risk?.is_proxy
     || ip2l?.is_proxy === true
     || pcFlag
     || (proxyPorts.length > 0 && usage !== 'cdn')
   );
   const securityKnown = Boolean(
-    (ipWho?.security && ['proxy', 'vpn', 'tor'].every((k) => typeof ipWho.security?.[k as 'proxy' | 'vpn' | 'tor'] === 'boolean'))
+    (ipapiIs && typeof ipapiIs.is_proxy === 'boolean')
     || (ipQuery?.risk && typeof ipQuery.risk.is_proxy === 'boolean')
     || (pcEntry && (pcEntry.proxy === 'yes' || pcEntry.proxy === 'no'))
-    || (ipapiIs && typeof ipapiIs.is_proxy === 'boolean')
     || typeof ip2l?.is_proxy === 'boolean'
   );
   const isProxy = proxyFound ? true : securityKnown ? false : null;
   // P2: 加权证据投票 E = H / (H + N)，排除 null/缺省，直接观测项按 w/(1-w) 提权
   const proxyEvidence = weightedEvidence([
-    { value: ipWho?.security ? Boolean(ipWho.security.proxy || ipWho.security.vpn || ipWho.security.tor) : null, weight: 0.7 },
-    { value: ipQuery?.risk && typeof ipQuery.risk.is_proxy === 'boolean' ? Boolean(ipQuery.risk.is_proxy || ipQuery.risk.is_vpn || ipQuery.risk.is_tor) : null, weight: 0.7 },
     { value: ipapiIs && typeof ipapiIs.is_proxy === 'boolean' ? Boolean(ipapiIs.is_proxy || ipapiIs.is_vpn || ipapiIs.is_tor) : null, weight: 0.8 },
+    { value: ipQuery?.risk && typeof ipQuery.risk.is_proxy === 'boolean' ? Boolean(ipQuery.risk.is_proxy || ipQuery.risk.is_vpn || ipQuery.risk.is_tor) : null, weight: 0.7 },
     { value: typeof ip2l?.is_proxy === 'boolean' ? ip2l.is_proxy : null, weight: 0.7 },
     { value: pcEntry && (pcEntry.proxy === 'yes' || pcEntry.proxy === 'no') && !hostingNetwork ? pcEntry.proxy === 'yes' : null, weight: 0.7 },
     { value: rangeVpn.length > 0 ? true : null, weight: 0.9, direct: true },
@@ -2093,18 +2232,16 @@ async function runLookup(
     { value: abuseData?.isTor ? true : null, weight: 0.9, direct: true },
   ]);
   const torEvidence = weightedEvidence([
-    { value: typeof ipWho?.security?.tor === 'boolean' ? ipWho.security.tor : null, weight: 0.7 },
-    { value: typeof ipQuery?.risk?.is_tor === 'boolean' ? ipQuery.risk.is_tor : null, weight: 0.7 },
     { value: typeof ipapiIs?.is_tor === 'boolean' ? ipapiIs.is_tor : null, weight: 0.8 },
+    { value: typeof ipQuery?.risk?.is_tor === 'boolean' ? ipQuery.risk.is_tor : null, weight: 0.7 },
     { value: pcTypeLow ? pcTypeLow === 'tor' : null, weight: 0.7 },
     { value: tags.includes('tor') ? true : null, weight: 0.95, direct: true },
     { value: abuseData?.isTor ? true : null, weight: 0.9, direct: true },
   ]);
   // 只有一家来源标记、且不是 Tor、VPN 出口段或 VPN 专用 ASN 时，按单一来源减半扣分
   const proxySources = [
-    ipWho?.security && (ipWho.security.proxy || ipWho.security.vpn || ipWho.security.tor),
-    ipQuery?.risk && (ipQuery.risk.is_proxy || ipQuery.risk.is_vpn || ipQuery.risk.is_tor),
     ipapiIs && (ipapiIs.is_proxy || ipapiIs.is_vpn || ipapiIs.is_tor),
+    ipQuery?.risk && (ipQuery.risk.is_proxy || ipQuery.risk.is_vpn || ipQuery.risk.is_tor),
     ip2l?.is_proxy === true,
     pcFlag,
     tags.includes('vpn') || tags.includes('tor'),
@@ -2117,9 +2254,8 @@ async function runLookup(
 
   // P0: 高可信 ASN 软标记减免（仅作用于纯 DB 软标记，绝不减免直接实测/确认威胁）
   const cleanOpposingProxyVotes = [
-    ipWho?.security ? !(ipWho.security.proxy || ipWho.security.vpn || ipWho.security.tor) : null,
-    ipQuery?.risk && typeof ipQuery.risk.is_proxy === 'boolean' ? !(ipQuery.risk.is_proxy || ipQuery.risk.is_vpn || ipQuery.risk.is_tor) : null,
     ipapiIs && typeof ipapiIs.is_proxy === 'boolean' ? !(ipapiIs.is_proxy || ipapiIs.is_vpn || ipapiIs.is_tor) : null,
+    ipQuery?.risk && typeof ipQuery.risk.is_proxy === 'boolean' ? !(ipQuery.risk.is_proxy || ipQuery.risk.is_vpn || ipQuery.risk.is_tor) : null,
     typeof ip2l?.is_proxy === 'boolean' ? !ip2l.is_proxy : null,
     pcEntry && (pcEntry.proxy === 'yes' || pcEntry.proxy === 'no') ? pcEntry.proxy === 'no' : null,
   ].filter((v) => v === true).length;
@@ -2256,14 +2392,13 @@ async function runLookup(
       ...(networkBadge ? { badge: networkBadge } : {}),
       evidence: [
         ...ev('Cloudflare', 'request.cf.asn', cf?.asn),
-        ...ev('ipwho.is', 'connection.asn', ipWho?.connection?.asn),
-        ...ev('ipwho.is', 'connection.isp', ipWho?.connection?.isp),
-        ...ev('ipwho.is', 'security.hosting', flag(ipWho?.security?.hosting)),
+        ...ev('ipapi.is', 'asn', ipapiIs?.asn?.asn),
+        ...ev('ipapi.is', 'company.name', ipapiIs?.company?.name),
+        ...((ipapiCompanyType || ipapiAsnType) ? ev('ipapi.is', 'company.type / asn.type', `${ipapiCompanyType || '—'} / ${ipapiAsnType || '—'}`) : []),
+        ...ev('ipapi.is', 'is_datacenter', flag(ipapiIs?.is_datacenter)),
         ...ev('ipquery.io', 'risk.is_datacenter', flag(ipQuery?.risk?.is_datacenter)),
         ...ev('proxycheck.io', 'type', pcEntry?.type),
         ...(peeringDb ? ev('PeeringDB', 'info_type', `${peeringDb.infoType} (${peeringDb.name})`) : []),
-        ...(ipapiIs ? ev('ipapi.is', 'company.type / asn.type', `${ipapiCompanyType || '—'} / ${ipapiAsnType || '—'}`) : []),
-        ...ev('ipapi.is', 'is_datacenter', flag(ipapiIs?.is_datacenter)),
         ...(hostingVotes.length ? ev('JudgeIP', 'hosting votes', `${hostingYes} / ${hostingVotes.length}`) : []),
         ...(hostingVotes.length ? ev('JudgeIP', 'hosting evidence', `E=${hostingEvidence.ratio.toFixed(2)}`) : []),
         ...(asnConflict ? ev('JudgeIP', 'ASN conflict', asnConflict.summary) : []),
@@ -2282,7 +2417,7 @@ async function runLookup(
       evidence: [
         ...routing.whoisLines,
         ...ev('Cloudflare', 'request.cf.country', cf?.country),
-        ...ev('ipwho.is', 'country_code', ipWho?.country_code),
+        ...ev('ipapi.is', 'location.country_code', ipapiIs?.location?.country_code),
         ...ev('ipquery.io', 'location.country_code', ipQuery?.location?.country_code),
         ...(geoConsensus && geoConsensus.familiesTotal >= 2 ? ev('JudgeIP', 'geo families', `${geoConsensus.familyVotes.map((v) => `${v.family}:${v.country}`).join(', ')} (${geoConsensus.familiesAgreed}/${geoConsensus.familiesTotal})`) : []),
         ...(asnHolder && asn ? ev('RDAP', `AS${asn} registrant`, `${asnHolder.name}${asnHolder.country ? ` (${asnHolder.country})` : ''}${asnHolder.registeredAt ? ` · registered ${asnHolder.registeredAt}` : ''}`) : []),
@@ -2296,13 +2431,12 @@ async function runLookup(
       tone: isProxy === null ? 'muted' : isProxy ? 'leak' : 'ok',
       ...(proxyBadge ? { badge: proxyBadge } : {}),
       evidence: [
-        ...ev('ipwho.is', 'security.proxy', flag(ipWho?.security?.proxy)),
-        ...ev('ipwho.is', 'security.vpn', flag(ipWho?.security?.vpn)),
-        ...ev('ipwho.is', 'security.tor', flag(ipWho?.security?.tor)),
+        ...(ipapiIs && (typeof ipapiIs.is_vpn === 'boolean' || typeof ipapiIs.is_proxy === 'boolean' || typeof ipapiIs.is_tor === 'boolean')
+          ? ev('ipapi.is', 'is_vpn / is_proxy / is_tor', `${Boolean(ipapiIs.is_vpn)} / ${Boolean(ipapiIs.is_proxy)} / ${Boolean(ipapiIs.is_tor)}`)
+          : []),
         ...ev('ipquery.io', 'risk.is_vpn / is_proxy', ipQuery?.risk ? `${Boolean(ipQuery.risk.is_vpn)} / ${Boolean(ipQuery.risk.is_proxy)}` : ''),
         ...ev('proxycheck.io', 'proxy / type', pcEntry ? `${pcEntry.proxy || 'no'}${pcEntry.type ? ` (${pcEntry.type})` : ''}` : ''),
         ...(deviceSharing ? ev('proxycheck.io', 'device_estimate', `${deviceSharing.label} (${deviceSharing.note})`) : []),
-        ...(ipapiIs ? ev('ipapi.is', 'is_vpn / is_proxy', `${Boolean(ipapiIs.is_vpn)} / ${Boolean(ipapiIs.is_proxy)}`) : []),
         ...(typeof ip2l?.is_proxy === 'boolean' ? ev('IP2Location.io', 'is_proxy', String(ip2l.is_proxy)) : []),
         ...shodanTags,
         ...(shodan && !shodanEmpty ? ev('Shodan InternetDB', '代理特征端口', proxyPorts.join(', ') || '[]') : []),
@@ -2374,14 +2508,15 @@ async function runLookup(
   }
 
   // Coverage measures available evidence, not statistical prediction accuracy.
+  const ipapiRiskKnown = Boolean(ipapiIs && typeof ipapiIs.is_abuser === 'boolean');
   const fullIpv4Evidence = parsed.version === 4 && networkKnown && Boolean(countryCode) && isNative !== null
     && isProxy !== null && Boolean(shodan) && dnsblComplete;
   const mediumEvidence = networkKnown && Boolean(countryCode) && isProxy !== null && (
     parsed.version === 6
-      ? isNative !== null || Boolean(ipQuery || pcEntry || ipapiIs)
+      ? isNative !== null || Boolean(ipQuery || pcEntry || ipapiRiskKnown)
       : (dnsblAnswered >= 2 && Boolean(shodan || ipQuery || pcEntry)) || (dnsblComplete && !shodan && Boolean(ipQuery || pcEntry))
   );
-  const lowEvidence = networkKnown && Boolean(countryCode) && isProxy !== null && Boolean(ipQuery || pcEntry || ipapiIs);
+  const lowEvidence = networkKnown && Boolean(countryCode) && isProxy !== null && Boolean(ipQuery || pcEntry || ipapiRiskKnown);
 
   const scoreConfidence: ScoreConfidence = fullIpv4Evidence && reputationCoverage === 'complete'
     ? 'high'
@@ -2566,10 +2701,9 @@ async function runLookup(
       .filter((v): v is { source: string; vote: boolean; weight: number } => typeof v.vote === 'boolean')
       .map((v) => ({ source: v.source, divergent: networkKnown ? v.vote !== finalHosting : false })),
     signals: [
-      { source: 'ipwhois', answered: Boolean(ipWho?.security && typeof ipWho.security.proxy === 'boolean'), proxy: Boolean(ipWho?.security?.proxy), vpn: Boolean(ipWho?.security?.vpn), datacenter: Boolean(ipWho?.security?.hosting), tor: Boolean(ipWho?.security?.tor) },
+      { source: 'ipapi_is', answered: Boolean(ipapiIs && typeof ipapiIs.is_proxy === 'boolean'), proxy: Boolean(ipapiIs?.is_proxy), vpn: Boolean(ipapiIs?.is_vpn), datacenter: Boolean(ipapiIs?.is_datacenter), threat: ipapiIs?.is_abuser === true, tor: Boolean(ipapiIs?.is_tor) },
       { source: 'ipquery', answered: Boolean(ipQuery?.risk && typeof ipQuery.risk.is_proxy === 'boolean'), proxy: Boolean(ipQuery?.risk?.is_proxy), vpn: Boolean(ipQuery?.risk?.is_vpn), datacenter: Boolean(ipQuery?.risk?.is_datacenter), tor: Boolean(ipQuery?.risk?.is_tor) },
       { source: 'proxycheck', answered: Boolean(pcEntry && (pcEntry.proxy === 'yes' || pcEntry.proxy === 'no')), proxy: pcEntry?.proxy === 'yes', vpn: pcTypeLow === 'vpn', datacenter: pcTypeLow === 'hosting', tor: pcTypeLow === 'tor' },
-      { source: 'ipapi_is', answered: Boolean(ipapiIs && typeof ipapiIs.is_proxy === 'boolean'), proxy: Boolean(ipapiIs?.is_proxy), vpn: Boolean(ipapiIs?.is_vpn), datacenter: Boolean(ipapiIs?.is_datacenter), threat: ipapiIs?.is_abuser === true, tor: Boolean(ipapiIs?.is_tor) },
       { source: 'ip2location', answered: typeof ip2l?.is_proxy === 'boolean', proxy: ip2l?.is_proxy === true },
       { source: 'ipsum', answered: publicReputation.status === 'listed' || publicReputation.status === 'not_listed', threat: publicReputation.status === 'listed' },
       { source: 'dnsbl', answered: dnsblAnswered > 0, threat: dnsblListed.length > 0 },

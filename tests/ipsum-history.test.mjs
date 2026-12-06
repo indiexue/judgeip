@@ -20,7 +20,7 @@ test('recent IPsum history lowers the score one tier below a same-day listing; a
   const table = {
     'ipsum-history.bin': () => new Response(history),
     'assets/data/ipsum.bin': () => new Response(ipsumIndex()),
-    'ipwho.is': { success: true, country_code: 'US', continent_code: 'NA', connection: { asn: 7922, isp: 'Comcast Cable' }, security: { proxy: false, vpn: false, tor: false, hosting: false } },
+    'api.ipapi.is': { ip: '73.162.88.1', is_datacenter: false, is_proxy: false, is_vpn: false, is_tor: false, company: { name: 'Comcast Cable', type: 'isp' }, asn: { asn: 7922, org: 'Comcast Cable', type: 'isp', country: 'US' }, location: { country_code: 'US', continent: 'NA' } },
     'proxycheck.io': (url) => ({ status: 'ok', [url.split('/v2/')[1].split('?')[0]]: { proxy: 'no', type: 'Residential', risk: 0 } }),
     internetdb: { ports: [], tags: [], vulns: [], hostnames: [] },
     'whois/data': { data: { authorities: ['ARIN'], records: [[{ key: 'Country', value: 'US' }]] } },

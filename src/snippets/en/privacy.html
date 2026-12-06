@@ -24,9 +24,9 @@
   <h3>2. IP lookups</h3>
   <p>
     When you open the home page, an IP report, the platform check, a scenario page or a share card, or look up an IP through the command line, JSON API or MCP, this site's server sends that IP to the data services below
-    to get its location, ASN, network type, proxy and threat flags: ipwho.is, ipquery.io, proxycheck.io, RIPEstat and the RDAP services of the regional internet registries,
+    to get its location, ASN, network type, proxy and threat flags: ipapi.is, ipquery.io, proxycheck.io, RIPEstat and the RDAP services of the regional internet registries,
     Shodan InternetDB (IPv4 only), and four DNSBL blocklists queried over Cloudflare DNS over HTTPS (IPv4 only).
-    PeeringDB is queried by ASN only and never receives the IP. If this site has AbuseIPDB or ipapi.is keys configured, the IP is sent to them too; when not configured, the page says so.
+    PeeringDB is queried by ASN only and never receives the IP. If this site has an AbuseIPDB key configured, the IP is sent there too; when not configured, the page says so.
     All of these requests use HTTPS. The services see this site's server address and receive nothing from your browser. The IPsum reputation list is compiled into the site at deployment, so checking it contacts no one.
   </p>
   <p>

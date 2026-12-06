@@ -24,7 +24,7 @@ const RANGE_FILES = { 'x4b-vpn': ranges(1), 'spamhaus-drop': ranges(2), 'firehol
 
 function upstream(overrides = {}) {
   const table = {
-    'ipwho.is': { success: true, country_code: 'US', continent_code: 'NA', city: 'Dallas', postal: '75244', connection: { asn: 7922, isp: 'Comcast Cable' }, timezone: { id: 'America/Chicago' }, security: { proxy: false, vpn: false, tor: false, hosting: false } },
+    'api.ipapi.is': { ip: '11.0.9.9', is_datacenter: false, is_proxy: false, is_vpn: false, is_tor: false, company: { name: 'Comcast Cable', type: 'isp' }, asn: { asn: 7922, org: 'Comcast Cable', type: 'isp', country: 'US' }, location: { country_code: 'US', continent: 'NA', city: 'Dallas', zip: '75244', timezone: 'America/Chicago' } },
     'assets/data/ipsum.bin': () => new Response(ipsumFixture),
     'assets/data/ranges-': (url) => new Response(RANGE_FILES[url.match(/ranges-([\w-]+)\.bin/)[1]]),
     internetdb: { ports: [], tags: [], vulns: [], hostnames: [] },
@@ -102,9 +102,9 @@ test('the postcode comes from the source that supplied the displayed city', asyn
   assert.equal(same.city, 'Dallas');
   assert.equal(same.postalCode, '75244');
 
-  // ipwho.is is down; the city comes from ipquery.io (no postcode), proxycheck.io's postcode belongs to New York
+  // ipapi.is is down; the city comes from ipquery.io (no postcode), proxycheck.io's postcode belongs to New York
   const other = await lookup('11.0.9.11', {
-    'ipwho.is': { success: false, message: 'down' },
+    'api.ipapi.is': { error: 'down' },
     'ipquery.io': { ip: '11.0.9.11', isp: { asn: 'AS7922', isp: 'Comcast Cable' }, location: { country_code: 'US', city: 'Dallas', zipcode: '' }, risk: { is_datacenter: false, is_vpn: false, is_tor: false, is_proxy: false, risk_score: 0 } },
     'proxycheck.io': { status: 'ok', '11.0.9.11': { asn: 'AS7922', provider: 'Comcast Cable', city: 'New York', postcode: '10123', proxy: 'no', type: 'ISP', risk: 0 } },
   });
@@ -139,7 +139,7 @@ test('human / bot share comes from Cloudflare Radar for the ASN, only with a tok
 
 test('a malformed Radar answer is not shown', async () => {
   const previous = globalThis.fetch;
-  globalThis.fetch = upstream({ 'ipwho.is': { success: true, country_code: 'US', continent_code: 'NA', city: 'Dallas', connection: { asn: 6079, isp: 'RCN' }, security: { proxy: false, vpn: false, tor: false, hosting: false } }, 'radar/http/summary/bot_class': { success: true, result: { summary_0: { human: '80', bot: '80' } } } });
+  globalThis.fetch = upstream({ 'api.ipapi.is': { ip: '11.0.9.23', is_datacenter: false, is_proxy: false, is_vpn: false, is_tor: false, company: { name: 'RCN', type: 'isp' }, asn: { asn: 6079, org: 'RCN', type: 'isp', country: 'US' }, location: { country_code: 'US', continent: 'NA', city: 'Dallas' } }, 'radar/http/summary/bot_class': { success: true, result: { summary_0: { human: '80', bot: '80' } } } });
   try {
     const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
     assert.equal((await lookupIpFull('11.0.9.23', null, false, { radarToken: 't' })).asnTraffic, null);
@@ -151,7 +151,7 @@ test('a malformed Radar answer is not shown', async () => {
 test('a self lookup can take the postcode from Cloudflare request data', async () => {
   const previous = globalThis.fetch;
   globalThis.fetch = upstream({
-    'ipwho.is': { success: false, message: 'quota' },
+    'api.ipapi.is': { error: 'quota' },
     'ipquery.io': { ip: '11.0.9.30', isp: { asn: 'AS7922', isp: 'Comcast Cable' }, location: { country_code: 'US', city: 'Dallas', zipcode: '' }, risk: { is_datacenter: false, is_vpn: false, is_tor: false, is_proxy: false, risk_score: 0 } },
   });
   try {
@@ -170,7 +170,7 @@ test('IP2Location.io supplies the postcode and a proxy flag only with a key', as
   const run = async (ip, keys, body, extra = {}) => {
     const previous = globalThis.fetch;
     globalThis.fetch = upstream({
-      'ipwho.is': { success: false, message: 'quota' },
+      'api.ipapi.is': { error: 'quota' },
       'ipquery.io': { ip, isp: { asn: 'AS7922', isp: 'Comcast Cable' }, location: { country_code: 'US', city: 'Dallas', zipcode: '' }, risk: { is_datacenter: false, is_vpn: false, is_tor: false, is_proxy: false, risk_score: 0 } },
       'api.ip2location.io': ip2l(body),
       ...extra,
@@ -208,6 +208,7 @@ test('one data center vote against the rest is a small deduction, not a data cen
     const previous = globalThis.fetch;
     globalThis.fetch = upstream({
       'ipquery.io': { ip, isp: { asn: 'AS7922', isp: 'Comcast Cable' }, location: { country_code: 'US', city: 'Dallas' }, risk: { is_datacenter: false, is_vpn: false, is_tor: false, is_proxy: false, risk_score: 0 } },
+      'proxycheck.io': { status: 'ok', [ip]: { asn: 'AS7922', provider: 'Comcast Cable', proxy: 'no', type: 'ISP', risk: 0 } },
       'api.ipapi.is': { ip, is_datacenter: ipapi, is_proxy: false, is_vpn: false, company: { name: 'Comcast Cable', type: 'isp' }, asn: { asn: 7922, org: 'Comcast Cable', type: 'isp', country: 'US' }, location: { country_code: 'US' } },
     });
     try {
@@ -226,9 +227,9 @@ test('one data center vote against the rest is a small deduction, not a data cen
 });
 
 test('a proxy flag from one source costs half of a confirmed one', async () => {
-  const single = await lookup('11.0.9.60', { 'ipwho.is': { success: true, country_code: 'US', continent_code: 'NA', city: 'Dallas', connection: { asn: 7922, isp: 'Comcast Cable' }, security: { proxy: true, vpn: false, tor: false, hosting: false } } });
+  const single = await lookup('11.0.9.60', { 'api.ipapi.is': { ip: '11.0.9.60', is_datacenter: false, is_proxy: true, is_vpn: false, is_tor: false, company: { name: 'Comcast Cable', type: 'isp' }, asn: { asn: 7922, org: 'Comcast Cable', type: 'isp', country: 'US' }, location: { country_code: 'US', continent: 'NA', city: 'Dallas' } } });
   assert.equal(factor(single, 'proxy').delta, -12);
-  const confirmed = await lookup('11.0.1.60', { 'ipwho.is': { success: true, country_code: 'US', continent_code: 'NA', city: 'Dallas', connection: { asn: 7922, isp: 'Comcast Cable' }, security: { proxy: true, vpn: false, tor: false, hosting: false } } });
+  const confirmed = await lookup('11.0.1.60', { 'api.ipapi.is': { ip: '11.0.1.60', is_datacenter: false, is_proxy: true, is_vpn: false, is_tor: false, company: { name: 'Comcast Cable', type: 'isp' }, asn: { asn: 7922, org: 'Comcast Cable', type: 'isp', country: 'US' }, location: { country_code: 'US', continent: 'NA', city: 'Dallas' } } });
   assert.equal(factor(confirmed, 'proxy').delta, -24, 'a VPN exit range confirms the flag');
 });
 

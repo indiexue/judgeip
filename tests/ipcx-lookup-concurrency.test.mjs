@@ -67,8 +67,17 @@ function upstream({ gates = {}, calls = [], asn = ASN } = {}) {
     if (url.hostname === 'api.cloudflare.com') {
       return enrich('radar', { success: true, result: { summary_0: { human: '57.8', bot: '42.2' } } }, url.href);
     }
-    if (url.hostname === 'ipwho.is') {
-      return json({ success: true, country_code: 'US', continent_code: 'NA', connection: { ...(asn ? { asn: 7922 } : {}), isp: 'Fixture Access' }, security: { proxy: false, vpn: false, tor: false, hosting: false } });
+    if (url.hostname === 'api.ipapi.is') {
+      return json({
+        ip: IP,
+        is_datacenter: false,
+        is_proxy: false,
+        is_vpn: false,
+        is_tor: false,
+        company: { name: 'Fixture Access' },
+        asn: { ...(asn ? { asn: 7922 } : {}), org: 'Fixture Access' },
+        location: { country_code: 'US', continent: 'NA' },
+      });
     }
     if (url.hostname === 'api.ipquery.io') return json({});
     if (url.hostname === 'proxycheck.io') return json({ status: 'ok', [IP]: { proxy: 'no', risk: 0 } });

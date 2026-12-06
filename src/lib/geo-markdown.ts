@@ -63,7 +63,7 @@ export function renderLlmsTxt(): string {
 - **Scoring scale**: ${SCORE_MIN}–${SCORE_MAX} (base score ${SCORE_BASE}, grades A+ ≥ 90, A ≥ 80, B ≥ 68, C ≥ 50, D ≥ 30, F < 30).
 - **Evidence-first model**: Every deduction in \`factors[]\` carries \`evidence[]\` listing the exact upstream \`source\`, \`field\`, and raw \`value\`. Missing or timed-out upstream feeds are never treated as "clean"; incomplete reputation coverage caps the maximum score (${COVERAGE_CAPS.limited} when limited, ${COVERAGE_CAPS.unavailable} when unavailable).
 - **Native IP vs Geo-announced (Broadcast) IP**: JudgeIP classifies an IP as Native when the RIR WHOIS/RDAP registered country matches the multi-source geolocated country *and* the RDAP netblock registrant address resides in the same country (CDN networks are neutral).
-- **Residential vs Hosting classification**: Cross-validated across ${asnCount}+ curated ASN profiles, PeeringDB network type, operator keywords, and weighted voting across ipwho.is, ipquery.io, proxycheck.io (plus optional ipapi.is). Self-declared ISP claims that conflict with independent hosting/bot signals trigger an explicit ASN Conflict flag.
+- **Residential vs Hosting classification**: Cross-validated across ${asnCount}+ curated ASN profiles, PeeringDB network type, operator keywords, and weighted voting across ipapi.is, ipquery.io, and proxycheck.io. Self-declared ISP claims that conflict with independent hosting/bot signals trigger an explicit ASN Conflict flag.
 - **Bilingual URLs**: Default language is Simplified Chinese (\`/\`); English pages live under \`/en\` (e.g., \`https://judgeip.com/en/scoring\`).
 
 ## Citation Caveats

@@ -45,7 +45,7 @@ export const SAMPLE_REPORT: HomeIpLookupResult = {
       delta: -33,
       tone: 'leak',
       evidence: [
-        { source: 'ipwho.is', field: 'connection.asn', value: '15169' },
+        { source: 'ipapi.is', field: 'asn', value: '15169' },
         { source: 'ipquery.io', field: 'risk.is_datacenter', value: 'true' },
       ],
     },
@@ -57,7 +57,7 @@ export const SAMPLE_REPORT: HomeIpLookupResult = {
       tone: 'ok',
       evidence: [
         { source: 'RIPEstat whois', field: 'Country', value: 'US' },
-        { source: 'ipwho.is', field: 'country_code', value: 'US' },
+        { source: 'ipapi.is', field: 'location.country_code', value: 'US' },
       ],
     },
     {

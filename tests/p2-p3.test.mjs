@@ -96,7 +96,19 @@ test('localized geography uses English source fields without mutating the cache'
   const requests = [];
   await withFetch(async (url) => {
     requests.push(String(url));
-    if (String(url).includes('ipwho.is')) { assert.match(String(url), /lang=en/); return json({ success: true, country_code: 'US', region: 'Virginia', city: 'Ashburn' }); }
+    if (String(url).includes('api.ipapi.is')) {
+      return json({
+        ip: '8.8.8.8',
+        company: 'Google LLC',
+        asn: 'AS15169 Google LLC',
+        country: 'United States',
+        region: 'Virginia',
+        city: 'Ashburn',
+        lat: 39.03,
+        lon: -77.5,
+        timezone: 'America/New_York',
+      });
+    }
     return json({});
   }, async () => {
     const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
