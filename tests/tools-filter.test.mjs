@@ -59,11 +59,11 @@ function mount(lang) {
 for (const lang of ['zh', 'en']) {
   test(`${lang}: directory initializes with localized counts and matching category IDs`, () => {
     const m = mount(lang);
-    assert.equal(m.items.length, 35);
-    assert.equal(m.visible().length, 35);
+    assert.equal(m.items.length, 18);
+    assert.equal(m.visible().length, 18);
     assert.equal(m.filter.hidden, false);
-    assert.equal(m.filter.querySelector('[data-tools-count]').textContent, lang === 'en' ? '35 tools' : '35 个工具');
-    assert.deepEqual(m.list.children.map(group => group.id), ['ip', 'net', 'leak', 'ai', 'docs']);
+    assert.equal(m.filter.querySelector('[data-tools-count]').textContent, lang === 'en' ? '18 tools' : '18 个工具');
+    assert.deepEqual(m.list.children.map(group => group.id), ['ip', 'net', 'leak', 'docs']);
     assert.ok(m.items.every(item => lang === 'en' ? item.getAttribute('href').startsWith('/en') : !item.getAttribute('href').startsWith('/en')));
   });
   test(`${lang}: keywords intersect categories, empty state and clear restore directory`, () => {
@@ -92,7 +92,7 @@ for (const lang of ['zh', 'en']) {
 
 test('duplicate initialization is inert; departure removes listeners and allows remount', () => {
   const m = mount('en');
-  m.click('net'); m.query('global ping');
+  m.click('net'); m.query('split routing');
   m.run();
   assert.equal(m.input.listeners.get('input').size, 1);
   assert.equal(m.filter.listeners.get('click').size, 1);
@@ -108,7 +108,7 @@ test('duplicate initialization is inert; departure removes listeners and allows 
   assert.equal(m.visible().length, 0);
   assert.equal(m.input.listeners.get('input').size, 1);
   m.click('reset');
-  assert.equal(m.visible().length, 35);
+  assert.equal(m.visible().length, 18);
 });
 
 test('missing directory markup is a safe no-op', () => {

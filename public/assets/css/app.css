@@ -5768,6 +5768,77 @@ main:focus {
   border-color: var(--accent);
 }
 
+.env-fold__summary {
+  cursor: pointer;
+  list-style: none;
+  border-bottom: 0;
+  transition: background-color 0.14s ease;
+}
+
+.env-fold__summary::-webkit-details-marker {
+  display: none;
+}
+
+.env-fold__summary:hover {
+  background: var(--surface-2);
+}
+
+.env-fold[open] > .env-fold__summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.env-fold__lead {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.env-fold__pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.env-fold__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-mute);
+  white-space: nowrap;
+}
+
+.env-fold__chev {
+  display: inline-block;
+  transition: transform 0.16s ease;
+}
+
+.env-fold[open] .env-fold__chev {
+  transform: rotate(180deg);
+}
+
+.env-fold__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 12.5px;
+}
+
+.env-fold__links a {
+  color: var(--accent-text);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.env-fold__links a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 760px) {
   .ip-top-picker {
     grid-template-columns: 1fr;

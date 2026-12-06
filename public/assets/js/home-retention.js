@@ -580,19 +580,44 @@
     btn.setAttribute('data-copy', buildMarkdownReport(info));
   }
 
+  var compactEnvSummary = {
+    webrtc: null,
+    tz: null,
+    lang: null,
+    egress: null
+  };
+
+  function updateEnvCompactPills() {
+    var panel = document.getElementById('env-consistency');
+    if (!panel) return;
+    var pillsEl = panel.querySelector('[data-env-compact-pills]');
+    if (!pillsEl) return;
+    var parts = [];
+    if (compactEnvSummary.webrtc) parts.push('<span class="tag tag--' + compactEnvSummary.webrtc.tone + '">' + esc(compactEnvSummary.webrtc.label) + '</span>');
+    if (compactEnvSummary.tz) parts.push('<span class="tag tag--' + compactEnvSummary.tz.tone + '">' + esc(compactEnvSummary.tz.label) + '</span>');
+    if (compactEnvSummary.lang) parts.push('<span class="tag tag--' + compactEnvSummary.lang.tone + '">' + esc(compactEnvSummary.lang.label) + '</span>');
+    if (compactEnvSummary.egress) parts.push('<span class="tag tag--' + compactEnvSummary.egress.tone + '">' + esc(compactEnvSummary.egress.label) + '</span>');
+    pillsEl.innerHTML = parts.length ? parts.join('') : '<span class="tag tag--muted">' + T('检测中…', 'Checking…') + '</span>';
+  }
+
   function renderWebRtcResult(rtcRow, info, flags, res) {
     if (!rtcRow || !rtcRow.isConnected) return;
     if (res.status === 'leak') {
       rtcRow.innerHTML = '<span class="tag tag--leak">' + T('疑似泄露', 'Leak detected') + '</span> <span class="mono" data-mask-kind="text">' + esc((res.ips || []).join(', ')) + '</span>';
+      compactEnvSummary.webrtc = { tone: 'leak', label: T('WebRTC 泄露', 'WebRTC leak') };
     } else if (res.status === 'match') {
       rtcRow.innerHTML = '<span class="tag tag--ok">' + T('与出口一致', 'Matches exit') + '</span> <span class="mono" data-mask-kind="ip">' + esc((res.ips || [])[0] || '') + '</span>';
+      compactEnvSummary.webrtc = { tone: 'ok', label: T('WebRTC 正常', 'WebRTC OK') };
     } else if (res.status === 'hidden') {
       rtcRow.innerHTML = '<span class="tag tag--ok">' + T('未暴露公网 IP', 'No public IP exposed') + '</span>';
+      compactEnvSummary.webrtc = { tone: 'ok', label: T('WebRTC 安全', 'WebRTC safe') };
     } else {
       rtcRow.innerHTML = '<span class="tag tag--muted">' + T('已禁用 / 不支持', 'Disabled / N/A') + '</span>';
+      compactEnvSummary.webrtc = { tone: 'muted', label: T('WebRTC 禁用', 'WebRTC off') };
     }
     applyMask(rtcRow);
     heroEnvState.webrtcLeak = res.status === 'leak';
+    updateEnvCompactPills();
     renderHeroEnvAlert(info, true);
     renderFixGuides(info, { tzMismatch: flags.tzMismatch, langMismatch: flags.langMismatch, webrtcLeak: res.status === 'leak' });
   }
@@ -701,16 +726,22 @@
     var ipTz = info.timezone && info.timezone !== '—' ? info.timezone : '';
     var tzRow = panel.querySelector('[data-env-tz]');
     var tzMismatch = false;
+    compactEnvSummary.webrtc = null;
+    compactEnvSummary.egress = null;
     if (tzRow) {
       if (!ipTz || !browserTz) {
         tzRow.innerHTML = '<span class="tag tag--muted">' + T('无法比对', 'Unavailable') + '</span> <span class="mono dim">' + esc(browserTz || '—') + '</span>';
+        compactEnvSummary.tz = null;
       } else if (browserTz === ipTz) {
         tzRow.innerHTML = '<span class="tag tag--ok">' + T('一致', 'Match') + '</span> <span class="mono">' + esc(browserTz) + '</span>';
+        compactEnvSummary.tz = { tone: 'ok', label: T('时区一致', 'TZ match') };
       } else if (tzRegion(browserTz) === tzRegion(ipTz)) {
         tzRow.innerHTML = '<span class="tag tag--warn">' + T('同大区不同城', 'Same region') + '</span> <span class="mono">' + esc(browserTz) + ' ≠ ' + esc(ipTz) + '</span>';
+        compactEnvSummary.tz = { tone: 'warn', label: T('时区偏移', 'TZ offset') };
       } else {
         tzMismatch = true;
         tzRow.innerHTML = '<span class="tag tag--leak">' + T('跨区不一致', 'Mismatch') + '</span> <span class="mono">' + esc(browserTz) + ' ≠ ' + esc(ipTz) + '</span>';
+        compactEnvSummary.tz = { tone: 'leak', label: T('时区跨区', 'TZ mismatch') };
       }
     }
     heroEnvState.tzMismatch = tzMismatch;
@@ -722,13 +753,17 @@
       var match = langMatchesCountry(browserLang, info.countryCode);
       if (match === true) {
         langRow.innerHTML = '<span class="tag tag--ok">' + T('匹配', 'Match') + '</span> <span class="mono">' + esc(browserLang) + ' · ' + esc(info.countryCode) + '</span>';
+        compactEnvSummary.lang = { tone: 'ok', label: T('语言匹配', 'Locale OK') };
       } else if (match === false) {
         langMismatch = true;
         langRow.innerHTML = '<span class="tag tag--warn">' + T('地区不符', 'Mismatch') + '</span> <span class="mono">' + esc(browserLang) + ' ≠ ' + esc(info.countryCode) + '</span>';
+        compactEnvSummary.lang = { tone: 'warn', label: T('语言不符', 'Locale mismatch') };
       } else {
         langRow.innerHTML = '<span class="tag tag--muted">' + T('中性', 'Neutral') + '</span> <span class="mono">' + esc(browserLang || '—') + '</span>';
+        compactEnvSummary.lang = null;
       }
     }
+    updateEnvCompactPills();
 
     heroEnvState.langMismatch = langMismatch;
     renderHeroEnvAlert(info, isSelf);
@@ -1011,16 +1046,22 @@
     if (sumEl) {
       if (okCount === 0) {
         sumEl.innerHTML = '<span class="tag tag--muted">' + T('浏览器拦截或均不可达（不影响评分）', 'Blocked or unreachable from browser') + '</span>';
+        compactEnvSummary.egress = null;
       } else if (unsupportedCount > 0) {
         sumEl.innerHTML = '<span class="tag tag--leak">' + T('存在 AI 受限地区出口（' + unsupportedCount + ' 项）', 'AI-restricted exit detected (' + unsupportedCount + ')') + '</span>';
+        compactEnvSummary.egress = { tone: 'leak', label: T('AI 出口受限', 'AI exit blocked') };
       } else if (mixedCount > 0) {
         sumEl.innerHTML = '<span class="tag tag--warn">' + T('检测到同服务多出口混流（Mixed），易触发会话风控', 'Mixed exits within same service — may trigger session checks') + '</span>';
+        compactEnvSummary.egress = { tone: 'warn', label: T('同服务混流', 'Mixed exits') };
       } else if (routedCount > 0) {
         sumEl.innerHTML = '<span class="tag tag--info">' + T('已启用分流（Routed · 信息提示，不扣分）', 'Split-routed cleanly (informational, no penalty)') + '</span>';
+        compactEnvSummary.egress = { tone: 'info', label: T('已分流', 'Split-routed') };
       } else {
         sumEl.innerHTML = '<span class="tag tag--ok">' + T('各站出口与当前 IP 一致', 'All reachable sites share this exit') + '</span>';
+        compactEnvSummary.egress = { tone: 'ok', label: T('全站同出口', 'Single exit') };
       }
     }
+    updateEnvCompactPills();
 
     applyMask(gridEl);
   }
@@ -1206,11 +1247,20 @@
   };
   window.addEventListener('judgeip:mask-change', onMaskChange);
 
+  var onAlertMoreClick = function (e) {
+    var link = e.target && e.target.closest ? e.target.closest('[data-env-alert-more]') : null;
+    if (!link) return;
+    var fold = document.querySelector('#env-consistency .env-fold');
+    if (fold) fold.open = true;
+  };
+  document.addEventListener('click', onAlertMoreClick);
+
   var onBeforeSwap = function () {
     if (egressAbortCtrl) {
       try { egressAbortCtrl.abort(); } catch (e) {}
       egressAbortCtrl = null;
     }
+    document.removeEventListener('click', onAlertMoreClick);
     window.removeEventListener('judgeip:report', onReport);
     window.removeEventListener('judgeip:manual-refresh', onManualRefresh);
     window.removeEventListener('judgeip:mask-change', onMaskChange);

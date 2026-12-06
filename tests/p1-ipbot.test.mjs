@@ -149,11 +149,11 @@ test('JudgeCmdk parses IP/ASN/domain direct actions and fuzzy-matches bilingual 
   assert.equal(domResEn[0].href, '/en/mtr#host=cloudflare.com');
   assert.ok(domResEn.some((r) => r.href === '/en/ping#host=cloudflare.com'));
 
-  const fuzzyMtr = C.searchCommands('cn2', 'zh');
-  assert.equal(fuzzyMtr[0].href, '/mtr');
+  const fuzzyReceipt = C.searchCommands('验货', 'zh');
+  assert.equal(fuzzyReceipt[0].href, '/card');
 
-  const fuzzyPricing = C.searchCommands('pricing', 'en');
-  assert.equal(fuzzyPricing[0].href, '/en/pricing');
+  const fuzzyCompare = C.searchCommands('compare', 'en');
+  assert.equal(fuzzyCompare[0].href, '/en/compare');
 
   const emptyZh = C.searchCommands('', 'zh');
   assert.ok(emptyZh.length >= 6);
@@ -239,7 +239,8 @@ test('P1 wiring: /mtr route, sitemap, layout nav/cmdk, and SPA persistent JS', (
   assert.match(layout, /data-cmdk-open/);
   assert.match(layout, /related:[\s\S]*'\/mtr'/);
   assert.match(spa, /'\/assets\/js\/cmdk\.js':\s*true/);
-  assert.match(sitemap, /'\/mtr'/);
-  assert.match(toolsZh, /href="\/mtr"/);
-  assert.match(toolsEn, /href="\/en\/mtr"/);
+  // /mtr route stays live (zero 404s) while excluded from the focused sitemap and /tools directory
+  assert.doesNotMatch(sitemap, /'\/mtr'/);
+  assert.doesNotMatch(toolsZh, /href="\/mtr"/);
+  assert.doesNotMatch(toolsEn, /href="\/en\/mtr"/);
 });

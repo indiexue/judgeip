@@ -1,6 +1,6 @@
 <section class="hero">
-  <h1 class="hero__title">全部工具</h1>
-  <p class="hero__lede">JudgeIP 的全部 IP 查询、泄露检测、路由与网络诊断工具，按用途分组。</p>
+  <h1 class="hero__title">核心工具</h1>
+  <p class="hero__lede">聚焦 IP 纯净度验货、环境泄露排查、出口分流与注册归属查询，去掉多余杂项。</p>
 </section>
 
 <div class="tools-filter" data-tools-filter hidden role="search">
@@ -9,11 +9,10 @@
   <span class="tools-filter__count" data-tools-count aria-live="polite"></span>
   <div class="tools-filter__categories" role="group" aria-label="按用途筛选">
     <button type="button" data-tools-category="all" aria-pressed="true">全部</button>
-    <button type="button" data-tools-category="ip" aria-pressed="false">IP 查询</button>
-    <button type="button" data-tools-category="net" aria-pressed="false">网络诊断</button>
-    <button type="button" data-tools-category="leak" aria-pressed="false">泄露与隐私</button>
-    <button type="button" data-tools-category="ai" aria-pressed="false">AI 服务</button>
-    <button type="button" data-tools-category="docs" aria-pressed="false">说明与接口</button>
+    <button type="button" data-tools-category="ip" aria-pressed="false">IP 核验</button>
+    <button type="button" data-tools-category="net" aria-pressed="false">出口与平台</button>
+    <button type="button" data-tools-category="leak" aria-pressed="false">泄露与指纹</button>
+    <button type="button" data-tools-category="docs" aria-pressed="false">规则与接口</button>
   </div>
   <button class="tools-filter__reset" type="button" data-tools-reset hidden>清除筛选</button>
   <p class="tools-filter__empty" data-tools-empty hidden>没有匹配的工具，试试其他关键词或清除筛选。</p>
@@ -21,105 +20,53 @@
 
 <div class="groups" data-tools-list>
   <section class="group" id="ip">
-    <h2 class="group__title">IP 查询</h2>
+    <h2 class="group__title">IP 核验与对比</h2>
     <div class="rows toollist">
       <a class="toollist__item" href="/">
         <span class="toollist__name">IP 纯净度检测</span>
-        <span class="toollist__desc">归属地、ASN、原生 IP、8 类用途适配、风险信号、DNSBL 黑名单、BGP/RPKI 与多库定位。</span>
+        <span class="toollist__desc">0–100 透明评分、逐项扣分证据、/24 脏邻居热力图、30 天黑名单历史与多库定位。</span>
       </a>
-      <a class="toollist__item" href="/check">
-        <span class="toollist__name">环境体检</span>
-        <span class="toollist__desc">同时检查 IP、WebRTC、DNS、时区与语言是否一致、自动化指纹和 AI 服务可用性，共 6 项。</span>
-      </a>
-      <a class="toollist__item" href="/platforms">
-        <span class="toollist__name">平台检测</span>
-        <span class="toollist__desc">ChatGPT、Claude、Netflix、TikTok 等平台各自怎么看这个 IP：能读到出口的直接比对，读不到的按 IP 属性推断并标明。</span>
+      <a class="toollist__item" href="/card">
+        <span class="toollist__name">IP 验货单</span>
+        <span class="toollist__desc">把真假家宽、原生归属、网段黑底与场景建议浓缩为一张可脱敏、可导出的核验卡片。</span>
       </a>
       <a class="toollist__item" href="/compare">
         <span class="toollist__name">多 IP 对比</span>
-        <span class="toollist__desc">一次最多 6 个 IP，并排列出评分、网络类型、原生 IP、代理标记、黑名单和每一项的加减分。</span>
-      </a>
-      <a class="toollist__item" href="/native-ip">
-        <span class="toollist__name">原生 IP 检测</span>
-        <span class="toollist__desc">注册国家和定位国家是否一致，加上网络类型、代理标记和黑名单，权重列在页面上。</span>
-      </a>
-      <a class="toollist__item" href="/residential-ip">
-        <span class="toollist__name">住宅 IP 检测</span>
-        <span class="toollist__desc">是住宅、移动网络还是机房 IP，有没有代理标记、黑名单记录和多余的开放端口。</span>
-      </a>
-      <a class="toollist__item" href="/tiktok-ip">
-        <span class="toollist__name">TikTok IP 检测</span>
-        <span class="toollist__desc">按住宅或移动网络、原生 IP、代理标记、黑名单四项打分，另外对比浏览器时区和语言。</span>
+        <span class="toollist__desc">一次并排对比最多 6 个 IP 的评分、网络类型、原生属性、代理标记与黑名单加减分。</span>
       </a>
       <a class="toollist__item" href="/whois">
         <span class="toollist__name">Whois / RDAP 查询</span>
-        <span class="toollist__desc">域名、IP 段、ASN 的注册信息与生命周期，直接来自各注册局的 RDAP 服务。</span>
+        <span class="toollist__desc">直连五大注册局 RDAP 服务，查询域名、IP 网段与 ASN 原始登记信息。</span>
       </a>
       <a class="toollist__item" href="/asn">
         <span class="toollist__name">ASN 自治系统目录</span>
-        <span class="toollist__desc">浏览与检索 240+ 常见住宅宽带、移动网络、云机房与商业 VPN ASN 档案，支持输入 ASN 号直达详情页。</span>
-      </a>
-      <a class="toollist__item" href="/dns-tools">
-        <span class="toollist__name">DNS 解析与黑名单 (DNSBL)</span>
-        <span class="toollist__desc">查询域名的 A/AAAA/MX/TXT/NS 记录，或查 IPv4 的 PTR 和 4 个常用垃圾邮件黑名单。</span>
+        <span class="toollist__desc">检索 240+ 精选住宅宽带、移动网络、云机房与商业 VPN ASN 档案，支持按号直达。</span>
       </a>
       <a class="toollist__item" href="/ip-calc">
         <span class="toollist__name">IP / CIDR 子网计算器</span>
         <span class="toollist__desc">计算 IPv4 与 IPv6 网段的子网掩码、反掩码、首尾可用地址与网段容量。</span>
       </a>
-      <a class="toollist__item" href="/card">
-        <span class="toollist__name">IP 信息分享卡片</span>
-        <span class="toollist__desc">生成 IP 信息卡片，可给地址打码，支持下载 PNG 或复制 Markdown。</span>
-      </a>
-      <a class="toollist__item" href="/video-check">
-        <span class="toollist__name">本地视频参数验真</span>
-        <span class="toollist__desc">纯浏览器本地解析 MP4 / MOV / WebM / MKV 容器与轨道元数据，核验分辨率、帧率、码率与编解码器（零上传）。</span>
-      </a>
     </div>
   </section>
 
   <section class="group" id="net">
-    <h2 class="group__title">网络与节点</h2>
+    <h2 class="group__title">出口与平台检测</h2>
     <div class="rows toollist">
-      <a class="toollist__item" href="/ping">
-        <span class="toollist__name">全球 Ping</span>
-        <span class="toollist__desc">从 13 个地区的探针同时 Ping 一个 IP 或域名，比较各地延迟与丢包。</span>
-      </a>
-      <a class="toollist__item" href="/mtr">
-        <span class="toollist__name">全球 MTR / 路由追踪</span>
-        <span class="toollist__desc">从全球多地区并发 Traceroute，逐跳展示 IP、rDNS、ASN、CN2/9929/CMIN2 线路特征与丢包延迟。</span>
-      </a>
-      <a class="toollist__item" href="/speedtest">
-        <span class="toollist__name">轻量网络测速</span>
-        <span class="toollist__desc">浏览器直连 Cloudflare 边缘节点测下载/上传吞吐、空载与负载延迟（缓冲膨胀）及抖动。</span>
-      </a>
-      <a class="toollist__item" href="/dns-check">
-        <span class="toollist__name">DNS 污染与封锁检测</span>
-        <span class="toollist__desc">用 Cloudflare / Google DoH 干净基线对比大陆与海外 Globalping 实时解析及 HTTPS 可达性。</span>
-      </a>
-      <a class="toollist__item" href="/connectivity">
-        <span class="toollist__name">网络连通性</span>
-        <span class="toollist__desc">国内外 44 个知名网站、AI 服务、社交与开发站点能不能连上、延迟多少。</span>
+      <a class="toollist__item" href="/check">
+        <span class="toollist__name">6 项环境综合体检</span>
+        <span class="toollist__desc">一次检查 IP 纯净度、WebRTC、DNS、时区与语言一致性、自动化指纹及 AI 可用性。</span>
       </a>
       <a class="toollist__item" href="/egress">
-        <span class="toollist__name">我的出口</span>
-        <span class="toollist__desc">国内、国外、IPv6、WebRTC 等通道各自看到的出口 IP 汇总成一张表，判断有没有分流或泄露。</span>
+        <span class="toollist__name">我的出口与分流</span>
+        <span class="toollist__desc">对比国内、国外、IPv6、WebRTC 与各目标站点的实际出口，内置网站分流与连通性入口。</span>
       </a>
-      <a class="toollist__item" href="/cloudflare">
-        <span class="toollist__name">Cloudflare 节点检测</span>
-        <span class="toollist__desc">命中的 Cloudflare 机房与距离、Turnstile 人机验证结果、HTTP/3 与 WARP 状态。</span>
-      </a>
-      <a class="toollist__item" href="/cdn">
-        <span class="toollist__name">CDN 命中节点</span>
-        <span class="toollist__desc">Fastly、CloudFront、Akamai、EdgeOne 等二十家 CDN 各自把你调度到哪个城市。</span>
-      </a>
-      <a class="toollist__item" href="/split">
-        <span class="toollist__name">网站分流测试</span>
-        <span class="toollist__desc">数十个国内外与 AI 网站分别看到你的哪个出口 IP，验证代理分流规则是否生效。</span>
+      <a class="toollist__item" href="/platforms">
+        <span class="toollist__name">平台与 AI 适配检测</span>
+        <span class="toollist__desc">汇总 ChatGPT、Claude、Gemini、Netflix、TikTok 等 24 个平台的出口归属与适配判定。</span>
       </a>
       <a class="toollist__item" href="/status">
-        <span class="toollist__name">服务状态</span>
-        <span class="toollist__desc">汇总主流 AI、云服务与开发工具的官方状态页，确认是不是对方在故障。</span>
+        <span class="toollist__name">主流服务状态</span>
+        <span class="toollist__desc">聚合 OpenAI、Anthropic、Cloudflare、GitHub 等官方状态页，快速排除对方故障。</span>
       </a>
     </div>
   </section>
@@ -129,7 +76,7 @@
     <div class="rows toollist">
       <a class="toollist__item" href="/webrtc">
         <span class="toollist__name">WebRTC 泄露检测</span>
-        <span class="toollist__desc">国内外 STUN 服务器逐台探测，判断代理有没有漏掉真实 UDP 地址。</span>
+        <span class="toollist__desc">国内外 STUN 服务器逐台探测，判断代理是否漏掉真实 UDP 公网或内网地址。</span>
       </a>
       <a class="toollist__item" href="/dnsleak">
         <span class="toollist__name">DNS 泄露检测</span>
@@ -137,55 +84,33 @@
       </a>
       <a class="toollist__item" href="/fingerprint">
         <span class="toollist__name">浏览器指纹检测</span>
-        <span class="toollist__desc">用 FingerprintJS v3 / v2 与 TLS JA3 / JA4 三种算法看浏览器有多容易被识别。</span>
+        <span class="toollist__desc">结合 FingerprintJS 与 TLS JA3 / JA4 指纹，评估浏览器被跨站识别的暴露程度。</span>
       </a>
       <a class="toollist__item" href="/headers">
-        <span class="toollist__name">HTTP 请求头与 UA 解析</span>
-        <span class="toollist__desc">查看服务器实际收到的 HTTP 请求头、语言偏好与 Client Hints，排查透明代理加的头。</span>
-      </a>
-    </div>
-  </section>
-
-  <section class="group" id="ai">
-    <h2 class="group__title">AI 相关</h2>
-    <div class="rows toollist">
-      <a class="toollist__item" href="/ai">
-        <span class="toollist__name">AI 解锁检测</span>
-        <span class="toollist__desc">ChatGPT、Claude、Gemini、Grok 等能否访问，出口是否在官方支持地区。</span>
-      </a>
-      <a class="toollist__item" href="/gpt">
-        <span class="toollist__name">GPT · Codex 检测</span>
-        <span class="toollist__desc">分别检测 ChatGPT 网页、登录认证、静态资源、App 与 Codex / OpenAI API 入口出口与延迟。</span>
-      </a>
-      <a class="toollist__item" href="/gemini">
-        <span class="toollist__name">Gemini · AI Studio 检测</span>
-        <span class="toollist__desc">分项实测 Gemini 网页、Google AI Studio、Gemini API / CLI、NotebookLM、Google Labs 与登录入口可达性与地区支持。</span>
-      </a>
-      <a class="toollist__item" href="/claude">
-        <span class="toollist__name">Claude 检测</span>
-        <span class="toollist__desc">时区、语言、字体等 10 项浏览器信号，估算会不会被判成中国用户。</span>
+        <span class="toollist__name">HTTP 请求头与 UA</span>
+        <span class="toollist__desc">查看边缘实际收到的请求头、语言偏好与 Client Hints，排查透明代理改写。</span>
       </a>
     </div>
   </section>
 
   <section class="group" id="docs">
-    <h2 class="group__title">说明与接口</h2>
+    <h2 class="group__title">规则与接口</h2>
     <div class="rows toollist">
       <a class="toollist__item" href="/guides">
         <span class="toollist__name">深度指南与排障手册</span>
-        <span class="toollist__desc">住宅 vs 机房 IP、Claude 风控信号、ChatGPT/Gemini 地区受限、原生 vs 广播 IP、WebRTC/DNS 泄漏与终端 AI CLI 分流排障。</span>
+        <span class="toollist__desc">住宅 vs 机房、Claude 风控信号、原生 vs 广播、WebRTC/DNS 泄露与终端 AI CLI 分流排障。</span>
       </a>
       <a class="toollist__item" href="/scoring">
         <span class="toollist__name">评分规则</span>
-        <span class="toollist__desc">综合评分从多少分起、每一项加减多少、等级怎么划分。</span>
+        <span class="toollist__desc">公开透明的 0–100 综合评分模型：基础分、各项加减分权重与置信度分级说明。</span>
       </a>
       <a class="toollist__item" href="/data">
-        <span class="toollist__name">数据说明</span>
-        <span class="toollist__desc">每一项数据来自哪个来源、多久更新、覆盖不到什么。</span>
+        <span class="toollist__name">数据来源与说明</span>
+        <span class="toollist__desc">每一项地理、ASN 与威胁情报的真实上游来源、更新频率与覆盖边界。</span>
       </a>
       <a class="toollist__item" href="/api-docs">
-        <span class="toollist__name">API 与 MCP</span>
-        <span class="toollist__desc">curl 文本报告、JSON 接口和 MCP 服务的地址、参数、返回字段与请求上限。</span>
+        <span class="toollist__name">CLI / API 与 MCP</span>
+        <span class="toollist__desc">免密钥 curl 终端报告、JSON API 与 Streamable HTTP MCP 服务的接入说明。</span>
       </a>
     </div>
   </section>

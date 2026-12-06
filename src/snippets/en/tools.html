@@ -1,191 +1,116 @@
 <section class="hero">
-  <h1 class="hero__title">All tools</h1>
-  <p class="hero__lede">Every JudgeIP tool for IP lookup, leak testing, routing and network diagnostics, grouped by purpose.</p>
+  <h1 class="hero__title">Core tools</h1>
+  <p class="hero__lede">Focused IP reputation auditing, leak checks, egress split-routing and registry lookups—without filler utilities.</p>
 </section>
 
 <div class="tools-filter" data-tools-filter hidden role="search">
   <label class="sr-only" for="tools-query">Search tools</label>
-  <input id="tools-query" class="tools-filter__input" type="search" data-tools-query placeholder="Search tools and capabilities" autocomplete="off" />
+  <input id="tools-query" class="tools-filter__input" type="search" data-tools-query placeholder="Search by name or purpose" autocomplete="off" />
   <span class="tools-filter__count" data-tools-count aria-live="polite"></span>
-  <div class="tools-filter__categories" role="group" aria-label="Filter by purpose">
+  <div class="tools-filter__categories" role="group" aria-label="Filter by category">
     <button type="button" data-tools-category="all" aria-pressed="true">All</button>
-    <button type="button" data-tools-category="ip" aria-pressed="false">IP lookup</button>
-    <button type="button" data-tools-category="net" aria-pressed="false">Network</button>
-    <button type="button" data-tools-category="leak" aria-pressed="false">Leaks &amp; privacy</button>
-    <button type="button" data-tools-category="ai" aria-pressed="false">AI services</button>
+    <button type="button" data-tools-category="ip" aria-pressed="false">IP audit</button>
+    <button type="button" data-tools-category="net" aria-pressed="false">Egress &amp; platforms</button>
+    <button type="button" data-tools-category="leak" aria-pressed="false">Leaks &amp; fingerprint</button>
     <button type="button" data-tools-category="docs" aria-pressed="false">Docs &amp; API</button>
   </div>
-  <button class="tools-filter__reset" type="button" data-tools-reset hidden>Clear filters</button>
-  <p class="tools-filter__empty" data-tools-empty hidden>No matching tools. Try another keyword or clear the filters.</p>
+  <button class="tools-filter__reset" type="button" data-tools-reset hidden>Clear filter</button>
+  <p class="tools-filter__empty" data-tools-empty hidden>No matching tools. Try another keyword or clear the filter.</p>
 </div>
 
 <div class="groups" data-tools-list>
   <section class="group" id="ip">
-    <h2 class="group__title">IP lookup</h2>
+    <h2 class="group__title">IP audit &amp; comparison</h2>
     <div class="rows toollist">
       <a class="toollist__item" href="/en">
-        <span class="toollist__name">IP check</span>
-        <span class="toollist__desc">Location, ASN, residential vs. hosting, fit for 8 use cases, risk signals, DNSBL blocklists, BGP/RPKI and multi-database geolocation.</span>
+        <span class="toollist__name">IP Reputation Lookup</span>
+        <span class="toollist__desc">Transparent 0-100 score, itemized deductions, /24 neighbor heatmap, 30-day blocklist history and multi-DB geo.</span>
       </a>
-      <a class="toollist__item" href="/en/check">
-        <span class="toollist__name">Checkup</span>
-        <span class="toollist__desc">Checks six things at once: IP, WebRTC, DNS, time zone and language consistency, automation fingerprints and AI service access.</span>
-      </a>
-      <a class="toollist__item" href="/en/platforms">
-        <span class="toollist__name">Platform check</span>
-        <span class="toollist__desc">How ChatGPT, Claude, Netflix, TikTok and others see this IP: compared directly where the egress can be read, inferred from IP properties and labelled as such where it cannot.</span>
+      <a class="toollist__item" href="/en/card">
+        <span class="toollist__name">IP Audit Receipt</span>
+        <span class="toollist__desc">Distill residential authenticity, native origin, /24 neighbors and use-case verdict into a maskable PNG card.</span>
       </a>
       <a class="toollist__item" href="/en/compare">
         <span class="toollist__name">Compare IPs</span>
-        <span class="toollist__desc">Up to 6 IPs side by side: score, network type, native IP, proxy flags, blocklists and the points added or deducted for each item.</span>
-      </a>
-      <a class="toollist__item" href="/en/native-ip">
-        <span class="toollist__name">Native IP check</span>
-        <span class="toollist__desc">Whether the registry country matches the location, plus network type, proxy flags and blocklists, with the weights listed on the page.</span>
-      </a>
-      <a class="toollist__item" href="/en/residential-ip">
-        <span class="toollist__name">Residential IP check</span>
-        <span class="toollist__desc">Residential, mobile or data center, and whether there are proxy flags, blocklist records or extra open ports.</span>
-      </a>
-      <a class="toollist__item" href="/en/tiktok-ip">
-        <span class="toollist__name">TikTok IP check</span>
-        <span class="toollist__desc">Scores residential or mobile network, native IP, proxy flags and blocklists, and compares the browser time zone and language.</span>
+        <span class="toollist__desc">Put up to 6 IPs side by side across score, network type, native origin, proxy flags and blocklists.</span>
       </a>
       <a class="toollist__item" href="/en/whois">
-        <span class="toollist__name">Whois / RDAP lookup</span>
-        <span class="toollist__desc">Registration data and lifecycle for domains, IP ranges and ASNs, straight from each registry's RDAP service.</span>
+        <span class="toollist__name">Whois / RDAP</span>
+        <span class="toollist__desc">Live registration records for domains, IP ranges and ASNs directly from RIR RDAP servers.</span>
       </a>
       <a class="toollist__item" href="/en/asn">
         <span class="toollist__name">ASN Directory</span>
-        <span class="toollist__desc">Browse and filter 240+ curated residential ISP, mobile, datacenter and VPN ASNs, or jump directly to any ASN profile.</span>
-      </a>
-      <a class="toollist__item" href="/en/dns-tools">
-        <span class="toollist__name">DNS records & blocklists (DNSBL)</span>
-        <span class="toollist__desc">Look up A/AAAA/MX/TXT/NS records for a domain, or the PTR record and four common spam blocklists for an IPv4 address.</span>
+        <span class="toollist__desc">Browse 240+ curated residential ISP, mobile, hosting and commercial VPN ASN profiles.</span>
       </a>
       <a class="toollist__item" href="/en/ip-calc">
-        <span class="toollist__name">IP / CIDR calculator</span>
-        <span class="toollist__desc">Netmask, wildcard mask, first and last usable address and size for IPv4 and IPv6 ranges.</span>
-      </a>
-      <a class="toollist__item" href="/en/card">
-        <span class="toollist__name">IP card</span>
-        <span class="toollist__desc">Generate an IP summary card with optional address masking. Download as PNG or copy as Markdown.</span>
-      </a>
-      <a class="toollist__item" href="/en/video-check">
-        <span class="toollist__name">Local video spec check</span>
-        <span class="toollist__desc">Inspect MP4, MOV, WebM and MKV files locally in the browser (zero upload) for resolution, FPS, bitrate, BPP and codecs.</span>
+        <span class="toollist__name">IP / CIDR Calculator</span>
+        <span class="toollist__desc">Compute IPv4 and IPv6 netmasks, wildcards, usable address bounds and subnet capacity.</span>
       </a>
     </div>
   </section>
 
   <section class="group" id="net">
-    <h2 class="group__title">Network and edge</h2>
+    <h2 class="group__title">Egress &amp; platform checks</h2>
     <div class="rows toollist">
-      <a class="toollist__item" href="/en/ping">
-        <span class="toollist__name">Global ping</span>
-        <span class="toollist__desc">Ping an IP or domain from probes in 13 regions at once and compare latency and packet loss.</span>
-      </a>
-      <a class="toollist__item" href="/en/mtr">
-        <span class="toollist__name">Global MTR / Traceroute</span>
-        <span class="toollist__desc">Run concurrent MTR from multiple regions with per-hop IP, rDNS, ASN, carrier backbone hints, loss and RTT.</span>
-      </a>
-      <a class="toollist__item" href="/en/speedtest">
-        <span class="toollist__name">Lightweight speed test</span>
-        <span class="toollist__desc">Measure download/upload throughput, idle and loaded latency (bufferbloat) and jitter directly against Cloudflare edge nodes.</span>
-      </a>
-      <a class="toollist__item" href="/en/dns-check">
-        <span class="toollist__name">DNS poisoning & block check</span>
-        <span class="toollist__desc">Compare Globalping China mainland and overseas DNS probes against clean Cloudflare/Google DoH baselines plus HTTPS reachability.</span>
-      </a>
-      <a class="toollist__item" href="/en/connectivity">
-        <span class="toollist__name">Connectivity</span>
-        <span class="toollist__desc">Whether 44 well-known sites in and outside China (AI, social, developer) are reachable, and how fast.</span>
+      <a class="toollist__item" href="/en/check">
+        <span class="toollist__name">6-Point Environment Checkup</span>
+        <span class="toollist__desc">Inspect IP purity, WebRTC, DNS, timezone/locale alignment, automation signals and AI readiness together.</span>
       </a>
       <a class="toollist__item" href="/en/egress">
-        <span class="toollist__name">My egress IPs</span>
-        <span class="toollist__desc">One table of the egress IP seen through each channel (China-based sites, international sites, IPv6, WebRTC), to tell whether traffic is split or leaking.</span>
+        <span class="toollist__name">My Egress &amp; Split Routing</span>
+        <span class="toollist__desc">Compare domestic, global, IPv6, WebRTC and per-site exits, with split-routing and reachability tabs.</span>
       </a>
-      <a class="toollist__item" href="/en/cloudflare">
-        <span class="toollist__name">Cloudflare edge check</span>
-        <span class="toollist__desc">Which Cloudflare colo you hit and how far it is, Turnstile results, HTTP/3 and WARP status.</span>
-      </a>
-      <a class="toollist__item" href="/en/cdn">
-        <span class="toollist__name">CDN edge nodes</span>
-        <span class="toollist__desc">Which city each of twenty CDNs (Fastly, CloudFront, Akamai, EdgeOne and more) routes you to.</span>
-      </a>
-      <a class="toollist__item" href="/en/split">
-        <span class="toollist__name">Split routing test</span>
-        <span class="toollist__desc">Which exit IP dozens of sites (China-based, international and AI) each see, to confirm your proxy routing rules work.</span>
+      <a class="toollist__item" href="/en/platforms">
+        <span class="toollist__name">Platform &amp; AI Checks</span>
+        <span class="toollist__desc">Evaluate ChatGPT, Claude, Gemini, Netflix, TikTok and 20+ platforms with live egress and IP policy checks.</span>
       </a>
       <a class="toollist__item" href="/en/status">
-        <span class="toollist__name">Service status</span>
-        <span class="toollist__desc">Official status pages of major AI, cloud and developer services in one place, to see whether the problem is on their side.</span>
+        <span class="toollist__name">Service Status</span>
+        <span class="toollist__desc">Official status summaries for OpenAI, Anthropic, Cloudflare, GitHub and major cloud platforms.</span>
       </a>
     </div>
   </section>
 
   <section class="group" id="leak">
-    <h2 class="group__title">Leaks and fingerprinting</h2>
+    <h2 class="group__title">Leaks &amp; fingerprint</h2>
     <div class="rows toollist">
       <a class="toollist__item" href="/en/webrtc">
-        <span class="toollist__name">WebRTC leak test</span>
-        <span class="toollist__desc">Queries STUN servers in and outside China one by one to see whether your proxy leaks your real UDP address.</span>
+        <span class="toollist__name">WebRTC Leak Test</span>
+        <span class="toollist__desc">Probe domestic and global STUN servers to verify whether UDP traffic leaks your real IP.</span>
       </a>
       <a class="toollist__item" href="/en/dnsleak">
-        <span class="toollist__name">DNS leak test</span>
-        <span class="toollist__desc">Resolves random subdomains in parallel to find the recursive DNS servers that actually resolve names for you, and their networks.</span>
+        <span class="toollist__name">DNS Leak Test</span>
+        <span class="toollist__desc">Concurrent random-subdomain probes showing which recursive DNS resolvers handle your queries.</span>
       </a>
       <a class="toollist__item" href="/en/fingerprint">
-        <span class="toollist__name">Browser fingerprint</span>
-        <span class="toollist__desc">How identifiable your browser is, using FingerprintJS v3 / v2 and TLS JA3 / JA4.</span>
+        <span class="toollist__name">Browser Fingerprint</span>
+        <span class="toollist__desc">Combine FingerprintJS and TLS JA3 / JA4 signals to inspect browser uniqueness.</span>
       </a>
       <a class="toollist__item" href="/en/headers">
-        <span class="toollist__name">HTTP headers & UA</span>
-        <span class="toollist__desc">See the HTTP headers, language preferences and Client Hints the server actually receives, and spot headers added by transparent proxies.</span>
-      </a>
-    </div>
-  </section>
-
-  <section class="group" id="ai">
-    <h2 class="group__title">AI</h2>
-    <div class="rows toollist">
-      <a class="toollist__item" href="/en/ai">
-        <span class="toollist__name">AI access check</span>
-        <span class="toollist__desc">Whether ChatGPT, Claude, Gemini, Grok and others are reachable, and whether your exit is in a supported region.</span>
-      </a>
-      <a class="toollist__item" href="/en/gpt">
-        <span class="toollist__name">GPT · Codex check</span>
-        <span class="toollist__desc">Tests ChatGPT web, sign-in, static CDN, mobile app and OpenAI API / Codex endpoints separately.</span>
-      </a>
-      <a class="toollist__item" href="/en/gemini">
-        <span class="toollist__name">Gemini · AI Studio check</span>
-        <span class="toollist__desc">Live browser probe for Gemini Web, Google AI Studio, Gemini API / CLI, NotebookLM, Google Labs and Google Accounts.</span>
-      </a>
-      <a class="toollist__item" href="/en/claude">
-        <span class="toollist__name">Claude check</span>
-        <span class="toollist__desc">Estimates from 10 browser signals (time zone, language, fonts and more) whether you are likely to be classified as a user in China.</span>
+        <span class="toollist__name">HTTP Headers &amp; UA</span>
+        <span class="toollist__desc">Inspect raw request headers, language preferences and Client Hints received at the edge.</span>
       </a>
     </div>
   </section>
 
   <section class="group" id="docs">
-    <h2 class="group__title">Reference</h2>
+    <h2 class="group__title">Docs &amp; API</h2>
     <div class="rows toollist">
       <a class="toollist__item" href="/en/guides">
-        <span class="toollist__name">Guides &amp; troubleshooting</span>
-        <span class="toollist__desc">Practical bilingual guides covering residential vs hosting IPs, Claude risk signals, ChatGPT/Gemini region errors, native vs broadcast IPs, WebRTC/DNS leaks and AI CLI split routing.</span>
+        <span class="toollist__name">Guides &amp; Playbooks</span>
+        <span class="toollist__desc">Residential vs hosting IPs, Claude risk signals, native vs geo-announced IPs, leak fixes and AI CLI routing.</span>
       </a>
       <a class="toollist__item" href="/en/scoring">
-        <span class="toollist__name">Scoring rules</span>
-        <span class="toollist__desc">Where the overall score starts, how many points each item adds or deducts, and how grades are assigned.</span>
+        <span class="toollist__name">Scoring Rules</span>
+        <span class="toollist__desc">Published 0-100 scoring model: base score, deduction weights and confidence tiers.</span>
       </a>
       <a class="toollist__item" href="/en/data">
-        <span class="toollist__name">Data sources</span>
-        <span class="toollist__desc">Where each piece of data comes from, how often it updates and what it does not cover.</span>
+        <span class="toollist__name">Data Sources</span>
+        <span class="toollist__desc">Upstream geolocation, ASN intelligence and threat feeds, refresh schedules and coverage limits.</span>
       </a>
       <a class="toollist__item" href="/en/api-docs">
-        <span class="toollist__name">API and MCP</span>
-        <span class="toollist__desc">Endpoints, parameters, response fields and request limits for the curl text report, the JSON API and the MCP server.</span>
+        <span class="toollist__name">CLI, API &amp; MCP</span>
+        <span class="toollist__desc">Keyless curl CLI reports, JSON endpoints and Streamable HTTP MCP server documentation.</span>
       </a>
     </div>
   </section>

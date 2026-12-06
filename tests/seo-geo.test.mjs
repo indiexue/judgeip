@@ -144,7 +144,7 @@ test('GEO markdown route endpoints exist', () => {
   );
 });
 
-test('sitemap.xml.ts: emits all curated ASNs, /batch, hreflang x-default, priority and lastmod', async () => {
+test('sitemap.xml.ts: emits all curated ASNs, /compare (not /batch), hreflang x-default, priority and lastmod', async () => {
   const { GET } = await import('../src/pages/sitemap.xml.ts');
   const res = await GET({});
   assert.equal(res.status, 200);
@@ -153,10 +153,16 @@ test('sitemap.xml.ts: emits all curated ASNs, /batch, hreflang x-default, priori
   assert.ok(xml.includes('hreflang="zh-CN"'));
   assert.ok(xml.includes('hreflang="en"'));
   assert.ok(xml.includes('hreflang="x-default"'));
-  assert.ok(xml.includes('<loc>https://judgeip.com/batch</loc>'));
-  assert.ok(xml.includes('<loc>https://judgeip.com/en/batch</loc>'));
+  assert.ok(xml.includes('<loc>https://judgeip.com/compare</loc>'));
+  assert.ok(xml.includes('<loc>https://judgeip.com/en/compare</loc>'));
+  assert.ok(!xml.includes('<loc>https://judgeip.com/batch</loc>'), '/batch 301-redirects to /compare and should stay out of sitemap');
   assert.ok(xml.includes('<lastmod>'));
   assert.ok(xml.includes('<priority>1.0</priority>'));
+
+  const batchSrc = fs.readFileSync(path.join(ROOT, 'src/pages/batch.astro'), 'utf8');
+  assert.match(batchSrc, /Astro\.redirect\(/);
+  assert.match(batchSrc, /\/compare/);
+  assert.match(batchSrc, /301/);
 
   const asnKeys = Object.keys(KNOWN_ASN_PROFILES);
   assert.ok(asnKeys.length >= 200);

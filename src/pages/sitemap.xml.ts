@@ -61,36 +61,24 @@ const CORE_ENTRIES: SitemapEntry[] = [
   { path: '/t/reddit-ip', changefreq: 'weekly', priority: '0.8' },
   { path: '/t/x-ip', changefreq: 'weekly', priority: '0.8' },
 
-  // 泄漏排查 / 网络诊断 / 实用工具页
-  { path: '/batch', changefreq: 'weekly', priority: '0.8' },
+  // 泄漏排查 / 核验工具页（移除偏离主线的杂项与已合并的 /batch）
   { path: '/compare', changefreq: 'weekly', priority: '0.8' },
   { path: '/egress', changefreq: 'weekly', priority: '0.8' },
   { path: '/webrtc', changefreq: 'weekly', priority: '0.8' },
   { path: '/dnsleak', changefreq: 'weekly', priority: '0.8' },
-  { path: '/cloudflare', changefreq: 'weekly', priority: '0.8' },
-  { path: '/connectivity', changefreq: 'weekly', priority: '0.8' },
-  { path: '/cdn', changefreq: 'weekly', priority: '0.8' },
-  { path: '/split', changefreq: 'weekly', priority: '0.8' },
-  { path: '/ping', changefreq: 'weekly', priority: '0.8' },
-  { path: '/mtr', changefreq: 'weekly', priority: '0.8' },
-  { path: '/speedtest', changefreq: 'weekly', priority: '0.8' },
-  { path: '/dns-check', changefreq: 'weekly', priority: '0.8' },
-  { path: '/video-check', changefreq: 'weekly', priority: '0.8' },
   { path: '/whois', changefreq: 'weekly', priority: '0.8' },
   { path: '/asn', changefreq: 'weekly', priority: '0.8' },
-  { path: '/dns-tools', changefreq: 'weekly', priority: '0.8' },
   { path: '/ip-calc', changefreq: 'weekly', priority: '0.8' },
   { path: '/headers', changefreq: 'weekly', priority: '0.8' },
   { path: '/fingerprint', changefreq: 'weekly', priority: '0.8' },
   { path: '/card', changefreq: 'weekly', priority: '0.7' },
   { path: '/tools', changefreq: 'weekly', priority: '0.8' },
 
-  // 方法论 / 数据源 / API / 定价 / 状态
+  // 方法论 / 数据源 / API / 状态
   { path: '/scoring', changefreq: 'monthly', priority: '0.8' },
   { path: '/data', changefreq: 'monthly', priority: '0.8' },
   { path: '/data/sources', changefreq: 'daily', priority: '0.7' },
   { path: '/api-docs', changefreq: 'monthly', priority: '0.8' },
-  { path: '/pricing', changefreq: 'monthly', priority: '0.7' },
   { path: '/status', changefreq: 'daily', priority: '0.6' },
 
   // 信任与法律页面

@@ -444,9 +444,10 @@ test('P2 wiring, Cmd+K entries, cross-links, zero inline styles, and zero CJK in
     assert.ok(fs.existsSync(path.join(ROOT, `public/assets/js/${slug}.js`)), `missing js ${slug}`);
 
     assert.match(layout, new RegExp(`'${r}'`), `layout missing ${r}`);
-    assert.match(sitemap, new RegExp(`'${r}'`), `sitemap missing ${r}`);
-    assert.match(toolsZh, new RegExp(`href="${r}"`), `zh tools missing ${r}`);
-    assert.match(toolsEn, new RegExp(`href="/en${r}"`), `en tools missing ${r}`);
+    // Legacy utility pages stay live (zero 404s) while excluded from focused sitemap and /tools
+    assert.doesNotMatch(sitemap, new RegExp(`'${r}'`), `sitemap should exclude non-core ${r}`);
+    assert.doesNotMatch(toolsZh, new RegExp(`href="${r}"`), `zh tools should exclude non-core ${r}`);
+    assert.doesNotMatch(toolsEn, new RegExp(`href="/en${r}"`), `en tools should exclude non-core ${r}`);
 
     // CSP hygiene: zero inline style="" in new HTML snippets, zero .style. in new JS
     const zhHtml = fs.readFileSync(path.join(ROOT, `src/snippets/${slug}.html`), 'utf8');
@@ -463,11 +464,9 @@ test('P2 wiring, Cmd+K entries, cross-links, zero inline styles, and zero CJK in
   assert.match(dnsleakZh, /href="\/dns-check"/);
   assert.match(dnsleakEn, /href="\/en\/dns-check"/);
 
-  // Cmd+K catalog & domain direct action
+  // Cmd+K domain direct action still links to /dns-check while off-brand utilities stay out of default catalog
   const cmdkWin = loadBrowserScript('public/assets/js/cmdk.js');
   const C = cmdkWin.JudgeCmdk;
-  assert.equal(C.searchCommands('speedtest', 'en')[0].href, '/en/speedtest');
-  assert.equal(C.searchCommands('视频', 'zh')[0].href, '/video-check');
-  assert.ok(C.searchCommands('污染', 'zh').some((r) => r.href === '/dns-check'));
   assert.ok(C.searchCommands('github.com', 'en').some((r) => r.href === '/en/dns-check?domain=github.com'));
+  assert.equal(C.searchCommands('audit receipt', 'en')[0].href, '/en/card');
 });

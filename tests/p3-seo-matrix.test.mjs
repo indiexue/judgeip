@@ -130,10 +130,13 @@ test('site-wide SEO wiring: navigation, tools, cmdk and sitemap cover Gemini, AS
 
   for (const route of ['/gemini', '/asn', '/guides']) {
     assert.ok(layoutSrc.includes(`'${route}'`), `IpcxLayout missing ${route}`);
-    assert.ok(toolsZh.includes(`href="${route}"`), `zh tools.html missing ${route}`);
-    assert.ok(toolsEn.includes(`href="/en${route}"`), `en tools.html missing /en${route}`);
     assert.ok(cmdkSrc.includes(`path: '${route}'`), `cmdk.js missing ${route}`);
     assert.ok(sitemapSrc.includes(`'${route}'`), `sitemap.xml.ts missing ${route}`);
+  }
+  // /tools directory consolidates /gemini under /platforms while linking /asn, /guides, and /platforms
+  for (const route of ['/platforms', '/asn', '/guides']) {
+    assert.ok(toolsZh.includes(`href="${route}"`), `zh tools.html missing ${route}`);
+    assert.ok(toolsEn.includes(`href="/en${route}"`), `en tools.html missing /en${route}`);
   }
 
   for (const g of GUIDES) {

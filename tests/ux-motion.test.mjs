@@ -75,7 +75,7 @@ test('same-URL return-to-top reads motion preference again on each click', () =>
 test('section jump links stay static, resolve to sections and use native hash navigation', () => {
   const links = [...home.matchAll(/<a\b[^>]*class="secnav__link[^\"]*"[^>]*>/g)].map(([tag]) => tag);
   const targets = links.map((tag) => /href="#([^\"]+)"/.exec(tag)?.[1]);
-  assert.deepEqual(targets, ['ip-hero', 'scene-fit', 'score-factors', 'risk-tech', 'multi-geo', 'net-conn']);
+  assert.deepEqual(targets, ['ip-hero', 'scene-fit', 'score-factors', 'subnet-reputation', 'multi-geo', 'net-conn']);
   for (const [index, tag] of links.entries()) {
     assert.doesNotMatch(tag, /\bis-active\b|aria-current=/, 'static links must not claim a current section');
     assert.ok(home.includes(`id="${targets[index]}"`), `missing section ${targets[index]}`);

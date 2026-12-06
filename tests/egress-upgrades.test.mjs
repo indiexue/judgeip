@@ -358,7 +358,7 @@ test('P0/P1/P2 frontend contracts: global JudgeMask, per-site egress probes, loo
   assert.match(retentionJs, /egressAbortCtrl/);
 
   // SSR markup and CSS hooks
-  for (const marker of ['data-mask-kind', 'data-lookup-details', 'data-egress-split', 'scene-gauge__marker', 'risk-tile__penalty', 'mix-pill']) {
+  for (const marker of ['data-mask-kind', 'data-lookup-details', 'data-egress-split', 'scene-gauge__marker', 'env-fold', 'mix-pill']) {
     assert.ok(homeAstro.includes(marker), `Missing SSR marker: ${marker}`);
   }
   for (const selector of ['.mix-pill', '.micro-badge--conflict', '.lookup-details', '.scene-gauge__track', '.risk-tile.has-penalty', '.egress-card.is-mixed']) {

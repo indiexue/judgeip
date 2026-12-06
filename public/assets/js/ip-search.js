@@ -546,6 +546,10 @@
     for (var s = 0; s < selfPanels.length; s++) {
       selfPanels[s].hidden = !isSelfMode;
     }
+    var multiGeoEl = document.getElementById('multi-geo');
+    if (multiGeoEl && multiGeoEl.classList) {
+      multiGeoEl.classList.toggle('group--span2', !isSelfMode);
+    }
 
     var publicPanels = document.querySelectorAll('[data-public-panel]');
     for (var p = 0; p < publicPanels.length; p++) {
