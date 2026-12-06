@@ -1,5 +1,6 @@
 import { cachedUpstream } from './edge-cache';
 import { EMPTY_RANKINGS, lookupRankings, type IpRankings } from './ip-rankings';
+import { getAsnShieldStats, type AsnShieldSummary } from './asn-shield-stats';
 import { AI_UNSUPPORTED_REGIONS } from './scenario-profiles';
 import { recordLookupStat } from './site-stats';
 import { recordSourceStats, type SourceObservation } from './source-stats';
@@ -177,6 +178,8 @@ export interface HomeIpLookupResult extends IpRankings {
   geoConsensus?: GeoConsensusSummary | null;
   /* 各上游源耗时与状态明细，用于在流式完成后折叠展示「查询详情」 */
   sourceDetails?: LookupSourceEvent[];
+  /* 该 ASN 近 30 天 Cloudflare Turnstile 真实过盾率统计（匿名聚合，不存 IP） */
+  asnShield?: AsnShieldSummary | null;
   isp: string;
   org: string;
   asn: number | null;
@@ -1508,10 +1511,15 @@ async function runLookup(
     if (streamOpts?.onSource) {
       for (const ev of cachedSources) streamOpts.onSource(ev);
     }
+    const [cachedRankings, cachedAsnShield] = await Promise.all([
+      lookupRankings(cached.data, false),
+      getAsnShieldStats(cached.data.asn),
+    ]);
     return {
       ...cached.data,
       sourceDetails: cachedSources,
-      ...await lookupRankings(cached.data, false),
+      ...cachedRankings,
+      asnShield: cachedAsnShield,
       localTimeHm: formatLocalTime(cached.data.timezone),
     };
   }
@@ -2571,6 +2579,11 @@ async function runLookup(
     ],
   };
 
-  const [rankings] = await Promise.all([lookupRankings(result, true), recordLookupStat(result), recordSourceStats(result, sourceObs)]);
-  return { ...result, ...rankings };
+  const [rankings, asnShield] = await Promise.all([
+    lookupRankings(result, true),
+    getAsnShieldStats(result.asn),
+    recordLookupStat(result),
+    recordSourceStats(result, sourceObs),
+  ]);
+  return { ...result, ...rankings, asnShield };
 }

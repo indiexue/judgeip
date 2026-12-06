@@ -1021,6 +1021,7 @@
   }
 
   window.JudgeApplyReport = applyReportToDom;
+  window.JudgeRunLookup = runStreamQuery;
 
   function primeIdentityStrip(ip) {
     var clean = String(ip || '').trim();
@@ -1441,6 +1442,9 @@
     awaitingV4Pending = false;
     if (window.JudgeResolveSelfV4 === resolveSelfV4) {
       try { delete window.JudgeResolveSelfV4; } catch (e) { window.JudgeResolveSelfV4 = undefined; }
+    }
+    if (window.JudgeRunLookup === runStreamQuery) {
+      try { delete window.JudgeRunLookup; } catch (e) { window.JudgeRunLookup = undefined; }
     }
     if (elapsedTimer) {
       window.clearInterval(elapsedTimer);

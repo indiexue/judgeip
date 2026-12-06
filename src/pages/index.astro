@@ -92,7 +92,7 @@ const homeExtraLd = isSelf ? [buildFaqLd(HOME_FAQS, lang, homeUrl)] : [];
   includeWebApp={true}
   appFeatures={appFeatures}
   extraLd={homeExtraLd}
-  extraJs={isSelf ? ['/assets/js/probe.js', '/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/homenet.js'] : ['/assets/js/ip-search.js', '/assets/js/home-retention.js']}
+  extraJs={isSelf ? ['/assets/js/probe.js', '/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/home-live.js', '/assets/js/homenet.js'] : ['/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/home-live.js']}
 >
   <IpcxHomeContent info={info} isSelf={isSelf} queryValue={rawQuery && !errorMsg ? info.ip : rawQuery} errorMsg={errorMsg} bootLoading={!info.isBogon || isSelf} resolvingIp={awaitingV4} />
 </IpcxLayout>

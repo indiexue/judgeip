@@ -608,7 +608,10 @@
 
   function verify(card, run) {
     var body = 'mode=' + encodeURIComponent(card.mode) + '&token=' + encodeURIComponent(card.token)
-      + '&action=' + encodeURIComponent(card.action || '') + (window.I18N && I18N.lang === 'en' ? '&lang=en' : '');
+      + '&action=' + encodeURIComponent(card.action || '')
+      + '&interactive=' + (card.interactive ? '1' : '0')
+      + (card.ms !== null ? '&elapsed_ms=' + encodeURIComponent(String(card.ms)) : '')
+      + (window.I18N && I18N.lang === 'en' ? '&lang=en' : '');
 
     /* 凭据与来源页沿用 probe.js 的默认（不带 Cookie、no-referrer）：这个接口不看 Cookie，也用不着 Referer。
        同源检查（TurnstileProbe::sameOrigin）看的是 Origin——fetch 默认是 cors 模式，POST 照样带着本站的 Origin。

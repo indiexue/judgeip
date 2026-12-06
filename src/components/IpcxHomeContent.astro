@@ -4,6 +4,7 @@ import { getLang, localePath } from '../lib/i18n';
 import { formatDelta } from '../lib/score-rules';
 import { limitedNotice } from '../lib/lookup-en';
 import { HOME_FAQS } from '../lib/home-faq';
+import { TURNSTILE_WIDGETS } from '../lib/turnstile';
 
 const lang = getLang(Astro.locals);
 const t = (zh: string, en: string) => (lang === 'en' ? en : zh);
@@ -113,31 +114,72 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
     )}
   </div>
 
-  <form class="secnav__search" method="get" action={lp('/')} novalidate role="search" data-ip-search-form>
-    <input
-      class="secnav__input mono"
-      type="text"
-      name="ip"
-      value={queryValue}
-      data-mask-query
-      data-ip-search-input
-      placeholder={t('查任意 IPv4 / IPv6…', 'Check any IPv4 / IPv6…')}
-      inputmode="text"
-      enterkeyhint="search"
-      autocomplete="off"
-      autocapitalize="off"
-      spellcheck="false"
-      aria-label={t('要查询的 IP 地址', 'IP address to look up')}
-    />
-    <button class="secnav__submit" type="submit" data-ip-search-btn aria-label={t('查询', 'Look up')} title={t('查询', 'Look up')}>
-      <svg class="secnav__btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="8.8" cy="8.8" r="5.4"></circle>
-        <path d="m16.5 16.5-3.8-3.8"></path>
-      </svg>
-      <span class="secnav__btn-text">{t('查询中…', 'Querying…')}</span>
+  <div class="secnav__tools">
+    <button
+      class="radar-toggle"
+      type="button"
+      data-radar-toggle
+      aria-pressed="false"
+      aria-controls="live-radar-dock"
+      title={t('开启后自动监听本机出口变化，切代理节点无需刷新即可连续抓包评分并实时排榜', 'Watch your exit IP automatically as you switch proxy nodes — auto-score and rank live without refreshing')}
+    >
+      <span class="radar-toggle__dot" aria-hidden="true"></span>
+      <span class="radar-toggle__label" data-radar-toggle-label>{t('连拍选节点', 'Live Radar')}</span>
+      <span class="radar-toggle__count mono" data-radar-toggle-count hidden>0</span>
     </button>
-  </form>
+
+    <form class="secnav__search" method="get" action={lp('/')} novalidate role="search" data-ip-search-form>
+      <input
+        class="secnav__input mono"
+        type="text"
+        name="ip"
+        value={queryValue}
+        data-mask-query
+        data-ip-search-input
+        placeholder={t('查任意 IPv4 / IPv6…', 'Check any IPv4 / IPv6…')}
+        inputmode="text"
+        enterkeyhint="search"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label={t('要查询的 IP 地址', 'IP address to look up')}
+      />
+      <button class="secnav__submit" type="submit" data-ip-search-btn aria-label={t('查询', 'Look up')} title={t('查询', 'Look up')}>
+        <svg class="secnav__btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8.8" cy="8.8" r="5.4"></circle>
+          <path d="m16.5 16.5-3.8-3.8"></path>
+        </svg>
+        <span class="secnav__btn-text">{t('查询中…', 'Querying…')}</span>
+      </button>
+    </form>
+  </div>
 </div>
+
+<!-- 切节点连拍实时雷达面板（默认收起，点击「连拍选节点」展开；边切代理边自动抓包评分排榜） -->
+<section class="radar-dock" id="live-radar-dock" data-radar-dock hidden aria-live="polite">
+  <div class="radar-dock__head">
+    <div class="radar-dock__lead">
+      <span class="radar-dock__pulse" aria-hidden="true"></span>
+      <div class="radar-dock__titles">
+        <strong class="radar-dock__title">{t('切节点连拍雷达', 'Live Node Radar')}</strong>
+        <span class="radar-dock__status" data-radar-status>{t('监听出口变化中 · 切换代理节点自动抓包评分', 'Watching exit IP · switch proxy nodes to auto-score & rank')}</span>
+      </div>
+    </div>
+    <div class="radar-dock__actions">
+      <span class="radar-dock__cur mono" data-radar-current hidden></span>
+      <button type="button" class="foot-act" data-radar-probe>{t('立即探测', 'Probe now')}</button>
+      <button type="button" class="foot-act" data-radar-clear>{t('清空本次', 'Clear')}</button>
+      <button type="button" class="foot-act is-accent" data-radar-compare disabled>{t('一键对比', 'Compare')}</button>
+      <button type="button" class="foot-act" data-radar-stop>{t('停止连拍', 'Stop')}</button>
+    </div>
+  </div>
+  <div class="radar-dock__body">
+    <div class="radar-dock__empty" data-radar-empty>
+      {t('已锁定当前节点。现在直接在代理客户端（Clash / Surge / Sing-box 等）切换下一个节点，页面将在 2–3 秒内自动捕获新出口并完成评分排榜。', 'Current node locked. Switch to your next proxy node in Clash / Surge / Sing-box — new exits are captured, scored, and ranked automatically within 2–3s.')}
+    </div>
+    <div class="radar-dock__grid" data-radar-list hidden></div>
+  </div>
+</section>
 
 <p class="notice notice--top" role="alert" data-search-error hidden={!errorMsg}>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -407,6 +449,64 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
           <span data-rank="note">{t('近 30 天已评分 IP · 同分并列', 'Scored IPs in the last 30 days · ties share a rank')}</span>
           <a href={lp('/scoring') + '#rankings'}>{t('统计口径', 'Method')}</a>
         </p>
+      </div>
+
+      <!-- CF 真盾实测 + ASN 30 天历史过盾率 -->
+      <div
+        class="hero-shield"
+        data-hero-shield
+        data-sitekey={TURNSTILE_WIDGETS.mg.sitekey}
+        data-action={TURNSTILE_WIDGETS.mg.action}
+        data-endpoint="/cloudflare/turnstile"
+        data-stats-endpoint="/api/shield-stats"
+        data-cf-page={lp('/cloudflare')}
+        hidden={info.isBogon || (!isSelf && !info.asnShield)}
+      >
+        <div class="hero-shield__head">
+          <span class="hero-shield__label">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M8 1.6 13.5 3.8v3.9c0 3.2-2.2 5.7-5.5 6.7-3.3-1-5.5-3.5-5.5-6.7V3.8L8 1.6Z" stroke-linejoin="round"></path>
+              <path d="m5.8 8 1.5 1.5 3-3.1" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <span>{t('CF 真盾实测', 'Live CF Shield')}</span>
+          </span>
+          <div class="hero-shield__ctrl" data-shield-ctrl>
+            {isSelf && (
+              <button type="button" class="shield-btn" data-shield-run>
+                {t('测是否弹盾', 'Run Challenge')}
+              </button>
+            )}
+            <a class="hero-shield__detail" href={lp('/cloudflare')} title={t('打开双模式 Turnstile 完整测试页', 'Open full dual-mode Turnstile test')}>
+              {t('双模式 ›', 'Details ›')}
+            </a>
+          </div>
+        </div>
+        <div class="hero-shield__verdict" data-shield-verdict hidden></div>
+        <div class="hero-shield__mount" data-shield-mount hidden></div>
+        <div class="hero-shield__asn" data-shield-asn>
+          {info.asnShield && info.asnShield.silentRate !== null ? (
+            <div class="shield-asn">
+              <div class="shield-asn__meta">
+                <span>{t(`AS${info.asnShield.asn} 30天无感过盾率`, `AS${info.asnShield.asn} 30d silent pass`)}</span>
+                <span class="mono">
+                  <strong>{info.asnShield.silentRate.toFixed(1)}%</strong>
+                  {` (${info.asnShield.total} ${t('次实测', 'runs')}${info.asnShield.avgMs ? ` · ${info.asnShield.avgMs} ms` : ''})`}
+                </span>
+              </div>
+              <div class="shield-asn__track" aria-hidden="true">
+                <span class="shield-asn__fill" style={`width:${Math.max(4, Math.min(100, info.asnShield.silentRate))}%`}></span>
+              </div>
+            </div>
+          ) : info.asnShield && info.asnShield.total > 0 ? (
+            <span class="shield-asn__hint">
+              {t(`AS${info.asnShield.asn} 历史过盾样本积累中（${info.asnShield.total}/3 次）`, `AS${info.asnShield.asn} pass-rate samples collecting (${info.asnShield.total}/3)`)}
+            </span>
+          ) : (
+            <span class="shield-asn__hint">
+              {t('真实 Cloudflare Turnstile 托管质询，3 秒测当前节点是否弹五秒盾', 'Real Cloudflare Turnstile Managed challenge — see in 3s if this exit triggers a challenge')}
+            </span>
+          )}
+        </div>
       </div>
     </div>
 

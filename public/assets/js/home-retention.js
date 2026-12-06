@@ -173,9 +173,11 @@
     if (info.version === 4 && typeof info.score !== 'number') return;
     var list = readHistory();
     var existingNote = '';
+    var existingShield = null;
     var filtered = list.filter(function (item) {
       if (item.ip === info.ip) {
         existingNote = item.note || '';
+        existingShield = item.shield || null;
         return false;
       }
       return true;
@@ -192,6 +194,7 @@
       isNative: info.isNative === true ? true : info.isNative === false ? false : null,
       subnetNeighbors: typeof info.subnetNeighbors === 'number' ? info.subnetNeighbors : null,
       sceneScores: extractSceneScores(info),
+      shield: existingShield,
       note: existingNote,
       t: Date.now()
     });
@@ -305,6 +308,14 @@
       var topBadge = topWinnerIps[item.ip] && scored.length >= 2
         ? '<span class="ip-hist__crown mono">' + T('优选', 'TOP') + '</span>'
         : '';
+      var shieldBadge = '';
+      if (item.shield && item.shield.status === 'silent') {
+        shieldBadge = '<span class="tag tag--ok mono">' + T('秒过', 'CF Pass') + (item.shield.ms ? ' ' + item.shield.ms + 'ms' : '') + '</span>';
+      } else if (item.shield && item.shield.status === 'interactive') {
+        shieldBadge = '<span class="tag tag--warn">' + T('需点选', 'CF Click') + '</span>';
+      } else if (item.shield && item.shield.status === 'blocked') {
+        shieldBadge = '<span class="tag tag--leak">' + T('被拦盾', 'CF Block') + '</span>';
+      }
       var noteHtml = item.note
         ? '<span class="ip-hist__note">' + esc(item.note) + '</span>'
         : '<span class="ip-hist__note is-empty">' + T('添加备注', 'Add note') + '</span>';
@@ -316,6 +327,7 @@
           '<a class="ip-hist__ip mono" data-mask-kind="ip" href="' + lp('/?ip=' + encodeURIComponent(item.ip)) + '">' + esc(item.ip) + '</a>' +
           '<span class="tag tag--' + tone + '">' + esc(scoreStr) + '</span>' +
           topBadge +
+          shieldBadge +
           '<span class="ip-hist__meta dim">' + esc(item.countryCode || item.countryZh || '—') + ' · ' + esc(item.asnCode) + ' · ' + esc(item.ipTypeLabel) + '</span>' +
           '<button type="button" class="ip-hist__note-btn" data-hist-edit-note="' + esc(item.ip) + '" title="' + T('点击编辑备注标签（如：美西家宽A）', 'Edit note tag') + '">' + noteHtml + '</button>' +
           '<a class="ip-hist__receipt" href="' + lp('/card?ip=' + encodeURIComponent(item.ip) + '&mask=1') + '" title="' + T('生成该节点的验货单', 'Open Audit Receipt') + '">' + T('验货单', 'Receipt') + '</a>' +
@@ -1241,6 +1253,25 @@
   };
   window.addEventListener('judgeip:manual-refresh', onManualRefresh);
 
+  var onShieldResult = function (ev) {
+    var d = ev && ev.detail;
+    if (!d || !d.ip || !d.status) return;
+    var list = readHistory();
+    var touched = false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].ip === d.ip) {
+        list[i].shield = { status: d.status, ms: typeof d.ms === 'number' ? d.ms : null };
+        touched = true;
+        break;
+      }
+    }
+    if (touched) {
+      writeHistory(list);
+      renderHistoryPanel();
+    }
+  };
+  window.addEventListener('judgeip:shield-result', onShieldResult);
+
   var onMaskChange = function () {
     applyMask(document.getElementById('ip-history-panel'));
     applyMask(document.getElementById('env-consistency'));
@@ -1264,6 +1295,7 @@
     window.removeEventListener('judgeip:report', onReport);
     window.removeEventListener('judgeip:manual-refresh', onManualRefresh);
     window.removeEventListener('judgeip:mask-change', onMaskChange);
+    window.removeEventListener('judgeip:shield-result', onShieldResult);
     document.removeEventListener('judgeip:before-swap', onBeforeSwap);
   };
   document.addEventListener('judgeip:before-swap', onBeforeSwap);

@@ -12,6 +12,7 @@ function computeAssetVersion() {
     'public/assets/js/homenet.js',
     'public/assets/js/spa.js',
     'public/assets/js/home-retention.js',
+    'public/assets/js/home-live.js',
   ]) {
     try {
       hash.update(readFileSync(new URL(`./${rel}`, import.meta.url)));

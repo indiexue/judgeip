@@ -1,4 +1,5 @@
 import type { EdgeEnv } from './edge-env';
+import { extractRequestAsn, getAsnShieldStats, recordAsnShieldOutcome } from './asn-shield-stats.ts';
 
 export const TURNSTILE_WIDGETS = {
   mg: { sitekey: '0x4AAAAAAGKTUfiotw71uea9', action: 'cf-test-mg', secret: 'TURNSTILE_SECRET_KEY_MANAGED' },
@@ -63,6 +64,23 @@ export async function verifyTurnstile(request: Request, env: EdgeEnv): Promise<R
         : !data.success ? (en ? 'Cloudflare rejected this token. Reset the widget and try again.' : 'Cloudflare 未接受此令牌，请重置后重试。')
           : !hostnameOk ? (en ? 'The token hostname does not match this site' : '令牌所属域名与本站不一致')
             : (en ? 'The token action does not match this mode' : '令牌动作与此模式不一致');
+
+    /* 仅当 Cloudflare siteverify 真实核验通过且边缘提供了 ASN 时，才记入按 ASN 聚合的 30 天过盾统计（不存 IP）。 */
+    let asnShield = null;
+    if (pass && env.RANKINGS_DB) {
+      const asn = extractRequestAsn(request);
+      if (asn) {
+        const interactive = body.interactive === true || body.interactive === '1' || body.interactive === 'true';
+        const rawElapsed = Number(body.elapsed_ms);
+        const elapsedMs = Number.isFinite(rawElapsed) && rawElapsed > 0 ? rawElapsed : null;
+        await recordAsnShieldOutcome(
+          { asn, outcome: interactive ? 'interactive_pass' : 'silent_pass', elapsedMs },
+          env.RANKINGS_DB,
+        );
+        asnShield = await getAsnShieldStats(asn, env.RANKINGS_DB);
+      }
+    }
+
     return reply({
       ok: true, pass, success: data.success, message, verify_ms: Date.now() - started,
       hostname: actualHostname, hostname_expected: host, hostname_ok: hostnameOk,
@@ -70,6 +88,7 @@ export async function verifyTurnstile(request: Request, env: EdgeEnv): Promise<R
       challenge_ts: typeof data.challenge_ts === 'string' ? data.challenge_ts : '',
       cdata: typeof data.cdata === 'string' ? data.cdata : '', error_codes: errors,
       metadata: data.metadata || null,
+      ...(asnShield ? { asn_shield: asnShield } : {}),
     });
   } catch {
     return fail('verify_unavailable', '复核未完成，请稍后重试', 'Verification did not complete; try again later', 502);

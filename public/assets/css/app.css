@@ -1681,6 +1681,7 @@ main:focus {
 .hero-box.is-loading .spectrum__note,
 .hero-box.is-loading .hero-reasons,
 .hero-box.is-loading .hero-rankings,
+.hero-box.is-loading .hero-shield,
 .hero-box.is-loading .hero-meta,
 .hero-box.is-loading .lookup-details,
 .hero-box.is-loading .hero-env-alert,
@@ -1691,6 +1692,7 @@ main:focus {
 :root.has-js .hero-box.is-boot-loading .spectrum__note,
 :root.has-js .hero-box.is-boot-loading .hero-reasons,
 :root.has-js .hero-box.is-boot-loading .hero-rankings,
+:root.has-js .hero-box.is-boot-loading .hero-shield,
 :root.has-js .hero-box.is-boot-loading .hero-meta,
 :root.has-js .hero-box.is-boot-loading .lookup-details,
 :root.has-js .hero-box.is-boot-loading .hero-env-alert {
@@ -5842,5 +5844,501 @@ main:focus {
 @media (max-width: 760px) {
   .ip-top-picker {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   #1 Live Node Radar (切节点连拍) & #2 Live CF Shield on Homepage (真盾实测)
+   ========================================================================== */
+
+.secnav__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  flex: 0 1 auto;
+}
+
+.secnav__tools .secnav__search {
+  margin-inline-start: 0;
+  flex: 0 1 256px;
+}
+
+.radar-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--field-radius);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.radar-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.radar-toggle.is-active {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--ok) 48%, var(--border));
+}
+
+.radar-toggle__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-mute);
+  flex-shrink: 0;
+}
+
+.radar-toggle.is-active .radar-toggle__dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent);
+  animation: radarPulse 1.6s ease-in-out infinite;
+}
+
+.radar-toggle__count {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-text);
+}
+
+.radar-toggle.is-active .radar-toggle__count {
+  background: color-mix(in srgb, var(--ok) 18%, transparent);
+  color: var(--ok);
+}
+
+@keyframes radarPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.7; }
+}
+
+.radar-dock {
+  margin-block-end: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-top: 2.5px solid var(--accent);
+  border-radius: var(--card-radius);
+  overflow: hidden;
+}
+
+.radar-dock[hidden] {
+  display: none;
+}
+
+.radar-dock.is-live {
+  border-top-color: var(--ok);
+}
+
+.radar-dock__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 11px 16px;
+  background: var(--box-head);
+  border-bottom: 1px solid var(--border);
+}
+
+.radar-dock__lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.radar-dock__pulse {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--text-mute);
+  flex-shrink: 0;
+}
+
+.radar-dock.is-live .radar-dock__pulse {
+  background: var(--ok);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 22%, transparent);
+  animation: radarPulse 1.6s ease-in-out infinite;
+}
+
+.radar-dock__titles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.radar-dock__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.radar-dock__status {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.radar-dock__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.radar-dock__cur {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.radar-dock__body {
+  padding: 12px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.radar-dock__empty {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  line-height: 1.55;
+  padding: 8px 11px;
+  background: var(--box-head);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--card-radius);
+}
+
+.radar-dock__empty[hidden],
+.radar-dock__grid[hidden] {
+  display: none;
+}
+
+.radar-dock__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.radar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.radar-card.is-winner {
+  border-color: color-mix(in srgb, var(--ok) 48%, var(--border));
+  border-top: 2px solid var(--ok);
+  background: color-mix(in srgb, var(--ok) 4%, var(--surface));
+}
+
+.radar-card.is-current {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.radar-card.is-probing {
+  border-style: dashed;
+}
+
+.radar-card__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.radar-card__rank {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.radar-card.is-winner .radar-card__rank {
+  color: var(--ok);
+}
+
+.radar-card__live {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent-text);
+  background: var(--tag-ai-bg);
+}
+
+.radar-card__top .tag {
+  margin-inline-start: auto;
+}
+
+.radar-card__iprow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.radar-card__ip {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.radar-card__ip:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.radar-card__meta {
+  font-size: 11.5px;
+  color: var(--text-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radar-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.radar-card__note {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radar-card__note.is-empty {
+  color: var(--text-mute);
+}
+
+.radar-card__note:hover {
+  color: var(--accent-text);
+}
+
+.radar-card__link {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.radar-card__link:hover {
+  text-decoration: underline;
+}
+
+/* ── Homepage Live CF Shield + ASN 30d Pass Rate (.hero-shield) ── */
+.hero-shield {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hero-shield[hidden] {
+  display: none;
+}
+
+.hero-shield__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hero-shield__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.hero-shield__label svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.hero-shield__ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shield-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 25px;
+  padding: 0 9px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.shield-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-color: var(--accent);
+}
+
+.shield-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.hero-shield__detail {
+  font-size: 11.5px;
+  color: var(--text-mute);
+  text-decoration: none;
+}
+
+.hero-shield__detail:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.hero-shield__verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 12px;
+}
+
+.hero-shield__verdict[hidden],
+.hero-shield__mount[hidden] {
+  display: none;
+}
+
+.hero-shield__note {
+  color: var(--text-dim);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.hero-shield__mount {
+  padding: 4px 0 2px;
+}
+
+.shield-asn {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.shield-asn__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.shield-asn__meta strong {
+  color: var(--text);
+}
+
+.shield-asn__track {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.shield-asn__fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--ok);
+}
+
+.shield-asn__fill.is-warn {
+  background: var(--warn);
+}
+
+.shield-asn__fill.is-bad {
+  background: var(--leak);
+}
+
+.shield-asn__hint {
+  font-size: 11.5px;
+  color: var(--text-mute);
+  line-height: 1.45;
+}
+
+@media (max-width: 860px) {
+  .radar-dock__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .secnav__tools {
+    flex: 1 1 100%;
+    margin-inline-start: 0;
+  }
+  .secnav__tools .secnav__search {
+    flex: 1 1 auto;
+  }
+  .radar-dock__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-toggle.is-active .radar-toggle__dot,
+  .radar-dock.is-live .radar-dock__pulse {
+    animation: none;
   }
 }
