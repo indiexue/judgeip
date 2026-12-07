@@ -1,0 +1,979 @@
+/* ==========================================================================
+   JudgeIP — Liquid Glass Theme (third theme alongside Light & Dark)
+   Faithful to bilalgursen/liquid-glass (https://liquidglass.onemorethink.dev)
+   Scoped 100% under [data-theme="liquidglass"] so Light and Dark modes stay
+   completely untouched with zero style or performance overhead.
+   ========================================================================== */
+
+:root[data-theme="liquidglass"] {
+  --bg: #e7effc;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-2: rgba(255, 255, 255, 0.46);
+  --box-head: rgba(255, 255, 255, 0.44);
+  --tabs-bg: rgba(255, 255, 255, 0.48);
+  --border: rgba(255, 255, 255, 0.76);
+  --border-soft: rgba(15, 23, 42, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.9);
+  --verdict-border: rgba(255, 255, 255, 0.84);
+  --line: rgba(15, 23, 42, 0.09);
+  --line-strong: rgba(15, 23, 42, 0.16);
+  --ink: #1d1d1f;
+  --ink-soft: #464a54;
+  --ink-muted: #6e6e75;
+  --text: #1d1d1f;
+  --text-dim: #464a54;
+  --text-mute: #6e6e75;
+  --accent: #3291ff;
+  --accent-soft: rgba(50, 145, 255, 0.14);
+  --accent-action: #007aff;
+  --accent-solid-hover: #0066dc;
+  --accent-text: #0066dc;
+  --accent-contrast: #ffffff;
+  --brand-dot: #3291ff;
+  --ink-bar: rgba(24, 30, 48, 0.82);
+  --ink-text: #f8fafc;
+  --ink-dim: rgba(226, 232, 240, 0.78);
+  --ink-border: rgba(255, 255, 255, 0.16);
+  --ok: #0d9f6e;
+  --warn: #d97706;
+  --leak: #dc2626;
+  --ring: rgba(50, 145, 255, 0.32);
+  --scrim: rgba(15, 23, 42, 0.32);
+  --card-radius: 24px;
+  --field-radius: 9999px;
+  --lg-card-shadow: 0 16.5px 36px rgba(15, 23, 42, 0.08), 0 26.4px 55.9px rgba(15, 23, 42, 0.06);
+  --lg-btn-shadow: 0 6px 18px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --lg-rim: inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+}
+
+/* ── Ambient luminous mesh behind the page (pure fixed radial gradients, zero scroll repaint / zero blur filter) ── */
+[data-theme="liquidglass"] body {
+  background-color: #e4eeff;
+  color: var(--text);
+}
+
+[data-theme="liquidglass"] .wrap,
+[data-theme="liquidglass"] .navbar,
+[data-theme="liquidglass"] .foot {
+  position: relative;
+  z-index: 2;
+}
+
+.lg-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
+  background:
+    radial-gradient(56% 48% at 12% 8%, rgba(50, 145, 255, 0.36) 0%, rgba(56, 189, 248, 0.14) 42%, rgba(50, 145, 255, 0) 72%),
+    radial-gradient(52% 46% at 88% 12%, rgba(139, 92, 246, 0.32) 0%, rgba(99, 102, 241, 0.12) 44%, rgba(129, 140, 248, 0) 72%),
+    radial-gradient(56% 52% at 76% 84%, rgba(14, 165, 233, 0.30) 0%, rgba(52, 211, 153, 0.10) 44%, rgba(56, 189, 248, 0) 70%),
+    radial-gradient(46% 44% at 16% 84%, rgba(244, 114, 182, 0.22) 0%, rgba(168, 85, 247, 0.08) 44%, rgba(244, 114, 182, 0) 68%),
+    linear-gradient(145deg, #dce9ff 0%, #eef3ff 38%, #e4f4ff 70%, #f3e8ff 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-ambient {
+    transform: none;
+  }
+}
+
+/* ── Floating Glass Navbar + GlassTabs Navigation ── */
+[data-theme="liquidglass"] .navbar {
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 10px 14px 4px;
+}
+
+[data-theme="liquidglass"] .navbar__inner {
+  max-width: 1180px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(18px) saturate(1.65);
+  -webkit-backdrop-filter: blur(18px) saturate(1.65);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), var(--lg-rim);
+}
+
+[data-theme="liquidglass"] .nav {
+  background: rgba(15, 23, 42, 0.055);
+  padding: 4px;
+  border-radius: 999px;
+  gap: 3px;
+}
+
+[data-theme="liquidglass"] .nav__item {
+  height: 36px;
+  border-radius: 999px;
+  padding: 0 14px;
+  color: var(--text-dim);
+  position: relative;
+  z-index: 2;
+}
+
+[data-theme="liquidglass"] .nav__item::before,
+[data-theme="liquidglass"] .nav__item::after {
+  display: none;
+  content: none;
+}
+
+[data-theme="liquidglass"] .nav__item:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+[data-theme="liquidglass"] .nav__item.is-active,
+[data-theme="liquidglass"] .nav__item[aria-current="page"] {
+  color: #0f172a;
+  font-weight: 650;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="liquidglass"] [data-glass-moving] .nav__item.is-active,
+[data-theme="liquidglass"] [data-glass-moving] .nav__item[aria-current="page"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-theme="liquidglass"] .navbar__actions {
+  gap: 8px;
+}
+
+/* ── 3-Way Theme Switcher in Liquid Glass (GlassTabs) ── */
+[data-theme="liquidglass"] .theme-switcher {
+  background: rgba(15, 23, 42, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 999px;
+  padding: 3px;
+}
+
+[data-theme="liquidglass"] .theme-switcher__btn {
+  border-radius: 999px;
+  position: relative;
+  z-index: 2;
+}
+
+[data-theme="liquidglass"] .theme-switcher__btn.is-active {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0066dc;
+  box-shadow: 0 2px 8px rgba(50, 145, 255, 0.22);
+}
+
+[data-theme="liquidglass"] [data-glass-moving] .theme-switcher__btn.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ── Section Jump Bar, GlassTabs & GlassInput Search ── */
+[data-theme="liquidglass"] .secnav {
+  border-bottom: 0;
+  padding: 6px 0 14px;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+[data-theme="liquidglass"] .secnav__links {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 3px;
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06), inset 0 1px 2px rgba(15, 23, 42, 0.04), var(--lg-rim);
+}
+
+[data-theme="liquidglass"] .secnav__link {
+  border-radius: 999px;
+  height: 30px;
+  padding-inline: 9px;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--text-dim);
+  position: relative;
+  z-index: 2;
+}
+
+[data-theme="liquidglass"] .secnav__link:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.48);
+}
+
+[data-theme="liquidglass"] .secnav__link.is-active,
+[data-theme="liquidglass"] .secnav__link[data-lg-active="true"] {
+  color: #0f172a;
+  font-weight: 650;
+  background: rgba(255, 255, 255, 0.94);
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="liquidglass"] .secnav__link.is-active svg,
+[data-theme="liquidglass"] .secnav__link[data-lg-active="true"] svg {
+  opacity: 0.95;
+}
+
+[data-theme="liquidglass"] [data-glass-moving] .secnav__link.is-active,
+[data-theme="liquidglass"] [data-glass-moving] .secnav__link[data-lg-active="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-theme="liquidglass"] .secnav__tools {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  min-width: 0;
+}
+
+[data-theme="liquidglass"] .secnav__tools .radar-toggle {
+  height: 36px;
+  padding: 0 11px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+[data-theme="liquidglass"] .secnav__tools .secnav__search {
+  flex: 0 1 236px;
+  min-width: 165px;
+  gap: 6px;
+}
+
+[data-theme="liquidglass"] .secnav__search {
+  gap: 6px;
+}
+
+[data-theme="liquidglass"] .secnav__input,
+[data-theme="liquidglass"] .query input,
+[data-theme="liquidglass"] .query__input,
+[data-theme="liquidglass"] .tools-filter__input,
+[data-theme="liquidglass"] .asndir__input,
+[data-theme="liquidglass"] .splitcustom__input,
+[data-theme="liquidglass"] input[type="text"]:not(.cmdk-input),
+[data-theme="liquidglass"] input[type="search"]:not(.cmdk-input),
+[data-theme="liquidglass"] textarea,
+[data-theme="liquidglass"] select {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  color: var(--text);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="liquidglass"] textarea,
+[data-theme="liquidglass"] .batch-textarea {
+  border-radius: 20px;
+}
+
+[data-theme="liquidglass"] .tools-filter__input,
+[data-theme="liquidglass"] .asndir__input,
+[data-theme="liquidglass"] .splitcustom__input,
+[data-theme="liquidglass"] .query__input {
+  padding-inline: 16px;
+}
+
+[data-theme="liquidglass"] .query__line {
+  gap: 8px;
+}
+
+[data-theme="liquidglass"] .secnav__input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding-inline: 13px;
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="liquidglass"] .secnav__input:focus,
+[data-theme="liquidglass"] .query input:focus,
+[data-theme="liquidglass"] input[type="text"]:focus,
+[data-theme="liquidglass"] textarea:focus,
+[data-theme="liquidglass"] select:focus {
+  border-color: rgba(50, 145, 255, 0.65);
+  box-shadow: 0 0 0 3px rgba(50, 145, 255, 0.22), 0 6px 20px rgba(50, 145, 255, 0.14);
+}
+
+[data-theme="liquidglass"] .secnav__submit {
+  height: 36px;
+  min-width: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: #3291ff;
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(50, 145, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+@media (max-width: 960px) {
+  [data-theme="liquidglass"] .secnav {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  [data-theme="liquidglass"] .secnav__links {
+    flex: 1 1 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  [data-theme="liquidglass"] .secnav__links::-webkit-scrollbar {
+    display: none;
+  }
+  [data-theme="liquidglass"] .secnav__tools {
+    flex: 1 1 100%;
+    margin-inline-start: 0;
+    justify-content: space-between;
+  }
+  [data-theme="liquidglass"] .secnav__tools .secnav__search {
+    flex: 1 1 auto;
+  }
+}
+
+/* ── Section Headings & Tools Directory Filter Bar (GlassTabs) ── */
+[data-theme="liquidglass"] .group {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-theme="liquidglass"] .group__title {
+  margin: 4px 6px 10px;
+  color: #1e293b;
+  letter-spacing: -0.01em;
+}
+
+[data-theme="liquidglass"] .group__lede {
+  margin-inline: 6px;
+  color: var(--text-dim);
+}
+
+[data-theme="liquidglass"] .tools-filter {
+  gap: 10px 12px;
+  margin-block-end: 20px;
+}
+
+[data-theme="liquidglass"] .tools-filter__count {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+[data-theme="liquidglass"] .tools-filter__categories,
+[data-theme="liquidglass"] .tabs,
+[data-theme="liquidglass"] .guides-tabs,
+[data-theme="liquidglass"] .asndir__tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  border-radius: 999px;
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06), var(--lg-rim);
+}
+
+[data-theme="liquidglass"] .tools-filter__categories {
+  grid-column: 1 / -1;
+}
+
+[data-theme="liquidglass"] .tabs {
+  display: flex;
+  width: 100%;
+}
+
+[data-theme="liquidglass"] .tools-filter__categories button,
+[data-theme="liquidglass"] .tabs__item,
+[data-theme="liquidglass"] .guides-tab,
+[data-theme="liquidglass"] .asndir__tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+  transition: color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+[data-theme="liquidglass"] .tools-filter__categories button:hover,
+[data-theme="liquidglass"] .tabs__item:hover,
+[data-theme="liquidglass"] .guides-tab:hover,
+[data-theme="liquidglass"] .asndir__tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+[data-theme="liquidglass"] .tools-filter__categories button[aria-pressed="true"],
+[data-theme="liquidglass"] .tabs__item.is-active,
+[data-theme="liquidglass"] .guides-tab.is-active,
+[data-theme="liquidglass"] .asndir__tab.is-active {
+  color: #0066dc;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.09);
+}
+
+[data-theme="liquidglass"] [data-glass-moving] button[aria-pressed="true"],
+[data-theme="liquidglass"] [data-glass-moving] .tabs__item.is-active,
+[data-theme="liquidglass"] [data-glass-moving] .guides-tab.is-active,
+[data-theme="liquidglass"] [data-glass-moving] .asndir__tab.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-theme="liquidglass"] .tabs__item.is-active .tabs__tag {
+  background: rgba(50, 145, 255, 0.14);
+  color: #0066dc;
+}
+
+[data-theme="liquidglass"] .tools-filter__reset {
+  justify-self: start;
+  height: 32px;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* ── GlassCard: Hero, Panels, Rows, Tables, Codeblocks, Subpage Cards ──
+   Cards sit over the already-smooth pastel mesh, so crisp translucent fills + specular
+   hairline rims deliver the exact frosted glass look while keeping scrolling at 60/120fps
+   without full-width Retina backdrop-filter readbacks every scroll frame. */
+[data-theme="liquidglass"] .hero-box,
+[data-theme="liquidglass"] .panel,
+[data-theme="liquidglass"] .rows:not(.rows--flush),
+[data-theme="liquidglass"] .tablewrap:not(.tablewrap--flush),
+[data-theme="liquidglass"] .radar-dock,
+[data-theme="liquidglass"] .card,
+[data-theme="liquidglass"] .codeblock,
+[data-theme="liquidglass"] .whois-card,
+[data-theme="liquidglass"] .mtrcard,
+[data-theme="liquidglass"] .tscard,
+[data-theme="liquidglass"] .pricing-plan,
+[data-theme="liquidglass"] .pricing-guide,
+[data-theme="liquidglass"] .spd-stage,
+[data-theme="liquidglass"] .spd-chart-wrap,
+[data-theme="liquidglass"] .guide-box,
+[data-theme="liquidglass"] .asn-card,
+[data-theme="liquidglass"] .contact-card,
+[data-theme="liquidglass"] .contact-strip,
+[data-theme="liquidglass"] .tools-filter__empty {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 24px;
+  box-shadow: var(--lg-card-shadow), var(--lg-rim);
+}
+
+[data-theme="liquidglass"] .rows--flush,
+[data-theme="liquidglass"] .tablewrap--flush {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-theme="liquidglass"] .toollist__item {
+  border-right-color: rgba(15, 23, 42, 0.065);
+  border-bottom-color: rgba(15, 23, 42, 0.065);
+}
+
+[data-theme="liquidglass"] .toollist__item:hover {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="liquidglass"] .toollist__item:hover .toollist__name {
+  color: var(--accent-text);
+}
+
+[data-theme="liquidglass"] .verdict,
+[data-theme="liquidglass"] .fixnote,
+[data-theme="liquidglass"] .notice {
+  border-radius: 20px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06), var(--lg-rim);
+}
+
+[data-theme="liquidglass"] .verdict:not(.is-good):not(.is-warn):not(.is-bad),
+[data-theme="liquidglass"] .notice {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="liquidglass"] .verdict.is-good {
+  background: rgba(236, 253, 245, 0.84);
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+[data-theme="liquidglass"] .verdict.is-warn,
+[data-theme="liquidglass"] .fixnote {
+  background: rgba(255, 251, 235, 0.86);
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+[data-theme="liquidglass"] .verdict.is-bad {
+  background: rgba(254, 242, 242, 0.86);
+  border-color: rgba(239, 68, 68, 0.34);
+}
+
+[data-theme="liquidglass"] .hero-box__top {
+  background: linear-gradient(135deg, rgba(20, 28, 48, 0.9) 0%, rgba(30, 48, 86, 0.86) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 23px 23px 0 0;
+}
+
+[data-theme="liquidglass"] .panel__head,
+[data-theme="liquidglass"] .radar-dock__head,
+[data-theme="liquidglass"] .mtrcard__head,
+[data-theme="liquidglass"] .pricing-plan__head,
+[data-theme="liquidglass"] .hero-box__foot {
+  background: rgba(255, 255, 255, 0.38);
+  border-color: rgba(15, 23, 42, 0.075);
+}
+
+[data-theme="liquidglass"] .panel__head,
+[data-theme="liquidglass"] .radar-dock__head,
+[data-theme="liquidglass"] .mtrcard__head,
+[data-theme="liquidglass"] .pricing-plan__head {
+  border-radius: 23px 23px 0 0;
+}
+
+[data-theme="liquidglass"] .hero-box__foot {
+  border-radius: 0 0 23px 23px;
+  gap: 10px 12px;
+}
+
+[data-theme="liquidglass"] .hero-box__tools {
+  gap: 9px;
+}
+
+/* ── Inner Cards (nested translucent surfaces, no redundant nested backdrop-filter) ── */
+[data-theme="liquidglass"] .ip-top-card,
+[data-theme="liquidglass"] .radar-card,
+[data-theme="liquidglass"] .scene-card,
+[data-theme="liquidglass"] .egress-card,
+[data-theme="liquidglass"] .tool-card,
+[data-theme="liquidglass"] .guide-card,
+[data-theme="liquidglass"] .platform-card,
+[data-theme="liquidglass"] .hero-kpi,
+[data-theme="liquidglass"] .env-item,
+[data-theme="liquidglass"] .radar-dock__empty,
+[data-theme="liquidglass"] .stat-card,
+[data-theme="liquidglass"] .stsum__item,
+[data-theme="liquidglass"] .quick-card,
+[data-theme="liquidglass"] .risk-tile,
+[data-theme="liquidglass"] .conntile,
+[data-theme="liquidglass"] .exitlat__item,
+[data-theme="liquidglass"] .asn-fact,
+[data-theme="liquidglass"] .asn-scene,
+[data-theme="liquidglass"] .asn-fidelity,
+[data-theme="liquidglass"] .asn-sibling,
+[data-theme="liquidglass"] .pricing-card,
+[data-theme="liquidglass"] .pricing-tip,
+[data-theme="liquidglass"] .spd-fit-card,
+[data-theme="liquidglass"] .prose__note {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+[data-theme="liquidglass"] .ip-top-card:hover,
+[data-theme="liquidglass"] .radar-card:hover,
+[data-theme="liquidglass"] .tool-card:hover,
+[data-theme="liquidglass"] .guide-card:hover,
+[data-theme="liquidglass"] .quick-card:hover,
+[data-theme="liquidglass"] .pricing-card:hover,
+[data-theme="liquidglass"] .asn-sibling:hover {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(50, 145, 255, 0.45);
+}
+
+[data-theme="liquidglass"] .ip-top-card {
+  border-top: 2px solid #3291ff;
+}
+
+[data-theme="liquidglass"] .radar-card.is-winner {
+  border-top: 2px solid var(--ok);
+  background: rgba(236, 253, 245, 0.68);
+}
+
+/* ── GlassButton (Clear & Tinted pills, >=8px spacing per layout.md) ── */
+[data-theme="liquidglass"] .foot-act,
+[data-theme="liquidglass"] .radar-toggle,
+[data-theme="liquidglass"] .shield-btn,
+[data-theme="liquidglass"] .cmdk-trigger,
+[data-theme="liquidglass"] .lang-switch,
+[data-theme="liquidglass"] .hero-box__cli,
+[data-theme="liquidglass"] .ip-hist__receipt,
+[data-theme="liquidglass"] .ip-hist__note-btn,
+[data-theme="liquidglass"] .btn,
+[data-theme="liquidglass"] .foot__contact-copy,
+[data-theme="liquidglass"] .navbar__toggle,
+[data-theme="liquidglass"] .probe__run--ghost,
+[data-theme="liquidglass"] .copy,
+[data-theme="liquidglass"] .mtrcopy,
+[data-theme="liquidglass"] .connhead__btn,
+[data-theme="liquidglass"] .conntile__toggle,
+[data-theme="liquidglass"] .dnsc-btn-ghost,
+[data-theme="liquidglass"] .spd-btn-ghost,
+[data-theme="liquidglass"] .vc-btn-ghost,
+[data-theme="liquidglass"] .tools-filter__reset,
+[data-theme="liquidglass"] .history__clear,
+[data-theme="liquidglass"] .status__refresh,
+[data-theme="liquidglass"] .svcmini__refresh,
+[data-theme="liquidglass"] .contact-strip__copy,
+[data-theme="liquidglass"] .contact-card__btn,
+[data-theme="liquidglass"] .foot-more__toggle,
+[data-theme="liquidglass"] .filter-pill,
+[data-theme="liquidglass"] .whois-examples__item,
+[data-theme="liquidglass"] .dnsc-presets button,
+[data-theme="liquidglass"] .mtrprobes button {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  color: var(--text);
+  box-shadow: var(--lg-btn-shadow);
+}
+
+[data-theme="liquidglass"] .foot-act:hover:not(:disabled),
+[data-theme="liquidglass"] .radar-toggle:hover,
+[data-theme="liquidglass"] .cmdk-trigger:hover,
+[data-theme="liquidglass"] .lang-switch:hover,
+[data-theme="liquidglass"] .hero-box__cli:hover,
+[data-theme="liquidglass"] .ip-hist__receipt:hover,
+[data-theme="liquidglass"] .ip-hist__note-btn:hover,
+[data-theme="liquidglass"] .btn:hover:not(:disabled),
+[data-theme="liquidglass"] .probe__run--ghost:hover:not(:disabled),
+[data-theme="liquidglass"] .copy:hover,
+[data-theme="liquidglass"] .mtrcopy:hover,
+[data-theme="liquidglass"] .connhead__btn:hover,
+[data-theme="liquidglass"] .dnsc-btn-ghost:hover,
+[data-theme="liquidglass"] .spd-btn-ghost:hover,
+[data-theme="liquidglass"] .vc-btn-ghost:hover,
+[data-theme="liquidglass"] .tools-filter__reset:hover,
+[data-theme="liquidglass"] .history__clear:hover,
+[data-theme="liquidglass"] .status__refresh:hover,
+[data-theme="liquidglass"] .svcmini__refresh:hover,
+[data-theme="liquidglass"] .contact-strip__copy:hover,
+[data-theme="liquidglass"] .contact-card__btn:hover,
+[data-theme="liquidglass"] .foot-more__toggle:hover,
+[data-theme="liquidglass"] .filter-pill:hover,
+[data-theme="liquidglass"] .whois-examples__item:hover,
+[data-theme="liquidglass"] .dnsc-presets button:hover,
+[data-theme="liquidglass"] .mtrprobes button:hover {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(50, 145, 255, 0.45);
+  color: var(--accent-text);
+}
+
+[data-theme="liquidglass"] .filter-pill.is-active,
+[data-theme="liquidglass"] .mtrprobes button[aria-pressed="true"] {
+  background: rgba(50, 145, 255, 0.16);
+  border-color: rgba(50, 145, 255, 0.45);
+  color: #0066dc;
+  font-weight: 600;
+}
+
+[data-theme="liquidglass"] .foot-act.is-accent,
+[data-theme="liquidglass"] .btn--primary,
+[data-theme="liquidglass"] .shield-btn,
+[data-theme="liquidglass"] .query__submit,
+[data-theme="liquidglass"] .probe__run:not(.probe__run--ghost),
+[data-theme="liquidglass"] .contact-card__btn--primary,
+[data-theme="liquidglass"] .asn-cta__btn {
+  border-radius: 999px;
+  background: #3291ff;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(50, 145, 255, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+[data-theme="liquidglass"] .foot-act.is-accent:hover:not(:disabled),
+[data-theme="liquidglass"] .btn--primary:hover:not(:disabled),
+[data-theme="liquidglass"] .shield-btn:hover:not(:disabled),
+[data-theme="liquidglass"] .query__submit:hover:not(:disabled),
+[data-theme="liquidglass"] .probe__run:not(.probe__run--ghost):hover:not(:disabled),
+[data-theme="liquidglass"] .contact-card__btn--primary:hover,
+[data-theme="liquidglass"] .asn-cta__btn:hover {
+  background: #1a7ff5;
+  color: #ffffff;
+}
+
+[data-theme="liquidglass"] .radar-toggle.is-active {
+  background: #10b981;
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28);
+}
+
+[data-theme="liquidglass"] .radar-toggle.is-active .radar-toggle__dot {
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
+}
+
+[data-theme="liquidglass"] .radar-toggle.is-active .radar-toggle__count {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+[data-theme="liquidglass"] .ip-hist__actions,
+[data-theme="liquidglass"] .radar-dock__actions,
+[data-theme="liquidglass"] .filter-bar__pills {
+  gap: 8px;
+}
+
+[data-theme="liquidglass"] .groups {
+  gap: 18px;
+}
+
+[data-theme="liquidglass"] .filter-bar {
+  margin-block-end: 16px;
+}
+
+[data-theme="liquidglass"] .probe + .filter-bar,
+[data-theme="liquidglass"] .groups + .filter-bar,
+[data-theme="liquidglass"] .panel + .filter-bar,
+[data-theme="liquidglass"] .stat-cards + .filter-bar {
+  margin-block-start: 20px;
+}
+
+[data-theme="liquidglass"] .verdict {
+  margin-block-end: 18px;
+}
+
+/* ── GlassBadge (Translucent optical glass pills) ── */
+[data-theme="liquidglass"] .badge,
+[data-theme="liquidglass"] .tag,
+[data-theme="liquidglass"] .proto-pill,
+[data-theme="liquidglass"] .mix-pill,
+[data-theme="liquidglass"] .dnsbl-chip,
+[data-theme="liquidglass"] .agg-chip,
+[data-theme="liquidglass"] .ld-badge,
+[data-theme="liquidglass"] .ip-hist__crown,
+[data-theme="liquidglass"] .radar-card__live,
+[data-theme="liquidglass"] .radar-dock__cur,
+[data-theme="liquidglass"] .asndir__chip,
+[data-theme="liquidglass"] .cdnchip,
+[data-theme="liquidglass"] .dnsc-chip,
+[data-theme="liquidglass"] .mtrchip,
+[data-theme="liquidglass"] .pricing-chip,
+[data-theme="liquidglass"] .splitchip,
+[data-theme="liquidglass"] .pricing-tag,
+[data-theme="liquidglass"] .contact-strip__badge {
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+[data-theme="liquidglass"] .proto-pill {
+  background: linear-gradient(135deg, #3291ff, #6366f1);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+/* ── GlassAccordion (Factors, Env Fold, FAQ, Lookup Details, Fix Guides) ── */
+[data-theme="liquidglass"] .factors--flush {
+  padding: 10px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-theme="liquidglass"] .factor,
+[data-theme="liquidglass"] .fix-guide,
+[data-theme="liquidglass"] .lookup-details {
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+[data-theme="liquidglass"] .factor[open],
+[data-theme="liquidglass"] .fix-guide[open],
+[data-theme="liquidglass"] .lookup-details[open] {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(50, 145, 255, 0.35);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="liquidglass"] .factor + .factor {
+  border-top: 1px solid rgba(255, 255, 255, 0.8);
+}
+
+[data-theme="liquidglass"] .env-fold[open] > .env-fold__summary,
+[data-theme="liquidglass"] .faq-fold[open] > .faq-fold__summary {
+  border-bottom-color: rgba(15, 23, 42, 0.075);
+}
+
+/* ── GlassPopover & GlassDialog (More Menu, Cmd+K Palette) ── */
+[data-theme="liquidglass"] .foot-more__menu {
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 20px;
+  padding: 6px;
+  backdrop-filter: blur(22px) saturate(1.8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.14), var(--lg-rim);
+}
+
+[data-theme="liquidglass"] .foot-more__item {
+  border-radius: 12px;
+}
+
+[data-theme="liquidglass"] .foot-more__item:hover {
+  background: rgba(50, 145, 255, 0.12);
+  color: var(--accent-text);
+}
+
+[data-theme="liquidglass"] .cmdk-panel {
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 26px;
+  backdrop-filter: blur(24px) saturate(1.85);
+  -webkit-backdrop-filter: blur(24px) saturate(1.85);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18), var(--lg-rim);
+}
+
+[data-theme="liquidglass"] .cmdk-head {
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="liquidglass"] .cmdk-item {
+  border-radius: 14px;
+}
+
+[data-theme="liquidglass"] .cmdk-item.is-active,
+[data-theme="liquidglass"] .cmdk-item:hover {
+  background: rgba(50, 145, 255, 0.12);
+}
+
+[data-theme="liquidglass"] .jip-tooltip {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: 14px;
+  color: var(--text);
+  backdrop-filter: blur(18px) saturate(1.7);
+  -webkit-backdrop-filter: blur(18px) saturate(1.7);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), var(--lg-rim);
+}
+
+/* ── Rows, History Items & Tables ── */
+[data-theme="liquidglass"] .ip-hist__item,
+[data-theme="liquidglass"] .row,
+[data-theme="liquidglass"] .hero-meta__row,
+[data-theme="liquidglass"] .dtable td,
+[data-theme="liquidglass"] .dtable th,
+[data-theme="liquidglass"] .asndir__row,
+[data-theme="liquidglass"] .airow,
+[data-theme="liquidglass"] .cdnrow,
+[data-theme="liquidglass"] .splitrow,
+[data-theme="liquidglass"] .pingrow,
+[data-theme="liquidglass"] .dnsrow {
+  border-color: rgba(15, 23, 42, 0.07);
+}
+
+[data-theme="liquidglass"] .dtable thead th,
+[data-theme="liquidglass"] .asndir__row--head,
+[data-theme="liquidglass"] .airow--head,
+[data-theme="liquidglass"] .cdnrow--head,
+[data-theme="liquidglass"] .splitrow--head,
+[data-theme="liquidglass"] .pricing-table thead th,
+[data-theme="liquidglass"] .dnsc-table thead th,
+[data-theme="liquidglass"] .mtrtable thead th {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+[data-theme="liquidglass"] .prose {
+  border-top-color: rgba(15, 23, 42, 0.09);
+}
+
+[data-theme="liquidglass"] .hero-env-alert {
+  background: rgba(254, 242, 242, 0.84);
+  border-top: 1px solid rgba(239, 68, 68, 0.22);
+}
+
+[data-theme="liquidglass"] .subnet-cell.sev-0 {
+  background: rgba(15, 23, 42, 0.075);
+}
+
+/* ── Glass Footer ── */
+[data-theme="liquidglass"] .foot {
+  background: transparent;
+  border-top: 0;
+  padding: 12px 14px 28px;
+}
+
+[data-theme="liquidglass"] .foot__inner {
+  padding: 28px 26px 22px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--lg-card-shadow), var(--lg-rim);
+}
+
+[data-theme="liquidglass"] .foot__contact-card {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.62);
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+/* ── Responsive adjustments ── */
+@media (max-width: 760px) {
+  [data-theme="liquidglass"] .navbar {
+    padding: 6px 8px 2px;
+  }
+  [data-theme="liquidglass"] .navbar__inner {
+    border-radius: 22px;
+    padding: 6px 10px;
+  }
+  [data-theme="liquidglass"] .hero-box,
+  [data-theme="liquidglass"] .panel,
+  [data-theme="liquidglass"] .rows:not(.rows--flush),
+  [data-theme="liquidglass"] .tablewrap:not(.tablewrap--flush),
+  [data-theme="liquidglass"] .radar-dock {
+    border-radius: 20px;
+  }
+  [data-theme="liquidglass"] .hero-box__top,
+  [data-theme="liquidglass"] .panel__head,
+  [data-theme="liquidglass"] .radar-dock__head {
+    border-radius: 21px 21px 0 0;
+  }
+  [data-theme="liquidglass"] .hero-box__foot {
+    border-radius: 0 0 21px 21px;
+  }
+}

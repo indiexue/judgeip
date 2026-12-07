@@ -25,14 +25,15 @@
   } catch (e) {
     stored = null;
   }
-  var dark = stored === 'dark' ||
-    (stored !== 'light' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  root.setAttribute('data-theme', dark ? 'dark' : 'light');
-  if (!dark) return;
+  var theme = (stored === 'dark' || stored === 'light' || stored === 'liquidglass')
+    ? stored
+    : 'liquidglass';
+  root.setAttribute('data-theme', theme);
+  if (!document.querySelectorAll) return;
 
-  var metas = document.querySelectorAll('meta[data-dark]');
+  var metas = document.querySelectorAll('meta[data-' + theme + ']');
   for (var i = 0; i < metas.length; i++) {
-    metas[i].setAttribute('content', metas[i].getAttribute('data-dark'));
+    metas[i].setAttribute('content', metas[i].getAttribute('data-' + theme));
   }
 })();
 

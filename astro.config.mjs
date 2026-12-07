@@ -7,6 +7,8 @@ function computeAssetVersion() {
   const hash = createHash('sha256');
   for (const rel of [
     'public/assets/css/app.css',
+    'public/assets/css/liquid-glass.css',
+    'public/assets/js/boot.js',
     'public/assets/js/app.js',
     'public/assets/js/ip-search.js',
     'public/assets/js/homenet.js',

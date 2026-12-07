@@ -319,6 +319,7 @@
       var src = tag.getAttribute('src');
       if (!src) return;
       var baseSrc = src.split('?')[0];
+      if (tag.getAttribute('type') === 'module' || baseSrc.indexOf('/_astro/') === 0) return;
       if (PERSISTENT_JS[src] || PERSISTENT_JS[baseSrc]) {
         /* 仅当当前文档还没加载过该基础脚本时补加载一次（例如从 / 跳到 /fingerprint 需要 vendor 脚本，或从 /tools 跳到 /split 需要 probe.js） */
         chain = chain.then(function () {
@@ -496,12 +497,16 @@
 
     startProgress();
 
-    /* 立即给用户“点击已响应”的顶栏视觉反馈 */
-    var clickedNav = document.querySelector('header[data-navbar] a[href="' + key.replace(/"/g, '\\"') + '"]');
-    if (clickedNav && clickedNav.classList.contains('nav__item')) {
-      var prevActives = document.querySelectorAll('header[data-navbar] .nav__item.is-active');
-      for (var p = 0; p < prevActives.length; p++) prevActives[p].classList.remove('is-active');
+    /* 立即给用户“点击已响应”的顶栏视觉反馈（限定 .nav__item，避免 href="/" 命中左上角 .brand Logo） */
+    var clickedNav = document.querySelector('header[data-navbar] a.nav__item[href="' + key.replace(/"/g, '\\"') + '"]');
+    if (clickedNav) {
+      var navItems = document.querySelectorAll('header[data-navbar] .nav__item');
+      for (var p = 0; p < navItems.length; p++) {
+        navItems[p].classList.remove('is-active');
+        navItems[p].removeAttribute('aria-current');
+      }
       clickedNav.classList.add('is-active');
+      clickedNav.setAttribute('aria-current', 'page');
     }
 
     /* 首页/IP 报告页/状态页不走 HTML 缓存，确保每次回到首页都能拿到服务端实时看到的访客 IP，

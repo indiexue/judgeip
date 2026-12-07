@@ -322,40 +322,49 @@
      这一段与 boot.js 里的首帧判定是同一套规则，改一处必须两边一起改。 */
   (function () {
     var THEME_KEY = 'judgeip-theme';
+    var DEFAULT_THEME = 'liquidglass';
     var root = document.documentElement;
-    var prefersDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+    var VALID_THEMES = { light: true, dark: true, liquidglass: true };
 
     var themeLabel = function (theme) {
-      return theme === 'dark' ? T('切换到浅色模式', 'Switch to light mode') : T('切换到深色模式', 'Switch to dark mode');
-    };
-
-    var systemTheme = function () {
-      return prefersDark && prefersDark.matches ? 'dark' : 'light';
+      if (theme === 'dark') return T('切换到液态玻璃模式', 'Switch to Liquid Glass');
+      if (theme === 'liquidglass') return T('切换到浅色模式', 'Switch to light mode');
+      return T('切换到深色模式', 'Switch to dark mode');
     };
 
     var storedTheme = function () {
       try {
         var value = window.localStorage.getItem(THEME_KEY);
-        return value === 'dark' || value === 'light' ? value : null;
+        return value && VALID_THEMES[value] ? value : null;
       } catch (e) {
         return null;
       }
     };
 
     var currentTheme = function () {
-      return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      var cur = root.getAttribute('data-theme');
+      return cur && VALID_THEMES[cur] ? cur : DEFAULT_THEME;
     };
 
     var syncButton = function (theme) {
       var button = document.querySelector('[data-theme-toggle]');
-      if (!button) return;
-      var label = themeLabel(theme);
-      button.setAttribute('aria-label', label);
-      button.setAttribute('title', label);
+      if (button) {
+        var label = themeLabel(theme);
+        button.setAttribute('aria-label', label);
+        button.setAttribute('title', label);
+      }
+      var opts = document.querySelectorAll('[data-theme-opt]');
+      for (var i = 0; i < opts.length; i++) {
+        var isCur = opts[i].getAttribute('data-theme-opt') === theme;
+        opts[i].setAttribute('aria-checked', isCur ? 'true' : 'false');
+        opts[i].classList.toggle('is-active', isCur);
+      }
     };
 
-    var applyTheme = function (theme) {
-      if (theme !== currentTheme()) {
+    var applyTheme = function (theme, extra) {
+      var prev = currentTheme();
+      if (theme !== prev) {
         root.classList.add('is-theme-switching');
         var release = function () { root.classList.remove('is-theme-switching'); };
         if (window.requestAnimationFrame) {
@@ -371,23 +380,40 @@
         metas[i].setAttribute('content', metas[i].getAttribute('data-' + theme));
       }
       syncButton(theme);
+      if (theme !== prev || (extra && extra.forceEvent)) {
+        try {
+          window.dispatchEvent(new CustomEvent('judgeip:theme-change', {
+            detail: { theme: theme, prev: prev, originEl: extra && extra.originEl ? extra.originEl : null }
+          }));
+        } catch (e) {}
+      }
     };
 
     var resolveTheme = function () {
-      applyTheme(storedTheme() || systemTheme());
+      applyTheme(storedTheme() || DEFAULT_THEME);
     };
 
     syncButton(currentTheme());
 
     document.addEventListener('click', function (event) {
+      var optBtn = event.target && event.target.closest ? event.target.closest('[data-theme-opt]') : null;
+      if (optBtn) {
+        var nextOpt = optBtn.getAttribute('data-theme-opt');
+        if (!nextOpt || !VALID_THEMES[nextOpt]) return;
+        try {
+          window.localStorage.setItem(THEME_KEY, nextOpt);
+        } catch (e) { /* 存不了就只在这一页生效 */ }
+        applyTheme(nextOpt, { originEl: optBtn });
+        return;
+      }
       var btn = event.target && event.target.closest ? event.target.closest('[data-theme-toggle]') : null;
       if (!btn) return;
-      var next = currentTheme() === 'dark' ? 'light' : 'dark';
+      var cur = currentTheme();
+      var next = cur === 'light' ? 'dark' : cur === 'dark' ? 'liquidglass' : 'light';
       try {
-        if (next === systemTheme()) window.localStorage.removeItem(THEME_KEY);
-        else window.localStorage.setItem(THEME_KEY, next);
+        window.localStorage.setItem(THEME_KEY, next);
       } catch (e) { /* 存不了就只在这一页生效 */ }
-      applyTheme(next);
+      applyTheme(next, { originEl: btn });
     });
 
     document.addEventListener('keydown', function (event) {
@@ -398,11 +424,6 @@
     document.addEventListener('judgeip:after-swap', function () {
       syncButton(currentTheme());
     });
-
-    if (prefersDark) {
-      if (prefersDark.addEventListener) prefersDark.addEventListener('change', resolveTheme);
-      else if (prefersDark.addListener) prefersDark.addListener(resolveTheme);
-    }
 
     window.addEventListener('storage', function (event) {
       if (event.key === THEME_KEY || event.key === null) resolveTheme();

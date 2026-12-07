@@ -243,7 +243,7 @@ const structuredData = {
 ---
 
 <!doctype html>
-<html lang={en ? 'en' : 'zh-CN'}>
+<html lang={en ? 'en' : 'zh-CN'} data-theme="liquidglass">
   <head>
     <!-- Google Tag Manager -->
     <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-KFHH2G6G"></script>
@@ -267,8 +267,8 @@ const structuredData = {
     {googleVerification && <meta name="google-site-verification" content={googleVerification} />}
     {bingVerification && <meta name="msvalidate.01" content={bingVerification} />}
     <meta name="author" content="JudgeIP" />
-    <meta name="color-scheme" content="only light" data-light="only light" data-dark="dark" />
-    <meta name="theme-color" content="#f4f1ea" data-light="#f4f1ea" data-dark="#0c0d10" />
+    <meta name="color-scheme" content="only light" data-light="only light" data-dark="dark" data-liquidglass="only light" />
+    <meta name="theme-color" content="#e8f1ff" data-light="#f4f1ea" data-dark="#0c0d10" data-liquidglass="#e8f1ff" />
     <meta name="format-detection" content="telephone=no" />
 
     <meta property="og:type" content={ogType} />
@@ -291,6 +291,7 @@ const structuredData = {
     <link rel="stylesheet" href={withAssetVer('/assets/vendor/open-props.subset.css')} />
     <link rel="stylesheet" href={withAssetVer('/assets/vendor/normalize.min.css')} />
     <link rel="stylesheet" href={withAssetVer('/assets/css/app.css')} />
+    <link rel="stylesheet" href={withAssetVer('/assets/css/liquid-glass.css')} />
     <!-- 首屏仅保留入口样式，面板的完整样式与脚本首次使用时才请求。 -->
     <style is:global>
       .cmdk-trigger { display: none; }
@@ -398,15 +399,50 @@ const structuredData = {
             <span>{en ? '中文' : 'EN'}</span>
           </a>
 
-          <button class="theme-toggle" type="button" data-theme-toggle aria-label={t('切换到深色模式', 'Switch to dark mode')} title={t('切换到深色模式', 'Switch to dark mode')}>
-            <svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20.2 14.1A8.4 8.4 0 0 1 9.9 3.8a8.4 8.4 0 1 0 10.3 10.3z"></path>
-            </svg>
-            <svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"></path>
-            </svg>
-          </button>
+          <div class="theme-switcher" role="radiogroup" data-theme-switcher aria-label={t('界面主题', 'Color theme')}>
+            <button
+              class="theme-switcher__btn"
+              type="button"
+              role="radio"
+              aria-checked="false"
+              data-theme-opt="light"
+              aria-label={t('浅色模式', 'Light theme')}
+              title={t('浅色模式', 'Light theme')}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"></path>
+              </svg>
+            </button>
+            <button
+              class="theme-switcher__btn"
+              type="button"
+              role="radio"
+              aria-checked="false"
+              data-theme-opt="dark"
+              aria-label={t('深色模式', 'Dark theme')}
+              title={t('深色模式', 'Dark theme')}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.2 14.1A8.4 8.4 0 0 1 9.9 3.8a8.4 8.4 0 1 0 10.3 10.3z"></path>
+              </svg>
+            </button>
+            <button
+              class="theme-switcher__btn theme-switcher__btn--glass is-active"
+              type="button"
+              role="radio"
+              aria-checked="true"
+              data-theme-opt="liquidglass"
+              aria-label={t('液态玻璃主题 (Liquid Glass)', 'Liquid Glass theme')}
+              title={t('液态玻璃主题 (WebGL2 光学折射)', 'Liquid Glass theme (WebGL2 optical refraction)')}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2.6C8.3 7.4 5.2 11 5.2 14.4a6.8 6.8 0 0 0 13.6 0c0-3.4-3.1-7-6.8-11.8Z"></path>
+                <path d="M9.4 14.6a2.6 2.6 0 0 0 2.6 2.6"></path>
+              </svg>
+              <span class="theme-switcher__text">Glass</span>
+            </button>
+          </div>
 
           <button class="navbar__toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav" aria-label={t('打开导航菜单', 'Open menu')}>
             <svg class="navbar__icon navbar__icon--open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
@@ -497,5 +533,23 @@ const structuredData = {
         </div>
       </div>
     </footer>
+    <script>
+      type LgMod = typeof import('../lib/liquid-glass/runtime');
+      let lgPromise: Promise<LgMod> | null = null;
+      const loadLg = () => (lgPromise ??= import('../lib/liquid-glass/runtime'));
+
+      if (document.documentElement.getAttribute('data-theme') === 'liquidglass') {
+        loadLg().then((m) => m.enableLiquidGlass({ sweep: false }));
+      }
+
+      window.addEventListener('judgeip:theme-change', (ev) => {
+        const detail = (ev as CustomEvent<{ theme?: string; originEl?: HTMLElement | null }>).detail;
+        if (detail?.theme === 'liquidglass') {
+          loadLg().then((m) => m.enableLiquidGlass({ sweep: true, originEl: detail.originEl ?? null }));
+        } else if (lgPromise) {
+          lgPromise.then((m) => m.disableLiquidGlass());
+        }
+      });
+    </script>
   </body>
 </html>
