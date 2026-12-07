@@ -60,8 +60,8 @@ export function mountGlassLens(root: HTMLElement, opts: MountGlassLensOptions): 
     if (b.width < 2 || b.height < 2) return null;
     const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || Math.min(b.width, b.height) / 2;
     return {
-      x: b.left - a.left + b.width / 2,
-      y: b.top - a.top + b.height / 2,
+      x: b.left - a.left + root.scrollLeft + b.width / 2,
+      y: b.top - a.top + root.scrollTop + b.height / 2,
       w: b.width,
       h: b.height,
       r: rad,

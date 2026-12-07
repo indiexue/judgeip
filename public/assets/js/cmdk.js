@@ -528,6 +528,12 @@
     }
     prevFocus = document.activeElement;
     isOpen = true;
+    var openNav = document.querySelector('[data-navbar].is-open');
+    if (openNav) {
+      openNav.classList.remove('is-open');
+      var navToggle = openNav.querySelector('[data-nav-toggle]');
+      if (navToggle) navToggle.setAttribute('aria-expanded', 'false');
+    }
     updateChromeText();
     if (typeof prefill === 'string') input.value = prefill;
     else input.value = '';

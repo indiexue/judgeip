@@ -113,6 +113,11 @@ test('liquid-glass.css stays strictly scoped to data-theme="liquidglass" and pro
   assert.doesNotMatch(lgCss, /background-attachment\s*:\s*fixed/i, 'fixed body background breaks fast scrolling');
   assert.doesNotMatch(lgCss, /(?<!backdrop-)filter\s*:\s*blur\(/i, 'huge blurred animated orbs invalidate backdrop caches every frame');
   assert.match(read('src/lib/liquid-glass/dom-layer.ts'), /scrollSettleTimer/, 'scroll repaints must wait for scroll idle');
+  // Mobile navbar & drawer guards: navbar must stay sticky above .wrap so hamburger menu is never covered
+  assert.match(lgCss, /\[data-theme="liquidglass"\]\s+\.navbar\s*\{[^}]*position:\s*sticky;[^}]*z-index:\s*40;/s);
+  assert.match(lgCss, /:root\[data-theme="liquidglass"\]\.has-js\s+\.navbar__toggle/);
+  assert.match(lgCss, /:root\[data-theme="liquidglass"\]\.has-js\s+\.cmdk-trigger/);
+  assert.match(read('src/lib/liquid-glass/dom-lens.ts'), /root\.scrollLeft/);
   assert.doesNotMatch(
     lgCss,
     /\.hero-box[^{]*\{[^}]*overflow\s*:\s*hidden/i,
