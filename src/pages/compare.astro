@@ -13,7 +13,7 @@ const href = (path: string) => localePath(path, lang);
 const { ips, invalid, dropped } = parseCompareList(Astro.url.searchParams.get('ips'));
 const visitorIp = extractVisitorIp(Astro.request);
 const listHref = (list: string[]) => href('/compare') + (list.length ? `?ips=${list.join(',')}` : '');
-const example = [...new Set([visitorIp, '8.8.8.8', '1.1.1.1'])];
+const example = ['1.1.1.1', '8.8.8.8'];
 const canAddSelf = ips.length > 0 && ips.length < COMPARE_MAX && !ips.includes(visitorIp);
 const pending = t('待查询', 'Pending');
 ---
@@ -83,7 +83,7 @@ const pending = t('待查询', 'Pending');
           )}
         </p>
         <p class="group__lede">
-          {t('示例：', 'Example: ')}<a class="mono" href={listHref(example)}>{example.join(', ')}</a>
+          {t('示例：', 'Example: ')}<a class="mono" rel="nofollow" href={listHref(example)}>{example.join(', ')}</a>
         </p>
       </section>
     </div>
@@ -115,10 +115,10 @@ const pending = t('待查询', 'Pending');
                   <th scope="col">{t('项目', 'Item')}</th>
                   {ips.map((ip) => (
                     <th scope="col">
-                      <a class="mono" href={href(`/ip/${ip}`)}>{ip}</a>
+                      <a class="mono" rel="nofollow" href={href(`/ip/${ip}`)}>{ip}</a>
                       <span class="dtable__sub">
                         {ip === visitorIp && <>{t('当前 IP', 'Current IP')} · </>}
-                        <a href={listHref(ips.filter((item) => item !== ip))}>{t('移除', 'Remove')}</a>
+                        <a rel="nofollow" href={listHref(ips.filter((item) => item !== ip))}>{t('移除', 'Remove')}</a>
                       </span>
                     </th>
                   ))}
@@ -136,7 +136,7 @@ const pending = t('待查询', 'Pending');
           </div>
           {canAddSelf && (
             <p class="group__lede group__lede--after">
-              <a href={listHref([...ips, visitorIp])}>{t('加上当前 IP', 'Add your current IP')}</a>
+              <a rel="nofollow" href={listHref([...ips, visitorIp])}>{t('加上当前 IP', 'Add your current IP')}</a>
               <span class="mono dim"> {visitorIp}</span>
             </p>
           )}

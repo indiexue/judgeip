@@ -897,7 +897,7 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
   <!-- Bottom Action Footer Bar -->
   <div class="hero-box__foot current__actions">
     <div class="hero-box__tools">
-      <a class="foot-act is-accent" id="share-card-masked-link" href={lp(`/card?ip=${encodedIp}&mask=1`)} title={t('生成可核验的 IP 验货单（支持脱敏截图与转发）', 'Generate a verifiable IP Audit Receipt (with optional IP masking)')}>
+      <a class="foot-act is-accent" id="share-card-masked-link" rel="nofollow" href={isSelf ? lp('/card') : lp(`/card?ip=${encodedIp}&mask=1`)} title={t('生成可核验的 IP 验货单（支持脱敏截图与转发）', 'Generate a verifiable IP Audit Receipt (with optional IP masking)')}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1.6"></rect><path d="M5 6h6M5 9h4M10.5 11.2l1-1.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         <span>{t('验货单', 'Audit Receipt')}</span>
       </a>
@@ -935,15 +935,15 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 3.5h11v9h-11z" stroke-linejoin="round"></path><path d="M4.5 10.5v-5l2 2.5 2-2.5v5M11 10.5v-2.8m0 0-1-1m1 1 1-1" stroke-linecap="round" stroke-linejoin="round"></path></svg>
             <span class="copy__label">{t('复制 Markdown 报告', 'Copy as Markdown')}</span>
           </button>
-          <a class="foot-more__item" id="share-card-link" role="menuitem" href={lp(`/card?ip=${encodedIp}`)}>
+          <a class="foot-more__item" id="share-card-link" role="menuitem" rel="nofollow" href={isSelf ? lp('/card') : lp(`/card?ip=${encodedIp}`)}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.8"></rect><path d="M4.8 6.5h4M4.8 9.2h6.4" stroke-linecap="round"></path></svg>
             <span>{t('截图分享卡', 'Share Card')}</span>
           </a>
-          <a class="foot-more__item" id="platforms-check-link" role="menuitem" href={lp(`/platforms?ip=${encodedIp}`)}>
+          <a class="foot-more__item" id="platforms-check-link" role="menuitem" rel="nofollow" href={isSelf ? lp('/platforms') : lp(`/platforms?ip=${encodedIp}`)}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2.5" width="5" height="5" rx="1"></rect><rect x="9" y="2.5" width="5" height="5" rx="1"></rect><rect x="2" y="9" width="5" height="5" rx="1"></rect><rect x="9" y="9" width="5" height="5" rx="1"></rect></svg>
             <span>{t('24 平台判定', '24 Platforms')}</span>
           </a>
-          <a class="foot-more__item" id="compare-ips-link" role="menuitem" href={lp(`/compare?ips=${encodedIp},8.8.8.8,1.1.1.1`)}>
+          <a class="foot-more__item" id="compare-ips-link" role="menuitem" rel="nofollow" href={isSelf ? lp('/compare') : lp(`/compare?ips=${encodedIp},8.8.8.8,1.1.1.1`)}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 2.5v11M11 2.5v11M2 6h12M2 10h12" stroke-linecap="round"></path></svg>
             <span>{t('多 IP 对比', 'Compare IPs')}</span>
           </a>

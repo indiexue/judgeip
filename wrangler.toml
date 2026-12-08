@@ -10,6 +10,7 @@ run_worker_first = ["/assets/data/ipsum*", "/assets/data/ranges-*"]
 
 [observability]
 enabled = true
+head_sampling_rate = 0.05
 
 # Optional KV namespace binding for caching upstream IP intelligence lookups
 # Uncomment after running: `npx wrangler kv namespace create IP_CACHE`

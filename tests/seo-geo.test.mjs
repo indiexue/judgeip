@@ -240,3 +240,29 @@ test('no broken internal links to /leak or /dns across pages, lib and snippets',
   };
   for (const d of dirs) walk(d);
 });
+
+test('crawler spider-trap defenses: robots.txt RFC 9309 inheritance, nofollow on dynamic IP links, and observability sampling', () => {
+  const robots = fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf8');
+  // Never emit standalone `User-agent: X\nAllow: /` blocks that override User-agent: * Disallow rules
+  assert.equal(/User-agent:\s*(?:GPTBot|ClaudeBot|Meta-ExternalAgent|Amazonbot|CCBot)\s*\nAllow:\s*\//i.test(robots), false);
+  assert.ok(robots.includes('Disallow: /compare?*'));
+  assert.ok(robots.includes('Disallow: /en/compare?*'));
+  for (const bot of ['Bytespider', 'CCBot', 'Amazonbot', 'Meta-ExternalAgent']) {
+    assert.ok(robots.includes(`User-agent: ${bot}\nDisallow: /`), `robots.txt should block bulk crawler ${bot}`);
+  }
+
+  const compare = fs.readFileSync(path.join(ROOT, 'src/pages/compare.astro'), 'utf8');
+  assert.equal(compare.includes('[visitorIp,'), false, 'compare.astro SSR example must not embed visitorIp');
+  assert.ok(compare.includes('rel="nofollow" href={listHref([...ips, visitorIp])}'));
+  assert.ok(compare.includes('rel="nofollow" href={listHref(ips.filter'));
+
+  const layout = fs.readFileSync(path.join(ROOT, 'src/layouts/IpcxLayout.astro'), 'utf8');
+  assert.ok(layout.includes("'noindex, nofollow'"));
+
+  const middleware = fs.readFileSync(path.join(ROOT, 'src/middleware.ts'), 'utf8');
+  assert.ok(middleware.includes('isDynamicTrap'));
+  assert.ok(middleware.includes('CRAWLER_UA_REGEX'));
+
+  const wrangler = fs.readFileSync(path.join(ROOT, 'wrangler.toml'), 'utf8');
+  assert.match(wrangler, /head_sampling_rate\s*=\s*0\.05/);
+});

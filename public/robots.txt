@@ -36,57 +36,40 @@ Disallow: /ip/
 Disallow: /en/ip/
 Disallow: /ip-lookup
 Disallow: /en/ip-lookup
+Disallow: /compare?*
+Disallow: /en/compare?*
+Disallow: /card?*
+Disallow: /en/card?*
+Disallow: /platforms?*
+Disallow: /en/platforms?*
 Disallow: /card.svg
 Disallow: /en/card.svg
 Disallow: /*?*
 
-# AI assistants, search-grounding and retrieval crawlers are explicitly welcome.
-# Training-only crawlers stay governed by the Content-Signal above (ai-train=no) —
-# robots.txt cannot express partial permission, so we allow crawling and let the
-# signal opt training out. User-triggered fetchers are encouraged unconditionally.
-User-agent: GPTBot
-Allow: /
+# Note (RFC 9309): Search and AI retrieval crawlers (Googlebot, Bingbot, GPTBot,
+# OAI-SearchBot, ClaudeBot, PerplexityBot, etc.) intentionally inherit User-agent: *
+# above so they ALWAYS honor Disallow: /ip/, Disallow: /api/, and Disallow: /*?*.
+# Declaring a separate Allow: / group overrides User-agent: * and causes spider traps.
 
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Claude-User
-Allow: /
-
-User-agent: Claude-SearchBot
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: Perplexity-User
-Allow: /
+# Block bulk training crawlers & commercial SEO scrapers
+User-agent: Bytespider
+Disallow: /
 
 User-agent: CCBot
-Allow: /
+Disallow: /
 
 User-agent: Amazonbot
-Allow: /
+Disallow: /
 
 User-agent: Applebot-Extended
-Allow: /
+Disallow: /
 
 User-agent: meta-externalagent
-Allow: /
+Disallow: /
 
 User-agent: Meta-ExternalAgent
-Allow: /
+Disallow: /
 
-# Block commercial SEO scrapers from burning upstream IP-intelligence quotas
 User-agent: AhrefsBot
 Disallow: /
 

@@ -8,6 +8,8 @@ import { renderAnsiReport } from './lib/report-formats';
 import { renderTextReport } from './lib/text-report';
 
 const CLI_UA_REGEX = /^(curl|wget|httpie|xh|fetch|libcurl)\b/i;
+/* 阻止爬虫落入动态参数 / 任意 IP 报告的无限组合陷阱（如 /compare?ips=...、/ip/...、/?ip=...） */
+const CRAWLER_UA_REGEX = /(?:bot|crawl|spider|slurp|meta-externalagent|facebookexternalhit|bytespider|claudebot|gptbot|oai-searchbot|perplexitybot|amazonbot|ccbot|applebot|bingpreview|yandex|sogou|semrush|ahrefs|mj12|dotbot|petalbot|dataforseo|scrapy|headlesschrome|playwright|puppeteer)/i;
 /* 只有一段、且只含 IP 地址字符的路径才交给 parseIp 判断，其余路径不受影响 */
 const IP_PATH_REGEX = /^\/[0-9a-fA-F:.]+$/;
 
@@ -71,6 +73,25 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   /* /en 与 /en/xxx 改写到同一个页面，语言经 locals 传给页面；中文页不带前缀 */
   const { lang, path } = splitLocale(url.pathname);
+
+  /* 爬虫访问动态组合/任意 IP 查询页直接 403 止损，避免触发 SSR 与无限组合抓取陷阱 */
+  const ua = request.headers.get('user-agent') || '';
+  const isDynamicTrap =
+    path.startsWith('/ip/') ||
+    (path === '/compare' && url.searchParams.has('ips')) ||
+    (path === '/' && (url.searchParams.has('ip') || url.searchParams.has('q'))) ||
+    ((path === '/card' || path === '/platforms') && url.searchParams.has('ip'));
+  if (isRead && isDynamicTrap && CRAWLER_UA_REGEX.test(ua)) {
+    return new Response('Forbidden\n', {
+      status: 403,
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'X-Robots-Tag': 'noindex, nofollow',
+        'Cache-Control': 'public, max-age=86400',
+        ...SECURITY_HEADERS,
+      },
+    });
+  }
 
   /* /8.8.8.8 与 /en/8.8.8.8：命令行拿到纯文本报告，浏览器跳到完整报告页 */
   if (isRead && IP_PATH_REGEX.test(path)) {

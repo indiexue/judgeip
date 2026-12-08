@@ -57,7 +57,7 @@ const {
 if (!Astro.response.headers.has('Cache-Control')) Astro.response.headers.set('Cache-Control', 'private, no-store');
 /* 只让工具页和说明页参与收录；查询结果和任何带参数的地址（?ip=、Whois ?q= 等）都不索引 */
 const hideFromIndex = noindex || Astro.url.search !== '';
-if (hideFromIndex) Astro.response.headers.set('X-Robots-Tag', 'noindex');
+if (hideFromIndex) Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 
 // 搜索引擎站长平台验证码：仅在 Cloudflare Workers 运行时变量里配置即生效。
 // 不读构建期环境变量，避免本地误设的变量被意外内嵌进部署产物。
@@ -260,7 +260,7 @@ const structuredData = {
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="keywords" content={metaKeywords} />
-    <meta name="robots" content={hideFromIndex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
+    <meta name="robots" content={hideFromIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
     <link rel="alternate" hreflang="en" href={enUrl} />
@@ -411,7 +411,7 @@ const structuredData = {
             <kbd class="cmdk-trigger__kbd">⌘K</kbd>
           </button>
 
-          <a class="lang-switch" href={switchHref} hreflang={en ? 'zh-CN' : 'en'} lang={en ? 'zh-CN' : 'en'} title={en ? '切换到中文' : 'Switch to English'}>
+          <a class="lang-switch" href={switchHref} hreflang={en ? 'zh-CN' : 'en'} lang={en ? 'zh-CN' : 'en'} rel={hideFromIndex ? 'nofollow' : undefined} title={en ? '切换到中文' : 'Switch to English'}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"></path>
             </svg>
