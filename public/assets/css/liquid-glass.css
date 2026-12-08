@@ -58,6 +58,11 @@
   z-index: 2;
 }
 
+[data-theme="liquidglass"] .wrap,
+[data-theme="liquidglass"] .wrap--wide {
+  padding-block-start: 10px;
+}
+
 .lg-ambient {
   position: fixed;
   inset: 0;
@@ -90,7 +95,7 @@
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  padding: 10px 14px 4px;
+  padding: 8px 14px 2px;
 }
 
 [data-theme="liquidglass"] .navbar__inner {
@@ -177,7 +182,8 @@
 /* ── Section Jump Bar, GlassTabs & GlassInput Search ── */
 [data-theme="liquidglass"] .secnav {
   border-bottom: 0;
-  padding: 6px 0 14px;
+  padding: 0;
+  margin-block-end: 10px;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
@@ -567,6 +573,19 @@
   border-radius: 23px 23px 0 0;
 }
 
+[data-theme="liquidglass"] .hero-box__top .hero-back {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+[data-theme="liquidglass"] .hero-box__top .hero-back:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.52);
+}
+
 [data-theme="liquidglass"] .panel__head,
 [data-theme="liquidglass"] .radar-dock__head,
 [data-theme="liquidglass"] .mtrcard__head,
@@ -616,7 +635,9 @@
 [data-theme="liquidglass"] .pricing-card,
 [data-theme="liquidglass"] .pricing-tip,
 [data-theme="liquidglass"] .spd-fit-card,
-[data-theme="liquidglass"] .prose__note {
+[data-theme="liquidglass"] .prose__note,
+[data-theme="liquidglass"] .scenarios-cmp-card,
+[data-theme="liquidglass"] .scenario-tile {
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.88);
   border-radius: 18px;
@@ -1155,4 +1176,109 @@
     padding: 22px 18px 18px;
     border-radius: 22px;
   }
+}
+
+/* ── Quantified Aggregator, Purity Signal Matrix & Homepage Scenarios (Liquid Glass) ── */
+[data-theme="liquidglass"] .agg-stat {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="liquidglass"] .agg-stat.is-running {
+  background: rgba(10, 132, 255, 0.12);
+  border-color: rgba(10, 132, 255, 0.28);
+  color: #0058cc;
+}
+
+[data-theme="liquidglass"] .agg-stat.is-ok {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.3);
+  color: #047857;
+}
+
+[data-theme="liquidglass"] .agg-stat.is-fail {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #b91c1c;
+}
+
+[data-theme="liquidglass"] .agg-loader__track {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="liquidglass"] .agg-loader__bar {
+  background: linear-gradient(90deg, #0a84ff, #38bdf8);
+}
+
+[data-theme="liquidglass"] .hero-box[data-verdict="clean"] .hero-box__top {
+  box-shadow: inset 0 3px 0 #34d399;
+}
+
+[data-theme="liquidglass"] .hero-box[data-verdict="warn"] .hero-box__top {
+  box-shadow: inset 0 3px 0 #fbbf24;
+}
+
+[data-theme="liquidglass"] .hero-box[data-verdict="risk"] .hero-box__top {
+  box-shadow: inset 0 3px 0 #f87171;
+}
+
+[data-theme="liquidglass"] .hero-matrix {
+  border-top-color: rgba(15, 23, 42, 0.075);
+  background: rgba(255, 255, 255, 0.44);
+}
+
+[data-theme="liquidglass"] .hero-matrix.is-clean {
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.62) 0%, rgba(255, 255, 255, 0.46) 100%);
+}
+
+[data-theme="liquidglass"] .hero-matrix.is-risk {
+  background: linear-gradient(180deg, rgba(254, 242, 242, 0.62) 0%, rgba(255, 255, 255, 0.46) 100%);
+}
+
+[data-theme="liquidglass"] .matrix-cell {
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="liquidglass"] .matrix-cell.is-ok {
+  background: rgba(236, 253, 245, 0.88);
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+[data-theme="liquidglass"] .matrix-cell.is-risk {
+  background: rgba(254, 242, 242, 0.9);
+  border-color: rgba(239, 68, 68, 0.38);
+}
+
+[data-theme="liquidglass"] .matrix-cell.is-warn {
+  background: rgba(255, 251, 235, 0.9);
+  border-color: rgba(245, 158, 11, 0.36);
+}
+
+[data-theme="liquidglass"] .scenarios-cmp-card.is-multi {
+  background: rgba(236, 253, 245, 0.74);
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+[data-theme="liquidglass"] .scenario-tile {
+  border-radius: 16px;
+}
+
+[data-theme="liquidglass"] .scenario-tile:hover {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(10, 132, 255, 0.28);
+}
+
+[data-theme="liquidglass"] .scenario-tile__link {
+  background: rgba(10, 132, 255, 0.1);
+  border-color: rgba(10, 132, 255, 0.22);
+  color: #0058cc;
+}
+
+[data-theme="liquidglass"] .scenario-tile__link:hover {
+  background: rgba(10, 132, 255, 0.18);
+  border-color: rgba(10, 132, 255, 0.36);
 }

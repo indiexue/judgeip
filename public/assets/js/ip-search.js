@@ -60,11 +60,18 @@
   var errorText = document.querySelector('[data-search-error-text]');
 
   var aggTitle = heroBox.querySelector('[data-agg-title]');
+  var aggPct = heroBox.querySelector('[data-agg-pct]');
   var aggElapsed = heroBox.querySelector('[data-agg-elapsed]');
+  var aggTrack = heroBox.querySelector('[data-agg-track]');
   var aggBar = heroBox.querySelector('[data-agg-bar]');
+  var aggDoneEl = heroBox.querySelector('[data-agg-done]');
+  var aggRunningEl = heroBox.querySelector('[data-agg-running]');
+  var aggOkEl = heroBox.querySelector('[data-agg-ok]');
+  var aggFailEl = heroBox.querySelector('[data-agg-fail]');
   var aggChips = heroBox.querySelectorAll('[data-agg-source]');
   var resolvingLabel = heroBox.querySelector('[data-resolving-label]');
   var totalSources = aggChips.length || 10;
+  var aggStats = { total: totalSources, completed: 0, ok: 0, skip: 0, fail: 0 };
 
   var activeController = null;
   var elapsedTimer = null;
@@ -745,6 +752,97 @@
 
     window.JudgeIPRankings(info);
 
+    // 同步 6 项「全绿即纯净 / 见红即风险」速览灯阵与 Hero 顶边语义色
+    (function renderPurityMatrix() {
+      var matrixEl = document.querySelector('[data-field="heroMatrix"]');
+      if (info.isBogon) {
+        heroBox.setAttribute('data-verdict', 'muted');
+        if (matrixEl) matrixEl.hidden = true;
+        return;
+      }
+      var netTone = info.ipTypeTone === 'green'
+        ? 'ok'
+        : info.ipTypeTone === 'danger'
+          ? 'risk'
+          : (info.ipTypeTone === 'amber' || info.ipTypeTone === 'blue')
+            ? 'warn'
+            : 'muted';
+      var originTone = info.isNative === true ? 'ok' : info.isNative === false ? 'warn' : 'muted';
+      var originVal = info.isNative === true ? T('原生 IP', 'Native IP') : info.isNative === false ? T('广播 IP', 'Broadcast') : T('归属未知', 'Unknown');
+      var proxyTone = info.isProxy === false ? 'ok' : info.isProxy === true ? 'risk' : 'muted';
+      var proxyVal = info.isProxy === false ? T('无代理', 'No Proxy') : info.isProxy === true ? (info.proxyLabel || T('代理 / VPN', 'Proxy / VPN')) : T('未取得', 'Pending');
+      var threatTone = info.hasThreat === false ? 'ok' : info.hasThreat === true ? 'risk' : 'muted';
+      var threatVal = info.hasThreat === false ? T('无威胁', 'No Threats') : info.hasThreat === true ? (info.threatLabel || T('命中威胁', 'Flagged')) : T('未取得', 'Pending');
+      var listedLen = Array.isArray(info.dnsblListed) ? info.dnsblListed.length : 0;
+      var dnsblTotal = info.dnsblTotal || 0;
+      var dnsblTone = info.version !== 4 || dnsblTotal === 0 ? 'muted' : listedLen > 0 ? 'risk' : 'ok';
+      var dnsblVal = info.version !== 4
+        ? T('仅 IPv4', 'IPv4 Only')
+        : dnsblTotal === 0
+          ? T('未取得', 'Pending')
+          : listedLen > 0
+            ? T('命中 ' + listedLen + '/' + dnsblTotal, listedLen + '/' + dnsblTotal + ' Hits')
+            : T('0/' + dnsblTotal + ' 全绿', '0/' + dnsblTotal + ' Clean');
+      var nb = typeof info.subnetNeighbors === 'number' ? info.subnetNeighbors : null;
+      var subnetTone = nb === null ? 'muted' : nb >= 10 ? 'risk' : nb >= 3 ? 'warn' : 'ok';
+      var subnetVal = nb === null
+        ? (info.version === 6 ? T('仅 IPv4', 'IPv4 Only') : T('未取得', 'Pending'))
+        : nb === 0
+          ? T('0/255 洁净', '0/255 Clean')
+          : nb >= 10
+            ? T('脏段 ' + nb + ' 命中', nb + ' Dirty')
+            : nb >= 3
+              ? T('同段 ' + nb + ' 命中', nb + ' Hits')
+              : T('偶发 ' + nb + ' 命中', nb + ' Sparse');
+
+      var items = [
+        { key: 'network', label: T('网络类型', 'Network'), val: info.ipTypeLabel || '—', tone: netTone },
+        { key: 'origin', label: T('原生归属', 'Origin'), val: originVal, tone: originTone },
+        { key: 'proxy', label: T('代理 / VPN', 'Proxy / VPN'), val: proxyVal, tone: proxyTone },
+        { key: 'threat', label: T('威胁情报', 'Threat'), val: threatVal, tone: threatTone },
+        { key: 'dnsbl', label: T('黑名单', 'Blocklists'), val: dnsblVal, tone: dnsblTone },
+        { key: 'subnet', label: T('同段 /24', 'Subnet /24'), val: subnetVal, tone: subnetTone }
+      ];
+      var okCount = 0;
+      var riskCount = 0;
+      var warnCount = 0;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].tone === 'ok') okCount++;
+        else if (items[i].tone === 'risk') riskCount++;
+        else if (items[i].tone === 'warn') warnCount++;
+      }
+      var verdict = riskCount > 0 ? 'risk' : warnCount > 0 ? 'warn' : okCount >= 4 ? 'clean' : 'muted';
+      var summary = riskCount > 0
+        ? T('发现 ' + riskCount + ' 项风险信号', riskCount + (riskCount > 1 ? ' Risk Flags' : ' Risk Flag'))
+        : warnCount > 0
+          ? T(okCount + '/6 项全绿 · ' + warnCount + ' 项注意', okCount + '/6 Green · ' + warnCount + ' Caution')
+          : okCount === 6
+            ? T('6/6 全绿纯净 · ALL CLEAR', '6/6 All Green · ALL CLEAR')
+            : okCount >= 4
+              ? T(okCount + '/6 核心全绿 · CLEAN', okCount + '/6 Core Green · CLEAN')
+              : T('等待多源核验', 'Awaiting verification');
+
+      heroBox.setAttribute('data-verdict', verdict);
+      if (!matrixEl) return;
+      matrixEl.hidden = false;
+      matrixEl.className = 'hero-matrix is-' + verdict;
+      var verdictEl = document.querySelector('[data-field="heroMatrixVerdict"]');
+      if (verdictEl) {
+        verdictEl.className = 'hero-matrix__verdict is-' + verdict;
+        verdictEl.innerHTML = '<span class="hero-matrix__pulse" aria-hidden="true"></span><span>' + esc(summary) + '</span>';
+      }
+      var gridEl = document.querySelector('[data-field="heroMatrixGrid"]');
+      if (gridEl) {
+        gridEl.innerHTML = items.map(function (it) {
+          var ico = it.tone === 'ok' ? '✓' : it.tone === 'risk' ? '×' : it.tone === 'warn' ? '!' : '·';
+          return '<div class="matrix-cell is-' + it.tone + '" data-matrix-key="' + it.key + '">' +
+            '<span class="matrix-cell__label">' + esc(it.label) + '</span>' +
+            '<span class="matrix-cell__val"><span class="matrix-cell__icon" aria-hidden="true">' + ico + '</span><span>' + esc(it.val) + '</span></span>' +
+          '</div>';
+        }).join('');
+      }
+    })();
+
     setFieldHtml(
       'country',
       (info.flagEmoji ? '<span class="flag">' + esc(info.flagEmoji) + '</span> ' : '') +
@@ -1043,6 +1141,57 @@
     if (resolvingLabel) resolvingLabel.hidden = true;
   }
 
+  function updateAggProgressUi() {
+    var total = aggStats.total > 0 ? aggStats.total : totalSources;
+    var done = Math.min(total, aggStats.completed);
+    var running = Math.max(0, total - done);
+    var pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+
+    if (aggPct) aggPct.textContent = pct + '%';
+    if (aggTrack) aggTrack.setAttribute('aria-valuenow', String(pct));
+    if (aggBar) {
+      if (done > 0) {
+        aggBar.classList.add('is-determinate');
+        aggBar.style.width = Math.max(8, pct) + '%';
+      } else {
+        aggBar.classList.remove('is-determinate');
+        aggBar.style.width = '18%';
+      }
+    }
+    if (aggDoneEl) {
+      aggDoneEl.textContent = T('已完成 ' + done + '/' + total, done + '/' + total + ' done');
+    }
+    if (aggRunningEl) {
+      aggRunningEl.textContent = T('进行中 ' + running, running + ' running');
+      aggRunningEl.hidden = running === 0 && done > 0;
+    }
+    if (aggOkEl) {
+      aggOkEl.textContent = T('成功 ' + aggStats.ok, aggStats.ok + ' ok');
+    }
+    if (aggFailEl) {
+      aggFailEl.textContent = T('异常 ' + aggStats.fail, aggStats.fail + ' errors');
+      aggFailEl.hidden = aggStats.fail === 0;
+    }
+    if (aggTitle) {
+      aggTitle.textContent = done >= total && total > 0
+        ? T('全部 ' + total + ' 个数据源已返回，正在生成报告…', 'All ' + total + ' sources returned, building verdict…')
+        : T('正在并发聚合 ' + total + ' 个数据源…', 'Streaming ' + total + ' data sources…');
+    }
+  }
+
+  function resetAggProgress(total) {
+    aggStats = { total: total > 0 ? total : totalSources, completed: 0, ok: 0, skip: 0, fail: 0 };
+    for (var i = 0; i < aggChips.length; i++) {
+      aggChips[i].classList.remove('is-ok', 'is-skip', 'is-fail');
+      var msEl = aggChips[i].querySelector('[data-agg-ms]');
+      if (msEl) {
+        msEl.textContent = '';
+        msEl.hidden = true;
+      }
+    }
+    updateAggProgressUi();
+  }
+
   function enterLoading() {
     showError('');
     heroBox.classList.add('is-loading');
@@ -1050,16 +1199,7 @@
     if (searchBtn) searchBtn.disabled = true;
     if (refreshBtn) refreshBtn.disabled = true;
 
-    for (var i = 0; i < aggChips.length; i++) {
-      aggChips[i].classList.remove('is-ok', 'is-skip', 'is-fail');
-    }
-    if (aggBar) {
-      aggBar.classList.remove('is-determinate');
-      aggBar.style.width = '24%';
-    }
-    if (aggTitle) {
-      aggTitle.textContent = T('正在聚合 ' + totalSources + ' 个数据源并计算评分…', 'Aggregating ' + totalSources + ' data sources & scoring…');
-    }
+    resetAggProgress(totalSources);
     startElapsedTicker(Date.now());
   }
 
@@ -1079,16 +1219,7 @@
     if (searchBtn) searchBtn.disabled = true;
     if (refreshBtn) refreshBtn.disabled = true;
 
-    for (var i = 0; i < aggChips.length; i++) {
-      aggChips[i].classList.remove('is-ok', 'is-skip', 'is-fail');
-    }
-    if (aggBar) {
-      aggBar.classList.remove('is-determinate');
-      aggBar.style.width = '24%';
-    }
-    if (aggTitle) {
-      aggTitle.textContent = T('正在聚合 ' + totalSources + ' 个数据源并计算评分…', 'Aggregating ' + totalSources + ' data sources & scoring…');
-    }
+    resetAggProgress(totalSources);
     startElapsedTicker(Date.now());
 
     v4WaitTimer = window.setTimeout(function () {
@@ -1137,23 +1268,29 @@
     if (refreshBtn) refreshBtn.disabled = false;
   }
 
-  function markSourceChip(id, status, completedCount, totalCount) {
+  function markSourceChip(id, status, completedCount, totalCount, meta) {
+    var normalized = status === 'ok' ? 'ok' : status === 'skip' ? 'skip' : 'fail';
     var chip = heroBox.querySelector('[data-agg-source="' + id + '"]');
     if (chip) {
       chip.classList.remove('is-ok', 'is-skip', 'is-fail');
-      chip.classList.add('is-' + (status === 'ok' ? 'ok' : status === 'skip' ? 'skip' : 'fail'));
+      chip.classList.add('is-' + normalized);
+      var msEl = chip.querySelector('[data-agg-ms]');
+      if (msEl && meta) {
+        if (meta.cached && (!meta.ms || meta.ms < 5)) {
+          msEl.textContent = 'cache';
+          msEl.hidden = false;
+        } else if (typeof meta.ms === 'number') {
+          msEl.textContent = Math.round(meta.ms) + 'ms';
+          msEl.hidden = false;
+        }
+      }
     }
-    if (aggBar && totalCount > 0) {
-      var pct = Math.min(100, Math.max(12, Math.round((completedCount / totalCount) * 100)));
-      aggBar.classList.add('is-determinate');
-      aggBar.style.width = pct + '%';
-    }
-    if (aggTitle) {
-      aggTitle.textContent = T(
-        '正在聚合 ' + totalCount + ' 个数据源并计算评分… (' + completedCount + '/' + totalCount + ')',
-        'Aggregating ' + totalCount + ' data sources & scoring… (' + completedCount + '/' + totalCount + ')'
-      );
-    }
+    if (totalCount > 0) aggStats.total = totalCount;
+    aggStats.completed = completedCount;
+    if (normalized === 'ok') aggStats.ok++;
+    else if (normalized === 'skip') aggStats.skip++;
+    else aggStats.fail++;
+    updateAggProgressUi();
   }
 
   function runStreamQuery(rawTarget, options) {
@@ -1199,6 +1336,7 @@
       form.classList.add('is-loading');
       if (searchBtn) searchBtn.disabled = true;
       if (refreshBtn) refreshBtn.disabled = true;
+      resetAggProgress(totalSources);
       startElapsedTicker(startedAt);
     }
 
@@ -1227,7 +1365,7 @@
               if (msg.type === 'source') {
                 doneCount++;
                 recordStreamSource(msg);
-                markSourceChip(msg.id, msg.status, doneCount, totalSources);
+                markSourceChip(msg.id, msg.status, doneCount, totalSources, msg);
               } else if (msg.type === 'done') {
                 finalEvent = msg;
               }
@@ -1265,10 +1403,12 @@
               var msg = JSON.parse(line);
               if (msg.type === 'start' && msg.total) {
                 total = msg.total;
+                aggStats.total = total;
+                updateAggProgressUi();
               } else if (msg.type === 'source') {
                 completed++;
                 recordStreamSource(msg);
-                markSourceChip(msg.id, msg.status, completed, total);
+                markSourceChip(msg.id, msg.status, completed, total, msg);
               } else if (msg.type === 'done') {
                 finalPayload = msg;
               } else if (msg.type === 'error') {

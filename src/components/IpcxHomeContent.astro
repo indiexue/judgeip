@@ -4,6 +4,7 @@ import { getLang, localePath } from '../lib/i18n';
 import { formatDelta } from '../lib/score-rules';
 import { limitedNotice } from '../lib/lookup-en';
 import { HOME_FAQS } from '../lib/home-faq';
+import { HOME_SCENARIOS, MULTI_SOURCE_COMPARE } from '../lib/home-scenarios';
 import { TURNSTILE_WIDGETS } from '../lib/turnstile';
 
 const lang = getLang(Astro.locals);
@@ -68,6 +69,103 @@ function isSameIspAndOrg(isp?: string | null, org?: string | null): boolean {
 }
 const sameIspOrg = isSameIspAndOrg(info.isp, info.org);
 const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
+
+type MatrixTone = 'ok' | 'warn' | 'risk' | 'muted';
+interface MatrixItem {
+  key: string;
+  label: string;
+  val: string;
+  tone: MatrixTone;
+}
+
+function buildPurityMatrix(): { items: MatrixItem[]; verdict: 'clean' | 'warn' | 'risk' | 'muted'; summary: string } {
+  const netTone: MatrixTone = info.ipTypeTone === 'green'
+    ? 'ok'
+    : info.ipTypeTone === 'danger'
+      ? 'risk'
+      : info.ipTypeTone === 'amber'
+        ? 'warn'
+        : 'muted';
+  const originTone: MatrixTone = info.isNative === true ? 'ok' : info.isNative === false ? 'warn' : 'muted';
+  const originVal = info.isNative === true ? t('原生 IP', 'Native IP') : info.isNative === false ? t('广播 IP', 'Broadcast') : t('归属未知', 'Unknown');
+  const proxyTone: MatrixTone = info.isProxy === false ? 'ok' : info.isProxy === true ? 'risk' : 'muted';
+  const proxyVal = info.isProxy === false ? t('无代理', 'No Proxy') : info.isProxy === true ? info.proxyLabel : t('未取得', 'Pending');
+  const threatTone: MatrixTone = info.hasThreat === false ? 'ok' : info.hasThreat === true ? 'risk' : 'muted';
+  const threatVal = info.hasThreat === false ? t('无威胁', 'No Threats') : info.hasThreat === true ? info.threatLabel : t('未取得', 'Pending');
+
+  const listedLen = Array.isArray(info.dnsblListed) ? info.dnsblListed.length : 0;
+  const dnsblTotal = info.dnsblTotal || 0;
+  const dnsblTone: MatrixTone = info.version !== 4 || dnsblTotal === 0 ? 'muted' : listedLen > 0 ? 'risk' : 'ok';
+  const dnsblVal = info.version !== 4
+    ? t('仅 IPv4', 'IPv4 Only')
+    : dnsblTotal === 0
+      ? t('未取得', 'Pending')
+      : listedLen > 0
+        ? t(`命中 ${listedLen}/${dnsblTotal}`, `${listedLen}/${dnsblTotal} Hits`)
+        : t(`0/${dnsblTotal} 全绿`, `0/${dnsblTotal} Clean`);
+
+  const nb = typeof info.subnetNeighbors === 'number' ? info.subnetNeighbors : null;
+  const subnetTone: MatrixTone = nb === null ? 'muted' : nb >= 10 ? 'risk' : nb >= 3 ? 'warn' : 'ok';
+  const subnetVal = nb === null
+    ? (info.version === 6 ? t('仅 IPv4', 'IPv4 Only') : t('未取得', 'Pending'))
+    : nb === 0
+      ? t('0/255 洁净', '0/255 Clean')
+      : nb >= 10
+        ? t(`脏段 ${nb} 命中`, `${nb} Dirty`)
+        : nb >= 3
+          ? t(`同段 ${nb} 命中`, `${nb} Hits`)
+          : t(`偶发 ${nb} 命中`, `${nb} Sparse`);
+
+  const items: MatrixItem[] = [
+    { key: 'network', label: t('网络类型', 'Network'), val: info.ipTypeLabel || '—', tone: netTone },
+    { key: 'origin', label: t('原生归属', 'Origin'), val: originVal, tone: originTone },
+    { key: 'proxy', label: t('代理 / VPN', 'Proxy / VPN'), val: proxyVal, tone: proxyTone },
+    { key: 'threat', label: t('威胁情报', 'Threat'), val: threatVal, tone: threatTone },
+    { key: 'dnsbl', label: t('黑名单', 'Blocklists'), val: dnsblVal, tone: dnsblTone },
+    { key: 'subnet', label: t('同段 /24', 'Subnet /24'), val: subnetVal, tone: subnetTone },
+  ];
+
+  const okCount = items.filter((x) => x.tone === 'ok').length;
+  const riskCount = items.filter((x) => x.tone === 'risk').length;
+  const warnCount = items.filter((x) => x.tone === 'warn').length;
+
+  if (riskCount > 0) {
+    return {
+      items,
+      verdict: 'risk',
+      summary: t(`发现 ${riskCount} 项风险信号`, `${riskCount} Risk Flag${riskCount > 1 ? 's' : ''}`),
+    };
+  }
+  if (warnCount > 0) {
+    return {
+      items,
+      verdict: 'warn',
+      summary: t(`${okCount}/6 项全绿 · ${warnCount} 项注意`, `${okCount}/6 Green · ${warnCount} Caution`),
+    };
+  }
+  if (okCount === 6) {
+    return {
+      items,
+      verdict: 'clean',
+      summary: t('6/6 全绿纯净 · ALL CLEAR', '6/6 All Green · ALL CLEAR'),
+    };
+  }
+  if (okCount >= 4) {
+    return {
+      items,
+      verdict: 'clean',
+      summary: t(`${okCount}/6 核心全绿 · CLEAN`, `${okCount}/6 Core Green · CLEAN`),
+    };
+  }
+  return {
+    items,
+    verdict: 'muted',
+    summary: t('等待多源核验', 'Awaiting verification'),
+  };
+}
+
+const purityMatrix = buildPurityMatrix();
+const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
 ---
 
 <!-- Semantic H1 for search engines & screen readers (visual hero renders the live IP card directly below) -->
@@ -190,7 +288,7 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
 </p>
 
 <!-- Unified Hero Inspection Box (ipfinal style) -->
-<section class:list={['hero-box', 'current', { 'is-boot-loading': bootLoading, 'is-resolving-ip': resolvingIp }]} id="ip-hero" data-current-card data-is-self={isSelf ? '1' : '0'} data-initial-version={String(info.version)} data-awaiting-v4={resolvingIp ? '1' : '0'}>
+<section class:list={['hero-box', 'current', { 'is-boot-loading': bootLoading, 'is-resolving-ip': resolvingIp }]} id="ip-hero" data-current-card data-is-self={isSelf ? '1' : '0'} data-initial-version={String(info.version)} data-awaiting-v4={resolvingIp ? '1' : '0'} data-verdict={heroVerdict}>
   <!-- Top IP Strip -->
   <div class="hero-box__top">
     <div class="hero-identity-loading" data-resolving-label hidden={!resolvingIp} aria-live="polite">
@@ -516,18 +614,26 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
         <div class="agg-loader__head">
           <span class="agg-loader__spinner" aria-hidden="true"></span>
           <span class="agg-loader__title" data-agg-title>
-            {t(`正在聚合 ${STREAM_SOURCES.length} 个数据源并计算评分…`, `Aggregating ${STREAM_SOURCES.length} data sources & scoring…`)}
+            {t(`正在并发聚合 ${STREAM_SOURCES.length} 个数据源…`, `Streaming ${STREAM_SOURCES.length} data sources…`)}
           </span>
+          <span class="agg-loader__pct mono" data-agg-pct>0%</span>
           <span class="agg-loader__elapsed mono" data-agg-elapsed>0.0s</span>
         </div>
-        <div class="agg-loader__track" aria-hidden="true">
+        <div class="agg-loader__stats mono" data-agg-stats>
+          <span class="agg-stat" data-agg-done>{t(`已完成 0/${STREAM_SOURCES.length}`, `0/${STREAM_SOURCES.length} done`)}</span>
+          <span class="agg-stat is-running" data-agg-running>{t(`进行中 ${STREAM_SOURCES.length}`, `${STREAM_SOURCES.length} running`)}</span>
+          <span class="agg-stat is-ok" data-agg-ok>{t('成功 0', '0 ok')}</span>
+          <span class="agg-stat is-fail" data-agg-fail hidden>{t('异常 0', '0 errors')}</span>
+        </div>
+        <div class="agg-loader__track" role="progressbar" aria-label={t('数据源聚合进度', 'Data source aggregation progress')} aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-agg-track>
           <span class="agg-loader__bar" data-agg-bar></span>
         </div>
         <div class="agg-loader__chips" data-agg-chips>
           {STREAM_SOURCES.map((src) => (
             <span class="agg-chip" data-agg-source={src.id}>
               <span class="agg-chip__dot" aria-hidden="true"></span>
-              <span>{src.label}</span>
+              <span class="agg-chip__label">{src.label}</span>
+              <span class="agg-chip__ms mono" data-agg-ms hidden></span>
             </span>
           ))}
         </div>
@@ -742,6 +848,33 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
           </table>
         </div>
       </details>
+    </div>
+  </div>
+
+  <!-- 全绿即纯净 / 见红即风险 6 项速览灯阵（单屏截图传播友好 + 品牌水印） -->
+  <div class={`hero-matrix is-${purityMatrix.verdict}`} data-field="heroMatrix" hidden={info.isBogon}>
+    <div class="hero-matrix__head">
+      <div class="hero-matrix__summary-wrap">
+        <span class={`hero-matrix__verdict is-${purityMatrix.verdict}`} data-field="heroMatrixVerdict">
+          <span class="hero-matrix__pulse" aria-hidden="true"></span>
+          <span>{purityMatrix.summary}</span>
+        </span>
+        <span class="hero-matrix__hint">{t('全绿即纯净 · 见红即风险', 'All green = clean · Red = risk')}</span>
+      </div>
+      <span class="hero-matrix__brand mono" aria-hidden="true">judgeip.com · Multi-Source Verified</span>
+    </div>
+    <div class="hero-matrix__grid" data-field="heroMatrixGrid">
+      {purityMatrix.items.map((item) => (
+        <div class={`matrix-cell is-${item.tone}`} data-matrix-key={item.key}>
+          <span class="matrix-cell__label">{item.label}</span>
+          <span class="matrix-cell__val">
+            <span class="matrix-cell__icon" aria-hidden="true">
+              {item.tone === 'ok' ? '✓' : item.tone === 'risk' ? '×' : item.tone === 'warn' ? '!' : '·'}
+            </span>
+            <span>{item.val}</span>
+          </span>
+        </div>
+      ))}
     </div>
   </div>
 
@@ -1279,6 +1412,63 @@ const hasPostal = Boolean(info.postalCode && info.postalCode !== '—');
         </div>
       </section>
     )}
+
+  <!-- Structured Multi-Source Value & Business Scenarios (SEO landing content + high-intent internal link hub) -->
+  {isSelf && (
+    <section class="panel group--span2 scenarios-panel" id="home-scenarios" aria-labelledby="home-scenarios-title">
+      <div class="panel__head">
+        <h2 class="panel__title" id="home-scenarios-title">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <rect x="2" y="2" width="5" height="5" rx="1"></rect>
+            <rect x="9" y="2" width="5" height="5" rx="1"></rect>
+            <rect x="2" y="9" width="5" height="5" rx="1"></rect>
+            <rect x="9" y="9" width="5" height="5" rx="1"></rect>
+          </svg>
+          {t('为什么需要多源交叉验证与适用场景', 'Why Multi-Source Verification & Key Use Cases')}
+        </h2>
+        <a class="panel__link" href={lp('/t')}>{t('全部平台检测页 ›', 'All platform checks ›')}</a>
+      </div>
+      <div class="scenarios-body">
+        <div class="scenarios-compare">
+          {MULTI_SOURCE_COMPARE.map((card) => (
+            <div class={`scenarios-cmp-card is-${card.kind}`}>
+              <div class="scenarios-cmp-card__head">
+                <span class={`badge ${card.kind === 'multi' ? 'badge--solid badge--green' : 'badge--gray'}`}>
+                  {t(card.badgeZh, card.badgeEn)}
+                </span>
+                <h3 class="scenarios-cmp-card__title">{t(card.titleZh, card.titleEn)}</h3>
+              </div>
+              <ul class="scenarios-cmp-card__list">
+                {(lang === 'en' ? card.pointsEn : card.pointsZh).map((pt) => (
+                  <li>
+                    <span class="scenarios-cmp-card__dot" aria-hidden="true">{card.kind === 'multi' ? '✓' : '×'}</span>
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <div class="scenarios-grid">
+          {HOME_SCENARIOS.map((sc) => (
+            <article class="scenario-tile" data-scenario={sc.id}>
+              <h3 class="scenario-tile__title">{t(sc.titleZh, sc.titleEn)}</h3>
+              <p class="scenario-tile__desc">{t(sc.descZh, sc.descEn)}</p>
+              <div class="scenario-tile__links">
+                {sc.links.map((lk) => (
+                  <a class="scenario-tile__link" href={lp(lk.path)}>
+                    <span>{t(lk.labelZh, lk.labelEn)}</span>
+                    <span aria-hidden="true">›</span>
+                  </a>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
 
   <!-- Homepage FAQ (collapsed accordion preserves full SEO & structured-data parity while keeping homepage minimal) -->
   {isSelf && (

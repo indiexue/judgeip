@@ -1,7 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="10" fill="#141311"/>
-  <rect x="6" y="6" width="52" height="52" rx="5" stroke="#F4F1EA" stroke-opacity="0.22" stroke-width="2"/>
-  <path d="M36 18V37.5C36 42.5 32.8 46 27.2 46C23.8 46 21 44.6 19.2 42.3" stroke="#F4F1EA" stroke-width="5.2" stroke-linecap="square"/>
-  <rect x="33.5" y="15.5" width="6.5" height="6.5" rx="1.2" fill="#4C7BFF"/>
-  <path d="M13 18V13H18M51 46V51H46" stroke="#4C7BFF" stroke-width="2.4" stroke-linecap="square"/>
+  <defs>
+    <linearGradient id="jip-emerald" x1="6" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D38B"/>
+      <stop offset="52%" stop-color="#0EA86B"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <radialGradient id="jip-glow" cx="20%" cy="14%" r="72%">
+      <stop offset="0%" stop-color="#D1FAE5" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#D1FAE5" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="jip-clip">
+      <rect width="64" height="64" rx="16"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#jip-clip)">
+    <rect width="64" height="64" fill="url(#jip-emerald)"/>
+    <rect width="64" height="64" fill="url(#jip-glow)"/>
+    <circle cx="54" cy="54" r="22" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="2"/>
+    <circle cx="54" cy="54" r="12" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="2"/>
+  </g>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="1.5"/>
+  <!-- Bold geometric IP monogram -->
+  <rect x="12.5" y="18" width="8.2" height="29" rx="2.6" fill="#FFFFFF"/>
+  <path fill-rule="evenodd" clip-rule="evenodd" d="M29.4 18H41.4C47 18 51.2 22.1 51.2 27.6C51.2 33.1 47 37.2 41.4 37.2H35V44.4C35 45.84 33.84 47 32.4 47H29.4C27.96 47 26.8 45.84 26.8 44.4V20.6C26.8 19.16 27.96 18 29.4 18ZM35 24V31.2H41.1C43.25 31.2 44.8 29.7 44.8 27.6C44.8 25.5 43.25 24 41.1 24H35Z" fill="#FFFFFF"/>
+  <!-- Live verified signal dot -->
+  <circle cx="52.5" cy="11.5" r="5.2" fill="#A7F3D0" fill-opacity="0.28"/>
+  <circle cx="52.5" cy="11.5" r="2.7" fill="#ECFDF5"/>
 </svg>

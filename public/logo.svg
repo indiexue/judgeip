@@ -1,6 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" fill="none">
-  <rect x="2" y="4" width="48" height="48" rx="12" fill="#009A4D"/>
-  <path d="M26 11.5L39.5 17.8V27.8C39.5 35.6 33.8 41.7 26 43.5C18.2 41.7 12.5 35.6 12.5 27.8V17.8L26 11.5Z" fill="#ffffff" fill-opacity="0.15" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
-  <path d="M28.5 19.5V29.5C28.5 32.5 26.5 34.3 23.5 34.3C21.8 34.3 20.4 33.6 19.5 32.5" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
-  <text x="64" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif" font-size="31" font-weight="800" letter-spacing="-0.8" fill="#09090B">Judge<tspan fill="#009A4D">IP</tspan></text>
+  <defs>
+    <linearGradient id="jip-logo-emerald" x1="6" y1="6" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D38B"/>
+      <stop offset="52%" stop-color="#0EA86B"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <clipPath id="jip-logo-clip">
+      <rect x="2" y="4" width="48" height="48" rx="12"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#jip-logo-clip)">
+    <rect x="2" y="4" width="48" height="48" fill="url(#jip-logo-emerald)"/>
+    <circle cx="42.5" cy="44.5" r="16.5" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.6"/>
+    <circle cx="42.5" cy="44.5" r="9" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.6"/>
+  </g>
+  <rect x="3.1" y="5.1" width="45.8" height="45.8" rx="10.9" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="1.2"/>
+  <rect x="11.4" y="17.5" width="6.15" height="21.75" rx="2" fill="#FFFFFF"/>
+  <path fill-rule="evenodd" clip-rule="evenodd" d="M24.05 17.5H33.05C37.25 17.5 40.4 20.58 40.4 24.7C40.4 28.82 37.25 31.9 33.05 31.9H28.25V37.3C28.25 38.38 27.38 39.25 26.3 39.25H24.05C22.97 39.25 22.1 38.38 22.1 37.3V19.45C22.1 18.37 22.97 17.5 24.05 17.5ZM28.25 22V27.4H32.82C34.44 27.4 35.6 26.28 35.6 24.7C35.6 23.12 34.44 22 32.82 22H28.25Z" fill="#FFFFFF"/>
+  <circle cx="41.4" cy="12.6" r="3.9" fill="#A7F3D0" fill-opacity="0.28"/>
+  <circle cx="41.4" cy="12.6" r="2.0" fill="#ECFDF5"/>
+  <text x="64" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif" font-size="31" font-weight="800" letter-spacing="-0.8" fill="#09090B">Judge<tspan fill="#059669">IP</tspan></text>
 </svg>
