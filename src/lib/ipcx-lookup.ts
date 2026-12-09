@@ -2143,12 +2143,17 @@ async function runLookup(
   // 精确归属明确标为 commercial business（企业/政府机构）。ASN 级表是粗粒度（如 AS5650
   // 同时承载 Verizon Business 批发段与 Frontier 住宅段），无法区分同 ASN 下的企业子段；
   // IP 级 type 是逐地址实测，粒度更细。仅当 IP 级证据"明确否定住宅"（business）且无反向
-  // 肯定证据（ipapi 未报 isp）时才覆盖，真住宅（pcType=Residential）与证据缺失（null）均不动。
-  const ipapiAffirmsIsp = [ipapiCompanyType, ipapiAsnType].some((t) => String(t || '').toLowerCase() === 'isp');
+  // 肯定证据时才覆盖，真住宅（pcType=Residential）与证据缺失（null）均不动。
+  //
+  // 豁免只看 ipapi 的 company.type（IP 级组织归属）：它是 isp 说明 proxycheck 与 ipapi 两个
+  // IP 级证据互相矛盾，保守不起不降级。不看 asn.type —— 那是 ASN 级粗标注（ipapi 把整条
+  // AS5650 标为 isp），和 JudgeIP 自己的 ASN 画像表一样粗，不能用粗证据否定更细的 IP 级证据。
+  // 对本案例 company.type=government（明确非住宅），不仅不豁免，更是正向收紧证据。
+  const ipapiCompanyAffirmsIsp = String(ipapiCompanyType || '').toLowerCase() === 'isp';
   const profileContradiction = Boolean(
     (classified === 'residential' || classified === 'mobile')
     && pcTypeLow === 'business'
-    && !ipapiAffirmsIsp
+    && !ipapiCompanyAffirmsIsp
   );
   const usage: UsageType | 'unknown' =
     (leasedRange || profileContradiction) && (classified === 'residential' || classified === 'mobile')

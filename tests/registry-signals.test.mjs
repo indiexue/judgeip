@@ -154,9 +154,9 @@ test('curated ASN table entries are keyed by their own ASN', async () => {
 /* 143.120.4.75 的实际归属：AS5650 在内置画像表标为 residential（Frontier 家宽段），
  * 但同 ASN 下的市政府企业段由 Verizon Business 批发承载，proxycheck 的 IP 级实测 type=Business。
  * 画像矛盾收紧应让 IP 级证据优先，把这条从"住宅宽带"降级为"商业网络"。 */
-function mixedUseAsn(ip, pcType, asnProfile = 5650) {
+function mixedUseAsn(ip, pcType, asnProfile = 5650, ipapiTypes = {}) {
   return {
-    'api.ipapi.is': { ip, is_datacenter: false, is_proxy: false, is_vpn: false, is_tor: false, company: { name: 'City of Albuquerque' }, asn: { asn: asnProfile, org: 'Verizon Business', country: 'US' }, location: { country_code: 'US', continent: 'NA' } },
+    'api.ipapi.is': { ip, is_datacenter: false, is_proxy: false, is_vpn: false, is_tor: false, company: { name: 'City of Albuquerque', ...(ipapiTypes.company ? { type: ipapiTypes.company } : {}) }, asn: { asn: asnProfile, org: 'Verizon Business', country: 'US', ...(ipapiTypes.asn ? { type: ipapiTypes.asn } : {}) }, location: { country_code: 'US', continent: 'NA' } },
     internetdb: () => json({ detail: 'No information available' }, 404),
     'proxycheck.io': { status: 'ok', [ip]: { type: pcType, provider: asnProfile === 5650 ? 'Verizon Business' : 'Comcast Cable Communications, LLC', organisation: asnProfile === 5650 ? 'City of Albuquerque' : 'Comcast IP Services, L.L.C.', proxy: 'no', vpn: 'no', asn: `AS${asnProfile}` } },
     'whois/data': { data: { authorities: ['ARIN'], records: [[{ key: 'inetnum', value: '143.120.0.0 - 143.120.255.255' }, { key: 'netname', value: 'ALBUQUERQUE' }, { key: 'country', value: 'US' }]] } },
@@ -193,6 +193,24 @@ test('missing IP-level evidence leaves the residential ASN profile unchanged', a
   table['proxycheck.io'] = { status: 'ok', '143.120.4.99': { provider: 'Verizon Business', organisation: 'City of Albuquerque', proxy: 'no', vpn: 'no', asn: 'AS5650' } };
   const info = await withFetch(upstream(table), () => lookupIpFull('143.120.4.99'));
   assert.equal(info.usageType, 'residential', 'absent proxycheck type does not trigger the override');
+});
+
+/* 生产环境复现：配了 ipapi.is key 后返回嵌套结构 company.type=government / asn.type=isp。
+ * asn.type 是 ASN 级粗标注（ipapi 把整条 AS5650 标为 isp），不能用它否定 IP 级证据，
+ * 否则等于用和画像表同样粗的证据自相矛盾。豁免只能看 company.type（IP 级组织归属）。 */
+test('an asn.type of isp does not veto the override — only company.type is IP-level', async () => {
+  const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
+  const info = await withFetch(upstream(mixedUseAsn('143.120.4.75', 'Business', 5650, { company: 'government', asn: 'isp' })), () => lookupIpFull('143.120.4.75'));
+  assert.equal(info.usageType, 'business', 'asn-level isp must not veto finer IP-level business evidence');
+  const network = info.factors.find((f) => f.key === 'network');
+  assert.equal(network.status, '商业网络（IP 级归属与 ASN 画像冲突）');
+});
+
+test('a company.type of isp exempts the range from the override', async () => {
+  const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
+  // ipapi 在 IP 级明确说组织是 isp（与 proxycheck business 矛盾），保守不降级。
+  const info = await withFetch(upstream(mixedUseAsn('143.120.4.75', 'Business', 5650, { company: 'isp', asn: 'isp' })), () => lookupIpFull('143.120.4.75'));
+  assert.equal(info.usageType, 'residential', 'conflicting IP-level evidence (ipapi isp) keeps the profile unchanged');
 });
 
 test('reverse DNS tells a missing PTR apart from a failed lookup', async () => {
