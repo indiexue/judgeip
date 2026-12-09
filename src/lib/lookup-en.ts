@@ -146,6 +146,7 @@ const LABELS: Record<string, string> = {
   'FireHOL 攻击来源网段': 'FireHOL attack-source range',
   信誉证据覆盖: 'Reputation coverage',
   已查信誉来源齐备: 'Configured reputation evidence available',
+  '非住宅网络，覆盖有限保守计分': 'Non-residential network; scored conservatively for limited coverage',
   信誉覆盖有限: 'Limited reputation coverage',
   关键信誉数据缺失: 'Key reputation evidence unavailable',
   风险安全上限: 'Risk safety cap',

@@ -42,6 +42,12 @@ export type ScoreFactorKey = 'network' | 'native' | 'proxy' | 'reputation' | 'po
 export type ReputationCoverage = 'complete' | 'limited' | 'unavailable';
 export const COVERAGE_CAPS = { complete: 99, limited: 79, unavailable: 59 } as const;
 export const REPUTATION_CAPS = { none: 99, mild: 99, moderate: 49, severe: 29 } as const;
+/* 商业/企业网络的总分保守上限。这类网络是平台风控的重点审查对象，而免费威胁源
+ * （DNSBL/IPsum/Shodan/proxycheck risk）对它们的覆盖天然有限——看不到威胁不等于平台
+ * 也看不到。因此即使威胁证据干净，也不给「优」，封顶在「良好」上沿。与 COVERAGE_CAPS.limited
+ * 同值，语义自洽：非住宅网络的威胁覆盖视为天然有限。机房/数据中心网络已有 -40 重扣与风险
+ * 上限，不在此列；住宅宽带与移动网络不受影响。 */
+export const NON_RESIDENTIAL_CAP = 79;
 
 export interface ScoreRuleRow {
   when: { zh: string; en: string };
@@ -66,6 +72,7 @@ export const SCORE_RULES: ScoreRule[] = [
       { when: { zh: 'ASN 自称与独立证据冲突（另加，抑制双 ISP）', en: 'ASN self-declared vs independent evidence conflict (additional, suppresses Dual ISP)' }, delta: SCORE_DELTAS.asnConflict },
       { when: { zh: 'CDN / 任播网络', en: 'CDN / anycast network' }, delta: SCORE_DELTAS.cdn },
       { when: { zh: '商业网络 / 企业专线', en: 'Business / commercial transit' }, delta: SCORE_DELTAS.business },
+      { when: { zh: `商业 / 企业网络即使威胁证据干净，总分也不超过 ${NON_RESIDENTIAL_CAP}（免费源覆盖有限，保守计分）`, en: `Business / commercial networks are capped at ${NON_RESIDENTIAL_CAP} even with clean threat evidence (free-source coverage is limited; conservative scoring)` }, delta: 0 },
       { when: { zh: '租用地址段（另加）', en: 'Leased range (additional)' }, delta: SCORE_DELTAS.leased },
       { when: { zh: '移动网络', en: 'Mobile network' }, delta: SCORE_DELTAS.mobile },
       { when: { zh: '家庭宽带、教育网', en: 'Residential broadband, education' }, delta: 0 },

@@ -29,6 +29,7 @@ import {
   MANY_PORTS_THRESHOLD,
   COVERAGE_CAPS,
   REPUTATION_CAPS,
+  NON_RESIDENTIAL_CAP,
   type ReputationCoverage,
   clampScore,
   type ScoreConfidence,
@@ -2504,12 +2505,22 @@ async function runLookup(
   const preliminaryScore = SCORE_BASE + factors.reduce((sum, f) => sum + f.delta, 0);
   const hasBasicEvidence = networkKnown && Boolean(countryCode) && isProxy !== null;
   const baseChecksComplete = parsed.version === 4 && isNative !== null && Boolean(shodan) && dnsblComplete;
-  const coverageCap = Math.min(COVERAGE_CAPS[reputationCoverage], baseChecksComplete ? 99 : 79);
+  // 非住宅网络（商业/企业专线）的总分保守上限：这类网络是平台风控的重点审查对象，
+  // 而免费威胁源对它们的覆盖天然有限——查不到威胁不等于平台也查不到。因此即使威胁
+  // 证据干净，也不给「优」，封顶在「良好」上沿。机房/数据中心已有 -40 重扣与风险上限，
+  // 不在此列；住宅宽带与移动网络不受影响。
+  const usageCap = usage === 'business' ? NON_RESIDENTIAL_CAP : 99;
+  const coverageCap = Math.min(COVERAGE_CAPS[reputationCoverage], baseChecksComplete ? 99 : 79, usageCap);
   const coverageDelta = hasBasicEvidence ? Math.min(0, coverageCap - preliminaryScore) : 0;
+  // 只有当商业网络上限是三个 cap 中最严格的那个、且确实把分数压下来时，才算它在起作用
+  const nonResidentialCapped = usage === 'business' && coverageCap === NON_RESIDENTIAL_CAP && coverageDelta < 0
+    && NON_RESIDENTIAL_CAP <= COVERAGE_CAPS[reputationCoverage] && NON_RESIDENTIAL_CAP <= (baseChecksComplete ? 99 : 79);
   factors.push({
     key: 'coverage', label: '信誉证据覆盖',
-    status: reputationCoverage === 'complete' ? !baseChecksComplete ? '基础检查不完整' : '已查信誉来源齐备' : reputationCoverage === 'limited' ? '信誉覆盖有限' : '关键信誉数据缺失',
-    delta: coverageDelta, tone: reputationCoverage === 'complete' ? 'ok' : 'muted',
+    status: nonResidentialCapped
+      ? '非住宅网络，覆盖有限保守计分'
+      : reputationCoverage === 'complete' ? !baseChecksComplete ? '基础检查不完整' : '已查信誉来源齐备' : reputationCoverage === 'limited' ? '信誉覆盖有限' : '关键信誉数据缺失',
+    delta: coverageDelta, tone: nonResidentialCapped ? 'warn' : reputationCoverage === 'complete' ? 'ok' : 'muted',
     evidence: reputationChecks.flatMap((check) => [
       { source: check.source, field: 'status', value: check.status === 'listed' ? '风险命中' : check.status === 'not_listed' ? '未列入（仅该源）' : check.status === 'not_configured' ? '未配置' : '未获取' },
       { source: check.source, field: 'checkedAt', value: check.checkedAt },

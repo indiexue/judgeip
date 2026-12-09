@@ -576,11 +576,12 @@ test('commercial networks like 154.12.35.2, PeeringDB types, proxycheck VPN flag
   assert.equal(netlab.isDualIsp, false);
   assert.equal(netlab.isProxy, true);
   assert.equal(netlab.proxyLabel, 'VPN 节点');
-  assert.equal(netlab.score, 80);
+  // 商业网络总分封顶 79（保守计分）：98 - 6 商业 - 12 VPN - 1 覆盖上限
+  assert.equal(netlab.score, 79);
   assert.equal(netlab.scoreConfidence, 'high');
   assert.ok(netlab.scenes.length === 8);
 
-  // 2. Unlisted ASN classified via PeeringDB + clean ipquery -> business 92 (98 - 6)
+  // 2. Unlisted ASN classified via PeeringDB + clean ipquery -> business capped at 79 (98 - 6 - 13 保守覆盖上限)
   const regional = await lookup('154.16.10.25', {
     'api.ipapi.is': { ip: '154.16.10.25', company: { name: 'Acme Regional Net' }, asn: { asn: 64555, org: 'Acme Corp', country: 'US' }, location: { country_code: 'US', continent: 'NA' } },
     'peeringdb.com': { data: [{ name: 'ACME-NET', info_type: 'Enterprise' }] },
@@ -588,7 +589,8 @@ test('commercial networks like 154.12.35.2, PeeringDB types, proxycheck VPN flag
     'ipquery.io': { ip: '154.16.10.25', isp: { asn: 'AS64555', org: 'Acme Corp', isp: 'Acme Regional Net' }, location: { country_code: 'US' }, risk: { is_datacenter: false, is_vpn: false, is_tor: false, is_proxy: false, risk_score: 0 } },
   });
   assert.equal(regional.usageType, 'business');
-  assert.equal(regional.score, 92);
+  assert.equal(regional.score, 79);
+  assert.equal(factor(regional, 'coverage').status, '非住宅网络，覆盖有限保守计分');
   assert.ok(factor(regional, 'network').evidence.some((e) => e.source === 'PeeringDB'));
 
   // 3. Plan B optional keys (ipapi.is Dual-ISP + AbuseIPDB high abuse confidence)

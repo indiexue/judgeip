@@ -204,6 +204,21 @@ test('an asn.type of isp does not veto the override — only company.type is IP-
   assert.equal(info.usageType, 'business', 'asn-level isp must not veto finer IP-level business evidence');
   const network = info.factors.find((f) => f.key === 'network');
   assert.equal(network.status, '商业网络（IP 级归属与 ASN 画像冲突）');
+  /* 商业网络即使威胁证据干净也封顶 79（保守计分）：98 - 6 商业 - 13 覆盖上限。
+   * 该上限承认免费威胁源对商业/企业网络的覆盖天然有限，向 IPFinal 的保守口径靠拢。 */
+  assert.equal(info.score, 79, 'non-residential network is conservatively capped at 79 despite clean evidence');
+  const coverage = info.factors.find((f) => f.key === 'coverage');
+  assert.equal(coverage.status, '非住宅网络，覆盖有限保守计分');
+  assert.equal(coverage.tone, 'warn');
+  assert.equal(coverage.delta, -13);
+});
+
+test('the non-residential conservative cap does not apply to genuine residential networks', async () => {
+  const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
+  const info = await withFetch(upstream(mixedUseAsn('73.162.88.11', 'Residential', 7922)), () => lookupIpFull('73.162.88.11'));
+  assert.equal(info.usageType, 'residential');
+  const coverage = info.factors.find((f) => f.key === 'coverage');
+  assert.notEqual(coverage.status, '非住宅网络，覆盖有限保守计分', 'residential IPs are exempt from the conservative cap');
 });
 
 test('a company.type of isp exempts the range from the override', async () => {
