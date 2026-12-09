@@ -151,6 +151,50 @@ test('curated ASN table entries are keyed by their own ASN', async () => {
   assert.ok(Object.keys(KNOWN_ASN_PROFILES).length >= 240);
 });
 
+/* 143.120.4.75 的实际归属：AS5650 在内置画像表标为 residential（Frontier 家宽段），
+ * 但同 ASN 下的市政府企业段由 Verizon Business 批发承载，proxycheck 的 IP 级实测 type=Business。
+ * 画像矛盾收紧应让 IP 级证据优先，把这条从"住宅宽带"降级为"商业网络"。 */
+function mixedUseAsn(ip, pcType, asnProfile = 5650) {
+  return {
+    'api.ipapi.is': { ip, is_datacenter: false, is_proxy: false, is_vpn: false, is_tor: false, company: { name: 'City of Albuquerque' }, asn: { asn: asnProfile, org: 'Verizon Business', country: 'US' }, location: { country_code: 'US', continent: 'NA' } },
+    internetdb: () => json({ detail: 'No information available' }, 404),
+    'proxycheck.io': { status: 'ok', [ip]: { type: pcType, provider: asnProfile === 5650 ? 'Verizon Business' : 'Comcast Cable Communications, LLC', organisation: asnProfile === 5650 ? 'City of Albuquerque' : 'Comcast IP Services, L.L.C.', proxy: 'no', vpn: 'no', asn: `AS${asnProfile}` } },
+    'whois/data': { data: { authorities: ['ARIN'], records: [[{ key: 'inetnum', value: '143.120.0.0 - 143.120.255.255' }, { key: 'netname', value: 'ALBUQUERQUE' }, { key: 'country', value: 'US' }]] } },
+    'network-info': { data: { prefix: '143.120.0.0/16', asns: [String(asnProfile)] } },
+    peeringdb: { data: [] },
+    'dns-query': { Status: 3, Authority: [{ type: 6 }] },
+  };
+}
+
+test('IP-level business evidence overrides a residential ASN profile for government/enterprise ranges', async () => {
+  const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
+  const info = await withFetch(upstream(mixedUseAsn('143.120.4.75', 'Business')), () => lookupIpFull('143.120.4.75'));
+  assert.equal(info.asn, 5650);
+  assert.equal(info.usageType, 'business', 'residential profile is overridden by IP-level business evidence');
+  const network = info.factors.find((f) => f.key === 'network');
+  assert.equal(network.status, '商业网络（IP 级归属与 ASN 画像冲突）');
+  assert.ok(network.evidence.some((e) => e.field === '画像矛盾'), 'contradiction evidence row is surfaced');
+});
+
+test('a true residential IP on a residential ASN is not reclassified by the contradiction rule', async () => {
+  const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
+  // Comcast 段：proxycheck IP 级实测 type=Residential，不是 Business，矛盾规则不触发。
+  const info = await withFetch(upstream(mixedUseAsn('73.162.88.11', 'Residential', 7922)), () => lookupIpFull('73.162.88.11'));
+  assert.equal(info.asn, 7922);
+  assert.equal(info.usageType, 'residential', 'true residential is unchanged');
+  const network = info.factors.find((f) => f.key === 'network');
+  assert.notEqual(network.status, '商业网络（IP 级归属与 ASN 画像冲突）');
+});
+
+test('missing IP-level evidence leaves the residential ASN profile unchanged', async () => {
+  const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
+  // proxycheck 无 type 字段（证据缺失）时，维持 ASN 画像，不乱降级。
+  const table = mixedUseAsn('143.120.4.99', 'Business');
+  table['proxycheck.io'] = { status: 'ok', '143.120.4.99': { provider: 'Verizon Business', organisation: 'City of Albuquerque', proxy: 'no', vpn: 'no', asn: 'AS5650' } };
+  const info = await withFetch(upstream(table), () => lookupIpFull('143.120.4.99'));
+  assert.equal(info.usageType, 'residential', 'absent proxycheck type does not trigger the override');
+});
+
 test('reverse DNS tells a missing PTR apart from a failed lookup', async () => {
   const { lookupIpFull } = await loadTs('../src/lib/ipcx-lookup.ts');
   const ptr = async (ip, rdns) => withFetch(upstream(leasedRange(ip, { 'reverse-dns-ip': rdns })), () => lookupIpFull(ip));

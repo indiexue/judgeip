@@ -2138,7 +2138,22 @@ async function runLookup(
   const classified: UsageType | 'unknown' = hasOperatorIdentity
     ? classifyIspAndAsn(asn, `${isp} ${org}`, upstreamHosting, upstreamMobile, peeringDb?.infoType, upstreamTypeHint)
     : 'unknown';
-  const usage: UsageType | 'unknown' = leasedRange && (classified === 'residential' || classified === 'mobile') ? 'business' : classified;
+
+  // 画像矛盾收紧（零成本）：ASN 级画像把整条 ASN 划为住宅/移动，但 proxycheck 的 IP 级
+  // 精确归属明确标为 commercial business（企业/政府机构）。ASN 级表是粗粒度（如 AS5650
+  // 同时承载 Verizon Business 批发段与 Frontier 住宅段），无法区分同 ASN 下的企业子段；
+  // IP 级 type 是逐地址实测，粒度更细。仅当 IP 级证据"明确否定住宅"（business）且无反向
+  // 肯定证据（ipapi 未报 isp）时才覆盖，真住宅（pcType=Residential）与证据缺失（null）均不动。
+  const ipapiAffirmsIsp = [ipapiCompanyType, ipapiAsnType].some((t) => String(t || '').toLowerCase() === 'isp');
+  const profileContradiction = Boolean(
+    (classified === 'residential' || classified === 'mobile')
+    && pcTypeLow === 'business'
+    && !ipapiAffirmsIsp
+  );
+  const usage: UsageType | 'unknown' =
+    (leasedRange || profileContradiction) && (classified === 'residential' || classified === 'mobile')
+      ? 'business'
+      : classified;
 
   const networkKnown = usage !== 'unknown' && hasOperatorIdentity;
   const isDatacenter = networkKnown ? usage === 'hosting' || usage === 'cdn' : null;
@@ -2382,11 +2397,13 @@ async function runLookup(
       label: '网络类型',
       status: asnConflict?.severity === 'bad'
         ? `${ipTypeLabel}（自报与实测冲突）`
-        : leasedRange && usage === 'business'
-          ? '商业网络（租用地址段）'
-          : minorityHosting
-            ? `${ipTypeLabel}（少数来源标记机房）`
-            : ipTypeLabel,
+        : profileContradiction
+          ? '商业网络（IP 级归属与 ASN 画像冲突）'
+          : leasedRange && usage === 'business'
+            ? '商业网络（租用地址段）'
+            : minorityHosting
+              ? `${ipTypeLabel}（少数来源标记机房）`
+              : ipTypeLabel,
       delta: networkDelta,
       tone: !networkKnown ? 'muted' : usage === 'hosting' || asnConflict?.severity === 'bad' ? 'leak' : usage === 'cdn' || usage === 'business' || minorityHosting ? 'warn' : 'ok',
       ...(networkBadge ? { badge: networkBadge } : {}),
@@ -2404,6 +2421,7 @@ async function runLookup(
         ...(asnConflict ? ev('JudgeIP', 'ASN conflict', asnConflict.summary) : []),
         ...(asnTrust.relief > 0 && minorityDelta !== rawMinorityDelta ? ev('JudgeIP', 'ASN trust relief', `-${Math.round(asnTrust.relief * 100)}% (${asnTrust.basis})`) : []),
         ...(profile ? ev('JudgeIP ASN 表', `AS${profile.asn}`, `${profile.type} · ${profile.name}`) : []),
+        ...(profileContradiction ? ev('JudgeIP', '画像矛盾', `ASN 画像为${classified === 'mobile' ? '移动网络' : '住宅宽带'}，但 IP 级归属为 commercial business（proxycheck type=business），IP 级证据优先`) : []),
         ...(leasedRange ? ev('RDAP', 'registrant / ASN holder', `${registrant?.name} ≠ ${asnHolder?.name}${youngAsn ? ` · ASN registered ${asnHolder?.registeredAt}` : ' · not in PeeringDB'}`) : []),
       ],
     },
