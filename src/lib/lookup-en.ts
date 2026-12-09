@@ -123,6 +123,8 @@ const LABELS: Record<string, string> = {
   注册地与定位一致: 'Registry matches location',
   注册地与定位不一致: 'Registry differs from location',
   '商业网络（租用地址段）': 'Business (leased range)',
+  '商业网络（IP 级归属与 ASN 画像冲突）': 'Business (IP-level attribution conflicts with ASN profile)',
+  画像矛盾: 'Profile contradiction',
   '家庭宽带（少数来源标记机房）': 'Residential (a minority of sources say data center)',
   '商业网络（少数来源标记机房）': 'Business (a minority of sources say data center)',
   '移动网络（少数来源标记机房）': 'Mobile (a minority of sources say data center)',
@@ -192,6 +194,8 @@ const PATTERNS: Array<[RegExp, (...m: string[]) => string]> = [
   [/^分歧 \((\d+) 家非机房 \/ (\d+) 家机房\)$/, (_, a, b) => `Split (${a} non-DC / ${b} DC)`],
   [/^(\d+)\/(\d+) 家一致判定机房$/, (_, a, b) => `${a}/${b} agree: hosting`],
   [/^(\d+)\/(\d+) 家一致判定非机房$/, (_, a, b) => `${a}/${b} agree: non-hosting`],
+  [/^ASN 画像为(住宅宽带|移动网络)，但 IP 级归属为 commercial business（proxycheck type=business），IP 级证据优先$/,
+    (_, t) => `ASN profile says ${t === '移动网络' ? 'mobile' : 'residential'}, but IP-level attribution is commercial business (proxycheck type=business); IP-level evidence wins`],
 ];
 
 const SHORT_COUNTRY_EN: Record<string, string> = { CN: 'Mainland China', HK: 'Hong Kong', MO: 'Macau', TW: 'Taiwan' };
