@@ -557,6 +557,10 @@
     if (multiGeoEl && multiGeoEl.classList) {
       multiGeoEl.classList.toggle('group--span2', !isSelfMode);
     }
+    var netConnEl = document.getElementById('net-conn');
+    if (netConnEl && netConnEl.classList) {
+      netConnEl.classList.toggle('group--span2', !!info.isBogon);
+    }
 
     var publicPanels = document.querySelectorAll('[data-public-panel]');
     for (var p = 0; p < publicPanels.length; p++) {

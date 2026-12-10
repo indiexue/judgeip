@@ -195,7 +195,7 @@ export function mountGlassLayer(host: HTMLElement, opts: MountGlassLayerOptions 
   let h = 0;
   let corner: number | null = null;
   let corners: [number, number, number, number] | null = null;
-  let surface: Rgb = [0.95, 0.97, 1];
+  let surface: Rgb = [0.95, 0.96, 0.97];
   let color: [Rgb, Rgb] = [[1, 1, 1], [1, 1, 1]];
   let border: [Rgb, Rgb] | null = null;
   let borderAlpha = 1;

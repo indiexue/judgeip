@@ -245,7 +245,7 @@ export function enableLiquidGlass(opts: { sweep?: boolean; originEl?: HTMLElemen
       const origin = sweepFrom(opts.originEl, 'top');
       const started = sweepPage({
         ...origin,
-        colors: ['#1D4ED8', '#3291FF', '#60D5FF', '#E0F2FE'],
+        colors: ['#047857', '#10B981', '#D1FAE5', '#F8FAFC'],
         work: Promise.resolve(),
         change: () => {
           doSetup();

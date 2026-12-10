@@ -40,7 +40,7 @@ test('boot.js defaults to liquidglass when no theme is stored and respects saved
     const attrs = new Map([['lang', 'zh-CN']]);
     const metas = [
       { attrs: new Map([['data-light', 'only light'], ['data-dark', 'dark'], ['data-liquidglass', 'only light'], ['content', 'only light']]) },
-      { attrs: new Map([['data-light', '#f4f1ea'], ['data-dark', '#0c0d10'], ['data-liquidglass', '#e8f1ff'], ['content', '#e8f1ff']]) },
+      { attrs: new Map([['data-light', '#f4f1ea'], ['data-dark', '#0c0d10'], ['data-liquidglass', '#f3f5f8'], ['content', '#f3f5f8']]) },
     ];
     const makeEl = (map) => ({
       classList: { add() {} },
@@ -63,7 +63,7 @@ test('boot.js defaults to liquidglass when no theme is stored and respects saved
     return { theme: attrs.get('data-theme'), colorScheme: metas[0].attrs.get('content'), themeColor: metas[1].attrs.get('content') };
   };
 
-  assert.deepEqual(runBoot(null), { theme: 'liquidglass', colorScheme: 'only light', themeColor: '#e8f1ff' });
+  assert.deepEqual(runBoot(null), { theme: 'liquidglass', colorScheme: 'only light', themeColor: '#f3f5f8' });
   assert.deepEqual(runBoot('light'), { theme: 'light', colorScheme: 'only light', themeColor: '#f4f1ea' });
   assert.deepEqual(runBoot('dark'), { theme: 'dark', colorScheme: 'dark', themeColor: '#0c0d10' });
 });
@@ -71,7 +71,7 @@ test('boot.js defaults to liquidglass when no theme is stored and respects saved
 test('IpcxLayout exposes 3-way theme switcher defaulting to liquidglass, liquid-glass.css, and lazy module loader', () => {
   assert.match(layout, /data-theme="liquidglass"/);
   assert.match(layout, /\/assets\/css\/liquid-glass\.css/);
-  assert.match(layout, /content="#e8f1ff" data-light="#f4f1ea" data-dark="#0c0d10" data-liquidglass="#e8f1ff"/);
+  assert.match(layout, /content="#f3f5f8" data-light="#f4f1ea" data-dark="#0c0d10" data-liquidglass="#f3f5f8"/);
   assert.match(layout, /data-theme-switcher/);
   assert.match(layout, /data-theme-opt="light"/);
   assert.match(layout, /data-theme-opt="dark"/);
@@ -123,6 +123,10 @@ test('liquid-glass.css stays strictly scoped to data-theme="liquidglass" and pro
     /\.hero-box[^{]*\{[^}]*overflow\s*:\s*hidden/i,
     '.hero-box must never clip popovers with overflow: hidden',
   );
+  assert.match(lgCss, /--accent:\s*#10b981/);
+  assert.match(lgCss, /--accent-action:\s*#059669/);
+  assert.match(lgCss, /\[data-theme="liquidglass"\]\s+\.hero-box__top\s*\{[^}]*color:\s*var\(--text\)/s);
+  assert.match(runtimeTs, /#047857.*#10B981/);
   // Every non-comment rule selector block should scope under [data-theme="liquidglass"] or @keyframes
   const stripped = lgCss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes\s+[\w-]+\s*\{[\s\S]*?\}\s*\}/g, '');
   assert.doesNotMatch(stripped, /^\s*body\s*\{/m, 'unscoped body rule must not leak into light/dark modes');

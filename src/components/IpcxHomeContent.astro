@@ -422,7 +422,40 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
         </div>
       </div>
 
-      <div class="hero-score__skel" aria-hidden="true"></div>
+      <div class="hero-score__skel" aria-hidden="true">
+        <div class="skel-score-row">
+          <span class="skel-block skel-score-num"></span>
+          <div class="skel-score-meta">
+            <span class="skel-block skel-pill"></span>
+            <span class="skel-block skel-line skel-line--long"></span>
+          </div>
+        </div>
+        <span class="skel-block skel-spectrum"></span>
+        <div class="skel-reasons">
+          <div class="skel-reason">
+            <span class="skel-dot"></span>
+            <span class="skel-block skel-line skel-line--med"></span>
+          </div>
+          <div class="skel-reason">
+            <span class="skel-dot"></span>
+            <span class="skel-block skel-line skel-line--short"></span>
+          </div>
+        </div>
+        <div class="skel-kpis">
+          <div class="skel-kpi">
+            <span class="skel-block skel-kpi__lbl"></span>
+            <span class="skel-block skel-kpi__val"></span>
+          </div>
+          <div class="skel-kpi">
+            <span class="skel-block skel-kpi__lbl"></span>
+            <span class="skel-block skel-kpi__val"></span>
+          </div>
+          <div class="skel-kpi">
+            <span class="skel-block skel-kpi__lbl"></span>
+            <span class="skel-block skel-kpi__val"></span>
+          </div>
+        </div>
+      </div>
 
       <!-- 6-Segment Spectrum Bar (0-30-50-68-80-90-99) -->
       <div
@@ -1363,7 +1396,7 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
 
     {isSelf && (
       <section
-        class="panel"
+        class:list={['panel', { 'group--span2': info.isBogon }]}
         id="net-conn"
         data-self-only
         data-homenet
