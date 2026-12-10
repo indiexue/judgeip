@@ -14,9 +14,10 @@ head_sampling_rate = 0.05
 
 # Optional KV namespace binding for caching upstream IP intelligence lookups
 # Uncomment after running: `npx wrangler kv namespace create IP_CACHE`
-# [[kv_namespaces]]
-# binding = "IP_CACHE"
-# id = "YOUR_KV_NAMESPACE_ID"
+[[kv_namespaces]]
+# Set the environment-specific namespace ID before deployment.
+binding = "IP_CACHE"
+id = "REPLACE_WITH_IP_CACHE_NAMESPACE_ID"
 
 # Ranking storage: rolling 30-day deduplicated sample for the three hero rankings.
 # The migration in migrations/ must be applied to this database (see README).
