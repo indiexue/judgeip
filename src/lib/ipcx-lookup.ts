@@ -1,4 +1,5 @@
 import { cachedUpstream } from './edge-cache';
+import { readResultCache, writeResultCache } from './result-cache';
 import { EMPTY_RANKINGS, lookupRankings, type IpRankings } from './ip-rankings';
 import { getAsnShieldStats, type AsnShieldSummary } from './asn-shield-stats';
 import { AI_UNSUPPORTED_REGIONS } from './scenario-profiles';
@@ -1555,6 +1556,10 @@ async function runLookup(
   }
 
   const cacheKey = parsed.normalized;
+  const edgeCached = await readResultCache(cacheKey);
+  if (edgeCached && edgeCached.lookupStatus === 'complete' && !isSelf && !streamOpts?.bypassCache) {
+    return { ...edgeCached, sourceDetails: edgeCached.sourceDetails?.map((source) => ({ ...source, cached: true, ms: 0 })) };
+  }
   const cached = memCache.get(cacheKey);
   if (cached && cached.exp > Date.now() && !isSelf && !streamOpts?.bypassCache) {
     const cachedSources: LookupSourceEvent[] = cached.data.sourceDetails?.length
@@ -2753,5 +2758,7 @@ async function runLookup(
     recordLookupStat(result),
     recordSourceStats(result, sourceObs),
   ]);
-  return { ...result, ...rankings, asnShield };
+  const finalResult = { ...result, ...rankings, asnShield };
+  if (finalResult.lookupStatus === 'complete' && !isSelf) await writeResultCache(cacheKey, finalResult);
+  return finalResult;
 }
