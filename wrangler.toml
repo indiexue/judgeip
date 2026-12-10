@@ -17,11 +17,11 @@ head_sampling_rate = 0.05
 [[kv_namespaces]]
 # Set the environment-specific namespace ID before deployment.
 binding = "IP_CACHE"
-id = ""
+id = "66a07c3822fa4191b421b1d4f88d69d6"
 
 [[kv_namespaces]]
 binding = "CIRCUIT_CACHE"
-id = ""
+id = "119e19cd5ad445849a66cfa97e9aa993"
 
 # Ranking storage: rolling 30-day deduplicated sample for the three hero rankings.
 # The migration in migrations/ must be applied to this database (see README).
