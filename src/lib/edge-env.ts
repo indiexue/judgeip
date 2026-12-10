@@ -1,4 +1,3 @@
-import { env } from 'cloudflare:workers';
 import type { D1Database, KVNamespace } from '@cloudflare/workers-types';
 
 export interface EdgeEnv {
@@ -19,3 +18,4 @@ export interface EdgeEnv {
 export function getEdgeEnv(): EdgeEnv {
   return (env as unknown as EdgeEnv) || {};
 }
+import { env } from 'cloudflare:workers';

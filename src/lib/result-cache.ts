@@ -1,4 +1,3 @@
-import { getEdgeEnv } from './edge-env';
 import type { HomeIpLookupResult } from './ipcx-lookup';
 
 export const RESULT_CACHE_VERSION = 'lookup-v1-2026-12-02';
@@ -10,6 +9,8 @@ function key(ip: string): string {
 
 export async function readResultCache(ip: string): Promise<HomeIpLookupResult | null> {
   try {
+    if (!globalThis.caches) return null;
+    const { getEdgeEnv } = await import('./edge-env');
     const value = await getEdgeEnv().IP_CACHE?.get(key(ip), 'json');
     return value && typeof value === 'object' ? value as HomeIpLookupResult : null;
   } catch {
@@ -19,6 +20,8 @@ export async function readResultCache(ip: string): Promise<HomeIpLookupResult | 
 
 export async function writeResultCache(ip: string, result: HomeIpLookupResult): Promise<void> {
   try {
+    if (!globalThis.caches) return;
+    const { getEdgeEnv } = await import('./edge-env');
     await getEdgeEnv().IP_CACHE?.put(key(ip), JSON.stringify(result), { expirationTtl: RESULT_CACHE_TTL_SECONDS });
   } catch {
     // Cache failures must not affect the lookup response.

@@ -52,21 +52,21 @@ export async function lookupRankings(
     const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(parsed.normalized));
     const hash = Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, '0')).join('');
     const asn = Number.isInteger(info.asn) && info.asn! > 0 ? info.asn : null;
-    const statements: D1PreparedStatement[] = [];
+    const statements: D1PreparedStatement[] = [database.prepare('DELETE FROM ranked_ips WHERE updated_at <= ?').bind(now - RANKING_WINDOW_MS)];
     if (record) {
-      statements.push(database.prepare('DELETE FROM ranked_ips WHERE updated_at <= ?').bind(now - RANKING_WINDOW_MS));
       statements.push(database.prepare(`INSERT INTO ranked_ips (ip_hash, asn, score, scoring_version, updated_at)
         VALUES (?, ?, ?, ?, ?)
         ON CONFLICT (ip_hash) DO UPDATE SET asn = excluded.asn, score = excluded.score,
           scoring_version = excluded.scoring_version, updated_at = excluded.updated_at
         WHERE excluded.updated_at >= ranked_ips.updated_at`).bind(hash, asn, info.score, info.scoringVersion, now));
     }
-    // D1 batch 是一个事务；计数由触发器维护，查询只读最多两组 101 个分数桶，不扫描全库。
     statements.push(database.prepare(`SELECT scope, SUM(count) AS total,
         SUM(CASE WHEN score > ? THEN count ELSE 0 END) AS higher,
         SUM(CASE WHEN score < ? THEN count ELSE 0 END) AS lower
       FROM ranking_counts WHERE scope IN (0, ?) AND scoring_version = ?
-      GROUP BY scope`).bind(info.score, info.score, asn, info.scoringVersion));
+        AND EXISTS (SELECT 1 FROM ranked_ips WHERE ip_hash = ? AND score = ? AND scoring_version = ? AND asn IS ?)
+      GROUP BY scope`).bind(info.score, info.score, asn, info.scoringVersion, hash, info.score, info.scoringVersion, asn));
+    // D1 batch 是一个事务；计数由触发器维护，查询只读最多两组 101 个分数桶，不扫描全库。
     const results = await database.batch<RankingCounts>(statements);
     const counts = results[results.length - 1].results;
     const site = counts.find((row) => row.scope === 0);

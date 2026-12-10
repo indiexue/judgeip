@@ -439,6 +439,7 @@ const QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
 const PERSISTENT_QUOTA_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 async function persistentCooling(host: string): Promise<boolean> {
+  if (!globalThis.caches) return false;
   try {
     const { getEdgeEnv } = await import('./edge-env');
     const until = await getEdgeEnv().CIRCUIT_CACHE?.get(`circuit:${host}`);
@@ -447,6 +448,7 @@ async function persistentCooling(host: string): Promise<boolean> {
 }
 
 async function persistQuotaCooldown(host: string): Promise<void> {
+  if (!globalThis.caches) return;
   try {
     const { getEdgeEnv } = await import('./edge-env');
     await getEdgeEnv().CIRCUIT_CACHE?.put(`circuit:${host}`, String(Date.now() + PERSISTENT_QUOTA_COOLDOWN_MS), { expirationTtl: 86400 });
