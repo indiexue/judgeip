@@ -888,7 +888,7 @@ async function fetchRirAndRouting(
 
   const tBgp = Date.now();
   const tRir = Date.now();
-  const [whoisResp, netResp, rdnsResp] = await Promise.all([
+  const [whoisResp, netResp, rdnsResp] = await Promise.allSettled([
     fetchJson<RipeWhois>(`https://stat.ripe.net/data/whois/data.json?resource=${encodeURIComponent(ip)}`, 4500, undefined, 'stat.ripe.net/whois'),
     fetchJson<RipeNetInfo>(`https://stat.ripe.net/data/network-info/data.json?resource=${encodeURIComponent(ip)}`, 4000, undefined, 'stat.ripe.net/network-info').then((r) => {
       onSource?.({ id: 'bgp', label: 'RIPEstat BGP', status: r?.data ? 'ok' : 'fail', ms: Date.now() - tBgp, ...(r?.data ? {} : { detail: upstreamFailure('stat.ripe.net/network-info') }) });
@@ -896,16 +896,19 @@ async function fetchRirAndRouting(
     }),
     fetchJson<RipeReverseDns>(`https://stat.ripe.net/data/reverse-dns-ip/data.json?resource=${encodeURIComponent(ip)}`, 3500, undefined, 'stat.ripe.net/reverse-dns-ip'),
   ]);
+  const whoisData = whoisResp.status === 'fulfilled' ? whoisResp.value : null;
+  const netData = netResp.status === 'fulfilled' ? netResp.value : null;
+  const rdnsData = rdnsResp.status === 'fulfilled' ? rdnsResp.value : null;
 
   let rirName = '';
-  const auth = whoisResp?.data?.authorities?.[0]?.toUpperCase() || '';
+  const auth = whoisData?.data?.authorities?.[0]?.toUpperCase() || '';
   if (auth === 'RIPE') rirName = 'RIPE NCC';
   else if (auth) rirName = auth;
 
   let rirCountry = '';
   let abuseEmail = '';
   const whoisLines: FactorEvidence[] = [];
-  for (const group of whoisResp?.data?.records || []) {
+  for (const group of whoisData?.data?.records || []) {
     for (const item of group) {
       const k = (item.key || '').toLowerCase();
       const v = (item.value || '').trim();
@@ -925,8 +928,8 @@ async function fetchRirAndRouting(
     }
   }
 
-  const bgpPrefix = netResp?.data?.prefix || '';
-  const bgpAsns = [...new Set((netResp?.data?.asns || []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))];
+  const bgpPrefix = netData?.data?.prefix || '';
+  const bgpAsns = [...new Set((netData?.data?.asns || []).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))];
   const bgpAsn = bgpAsns[0];
   const originAsn = bgpAsns.length === 1 ? bgpAsn : undefined;
 
@@ -1002,11 +1005,11 @@ async function fetchRirAndRouting(
     ...(rirOk ? {} : { detail: upstreamFailure('stat.ripe.net/whois') || upstreamFailure(rdapBase) || upstreamFailure('stat.ripe.net/rir') }),
   });
 
-  const ptrRecord = rdnsResp?.data?.result?.[0] || '';
+  const ptrRecord = rdnsData?.data?.result?.[0] || '';
   // RIPEstat 把 DNS 应答码写在 error 里：NXDOMAIN 或无应答记录才算没设置，超时、SERVFAIL 等算查询失败
-  const rdnsError = rdnsResp?.data?.error || '';
+  const rdnsError = rdnsData?.data?.error || '';
   const ptrStatus = ptrRecord ? 'found'
-    : rdnsResp?.data && (/NXDOMAIN|no answer|does not contain an answer/i.test(rdnsError) || (!rdnsError && Array.isArray(rdnsResp.data.result))) ? 'none'
+    : rdnsData?.data && (/NXDOMAIN|no answer|does not contain an answer/i.test(rdnsError) || (!rdnsError && Array.isArray(rdnsData.data.result))) ? 'none'
     : 'failed';
 
   let rpkiStatus: 'valid' | 'invalid' | 'not_found' | 'unknown' = 'unknown';
