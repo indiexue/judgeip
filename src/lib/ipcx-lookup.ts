@@ -436,6 +436,22 @@ const COOLDOWN_MS = 60 * 1000;
 const MAX_COOLDOWN_MS = 5 * 60 * 1000;
 /* 免费额度用完（proxycheck 返回 denied、ipapi.is 返回 limit）时暂停更久，额度一般按天或按月恢复 */
 const QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
+const PERSISTENT_QUOTA_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+async function persistentCooling(host: string): Promise<boolean> {
+  try {
+    const { getEdgeEnv } = await import('./edge-env');
+    const until = await getEdgeEnv().CIRCUIT_CACHE?.get(`circuit:${host}`);
+    return Number(until) > Date.now();
+  } catch { return false; }
+}
+
+async function persistQuotaCooldown(host: string): Promise<void> {
+  try {
+    const { getEdgeEnv } = await import('./edge-env');
+    await getEdgeEnv().CIRCUIT_CACHE?.put(`circuit:${host}`, String(Date.now() + PERSISTENT_QUOTA_COOLDOWN_MS), { expirationTtl: 86400 });
+  } catch { /* local cooldown still applies */ }
+}
 
 function upstreamCooling(host: string, now = Date.now()): boolean {
   return (upstreamHealth.get(host)?.coolUntil || 0) > now;
@@ -468,7 +484,9 @@ function recordUpstream(host: string, res: Response | null, reason: string, now 
 
 /* 上游以 200 返回额度用尽等错误时由调用方标记，按额度冷却处理。url 也可以直接传 healthId */
 function pauseUpstream(url: string, reason: string, now = Date.now()): void {
-  upstreamHealth.set(healthIdOf(url), { failures: 0, coolUntil: now + QUOTA_COOLDOWN_MS, reason });
+  const host = healthIdOf(url);
+  upstreamHealth.set(host, { failures: 0, coolUntil: now + PERSISTENT_QUOTA_COOLDOWN_MS, reason });
+  void persistQuotaCooldown(host);
 }
 
 function healthIdOf(urlOrId: string): string {
@@ -524,7 +542,7 @@ async function withKeys<T>(host: string, rawKeys: string | undefined, attempt: (
 /* 带冷却的上游请求；冷却中或请求失败返回 null。healthId 默认是主机名，带 Key 的请求按 Key 单独记录冷却 */
 async function fetchUpstream(url: string, timeoutMs: number, extraHeaders?: Record<string, string>, healthId?: string): Promise<Response | null> {
   const host = healthId || new URL(url).hostname;
-  if (upstreamCooling(host)) return null;
+  if (upstreamCooling(host) || await persistentCooling(host)) return null;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   let res: Response | null = null;

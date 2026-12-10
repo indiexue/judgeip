@@ -19,6 +19,10 @@ head_sampling_rate = 0.05
 binding = "IP_CACHE"
 id = "REPLACE_WITH_IP_CACHE_NAMESPACE_ID"
 
+[[kv_namespaces]]
+binding = "CIRCUIT_CACHE"
+id = "REPLACE_WITH_CIRCUIT_CACHE_NAMESPACE_ID"
+
 # Ranking storage: rolling 30-day deduplicated sample for the three hero rankings.
 # The migration in migrations/ must be applied to this database (see README).
 [[d1_databases]]
