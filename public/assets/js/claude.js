@@ -1,13 +1,12 @@
-/* JudgeIP — Claude 中国用户检测。
+/* JudgeIP — Claude 环境体检。
    独立文件而非内联，是为了让 CSP 里不必出现 'unsafe-inline'。
 
    信号清单、权重与打分规则来自开源项目 FuckClaude（MIT，© LinXiaoTao）
    https://github.com/LinXiaoTao/FuckClaude —— 原项目是 TypeScript + Astro，
    这里按本站「无构建、无框架」的约定重写成一段 ES5。
-   权重不写在这里：它们由 src/ClaudeSignals.php 渲染进每一行的 data-weight，
-   脚本从 DOM 上读回来，页面上印着的数字和脚本里算的永远是同一份。
+   权重由双语页面的 data-weight 提供。
 
-   全部检测只读浏览器 API，探到的值不会离开这个页面；每轮只把总分、分档与命中项名称经 history.js 记进本机 localStorage。 */
+   指纹值和报告留在浏览器。IP 查询和地区计数各自发起请求，均不附带报告内容。 */
 (function () {
   'use strict';
 
@@ -15,16 +14,19 @@
 
   var root = document.getElementById('claude');
   if (!root) return;
+  var probe = window.IpcxProbe;
 
   /* 逐项点亮的节奏：每一项至少停这么久，快得像一闪而过就看不出分数是从哪几项涨起来的 */
   var STEP_MS = 320;
   var WEBRTC_TIMEOUT = 2500;
 
-  /* 与 ClaudeSignals::HIT / STRONG / BAND_* 一致 */
+  /* 原有单项命中阈值、强命中阈值和环境分档 */
   var HIT = 0.25;
   var STRONG = 0.6;
   var BAND_LOW = 30;
   var BAND_MEDIUM = 60;
+  var EXTREME_RISK = 80;
+  var COUNT_URL = '/api/env-check/count';
 
   var visibleIp = (root.getAttribute('data-visible-ip') || '').trim();
   var stunUrls = (root.getAttribute('data-stun') || '').split(' ').filter(Boolean);
@@ -33,14 +35,22 @@
   var history = window.JudgeHistory ? window.JudgeHistory.mount(document.querySelector('[data-history]')) : null;
   var HISTORY_TONE = { green: 'ok', amber: 'warn', red: 'leak' };
   var progress = root.querySelector('[data-claude-progress]');
-  var verdict = root.querySelector('[data-claude-verdict]');
-  var verdictTitle = root.querySelector('[data-claude-verdict-title]');
-  var verdictNote = root.querySelector('[data-claude-verdict-note]');
-  var fixNote = root.querySelector('[data-claude-fix]');
   var scoreCell = root.querySelector('[data-claude-score]');
   var bandCell = root.querySelector('[data-claude-band]');
+  var networkCell = root.querySelector('[data-claude-network]');
   var hitsCell = root.querySelector('[data-claude-hits]');
+  var guidance = root.querySelector('[data-claude-guidance]');
+  var guidanceList = root.querySelector('[data-claude-guidance-list]');
+  var share = root.querySelector('[data-claude-share]');
+  var downloadButton = root.querySelector('[data-claude-download]');
+  var copyButton = root.querySelector('[data-claude-copy]');
+  var shareStatus = root.querySelector('[data-claude-share-status]');
+  var count = root.querySelector('[data-claude-count]');
+  var regions = root.querySelector('[data-claude-regions]');
+  var regionList = root.querySelector('[data-claude-region-list]');
   var rows = Array.prototype.slice.call(root.querySelectorAll('[data-signal]'));
+  var report = null;
+  var statsRequest = 0;
 
   /* ---------------------------------------------------------------- 数据表 */
 
@@ -442,28 +452,35 @@
   }
 
   var BANDS = {
-    low: {
-      badge: 'green', score: 'good', tone: 'is-good', name: T('低风险', 'Low risk'),
-      title: T('低风险：浏览器环境不像中国用户', 'Low risk: the browser environment does not look like a user in China'),
-      note: T('从浏览器可见的这几项指纹看，你的环境没有明显的中国痕迹。这只是对本地环境的判断，', 'Based on these browser-visible fingerprints, your environment shows no obvious China traces. This only covers the local environment;')
-          + T('出口 IP 的归属、支付方式与账号行为都不在本页的观察范围内。', 'the exit IP\'s owner, payment method and account behavior are outside what this page can see.')
-    },
-    medium: {
-      badge: 'amber', score: 'warn', tone: 'is-warn', name: T('中等风险', 'Medium risk'),
-      title: T('中等风险：部分信号指向中国环境', 'Medium risk: some signals point to a Chinese environment'),
-      note: T('有几项指纹指向中国环境，叠在一起已经足以让风控系统提高警惕。', 'Several fingerprints point to a Chinese environment, enough together to put risk controls on alert. ')
-          + T('时区与语言权重最高、也最容易改，先从它们下手，改完回到本页重测。', 'Time zone and language weigh the most and are the easiest to change. Start with them, then run the check again.')
-    },
-    high: {
-      badge: 'red', score: 'bad', tone: 'is-bad', name: T('高风险', 'High risk'),
-      title: T('高风险：很可能被判为中国用户', 'High risk: likely to be classified as a user in China'),
-      note: T('多项高权重信号同时命中。以 Claude Code 已披露的机制看，这样的环境每一次请求都会带上「像中国用户」的标记。', 'Several high-weight signals match at once. Under the mechanism disclosed for Claude Code, such an environment marks every request as "looks like a China user". ')
-          + T('按下文的清单逐项处理，尤其是系统时区。', 'Work through the list below, starting with the system time zone.')
-    }
+    low: { badge: 'green', score: 'good', name: T('低风险', 'Low risk') },
+    medium: { badge: 'amber', score: 'warn', name: T('中等风险', 'Medium risk') },
+    high: { badge: 'red', score: 'bad', name: T('高风险', 'High risk') }
+  };
+
+  var GUIDANCE = {
+    timezone: T('核对系统时区与实际所在地是否一致，纠正手动设置错误。', 'Check that the system time zone matches your location and correct any manual setting errors.'),
+    language: T('在浏览器语言设置中，把自己实际使用的首选语言移到列表顶部。', 'Move the language you actually prefer to the top of your browser’s language list.'),
+    fonts: T('如需隔离工作字体，请在独立系统账户或沙箱中使用受管的字体集合。', 'Use a separate OS account or sandbox with a controlled font set if you need to isolate work fonts.'),
+    vendorFonts: T('检查厂商软件附带的字体，只保留工作所需的字体或在独立环境中使用它们。', 'Review fonts bundled with vendor software and keep those you use, or isolate them in a separate environment.'),
+    webrtcLeak: T('检查浏览器的 WebRTC 地址披露设置，调整后用 WebRTC 测试复查。', 'Review your browser’s WebRTC address exposure settings and rerun the WebRTC check after any changes.'),
+    cnBrowser: T('如应用内浏览器的隐私设置受限，请换用可管理权限的独立浏览器。', 'If an in-app browser gives you limited privacy controls, use a standalone browser with configurable permissions.'),
+    deviceVendor: T('检查设备型号是否经 UA 或 UA-CH 暴露，并使用浏览器提供的隐私控制。', 'Check whether UA or UA-CH exposes your device model and use the privacy controls your browser provides.'),
+    intlLocale: T('核对系统区域与日期、数字格式，修正与日常使用习惯不符的设置。', 'Review your system region and date and number formats, and correct settings that differ from your preferences.'),
+    timezoneOffset: T('启用自动时间与时区设置，修正与所在地或夏令时不符的 UTC 偏移。', 'Use automatic time and time zone settings to correct an offset that differs from your local time or daylight saving time.'),
+    emoji: T('更新浏览器与操作系统，避免安装不需要的第三方 Emoji 字体。', 'Keep your browser and OS updated and remove any third-party emoji fonts you no longer need.')
   };
 
   function bandOf(total) {
     return total <= BAND_LOW ? BANDS.low : total <= BAND_MEDIUM ? BANDS.medium : BANDS.high;
+  }
+
+  function combinedBand(environment, network) {
+    if (network === null) return null;
+    // Both 0–100 risk scores carry 50%. Round the mean, with a medium-risk
+    // floor when either input reaches 80. Missing network evidence has no combined band.
+    var mean = Math.round((environment + network) / 2);
+    if (Math.max(environment, network) >= EXTREME_RISK) mean = Math.max(mean, BAND_LOW + 1);
+    return bandOf(mean);
   }
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
@@ -511,19 +528,189 @@
     return tags;
   }
 
-  function finalize(total, hits) {
+  function readJson(url, timeout) {
+    return probe.text(url, { headers: { Accept: 'application/json' } }, timeout).then(function (result) {
+      if (!result.response.ok) throw new Error('HTTP ' + result.response.status);
+      return JSON.parse(result.text);
+    });
+  }
+
+  function lookupNetworkRisk() {
+    if (!visibleIp) return Promise.resolve(null);
+    return readJson('/api/ipinfo?ip=' + encodeURIComponent(visibleIp), 10000).then(function (data) {
+      var info = data && data.ok && data.info;
+      if (!info || info.isBogon || ['complete', 'partial'].indexOf(info.lookupStatus) === -1) return null;
+      var purity = info.score;
+      return typeof purity === 'number' && purity >= 0 && purity <= 100 ? Math.round(100 - purity) : null;
+    }).catch(function () { return null; });
+  }
+
+  function regionName(code) {
+    try { return new Intl.DisplayNames([document.documentElement.lang], { type: 'region' }).of(code); }
+    catch (e) { return code; }
+  }
+
+  function refreshStats() {
+    var requestId = ++statsRequest;
+    return readJson(COUNT_URL, 5000).then(function (data) {
+      if (!data || !data.ok || !Number.isSafeInteger(data.total) || !Array.isArray(data.regions)) {
+        throw new Error('Invalid count response');
+      }
+      if (requestId !== statsRequest || !root.isConnected) return;
+      var formatter = new Intl.NumberFormat(document.documentElement.lang);
+      count.textContent = T('今日已检测 ', 'Checks today: ') + formatter.format(data.total) + T(' 次', '');
+      fill(regionList, data.regions.map(function (row) {
+        return el('li', '', regionName(row.country) + ' · ' + formatter.format(row.count));
+      }));
+      regions.hidden = !data.regions.length;
+    }).catch(function () {
+      if (requestId !== statsRequest || !root.isConnected) return;
+      count.textContent = T('今日检测统计暂不可用。', 'Today’s check count is temporarily unavailable.');
+      regions.hidden = true;
+    });
+  }
+
+  function recordCheck() {
+    // A bodyless request records only a regional count. A timed-out increment is never retried.
+    return probe.request(COUNT_URL, { method: 'POST', keepalive: true }, 5000)
+      .catch(function () {})
+      .then(function () {
+        if (root.isConnected) return refreshStats();
+      });
+  }
+
+  function reportLines(result) {
+    return [
+      T('综合判定', 'Combined assessment') + ' · ' + (result.band ? result.band.name : T('暂缺网络分', 'Network score unavailable')),
+      T('环境分', 'Environment score') + ' · ' + result.environment + '/100',
+      T('网络分', 'Network score') + ' · ' + (result.network === null ? T('暂不可用', 'Unavailable') : result.network + '/100')
+    ];
+  }
+
+  function signalLabel(signal) {
+    return signal.name + ' +' + signal.points;
+  }
+
+  function shareSummary(result) {
+    return [T('Claude 环境体检', 'Claude environment check')]
+      .concat(reportLines(result), [
+        T('贡献最高的信号', 'Top contributing signals') + ' · ' +
+          (result.top.length ? result.top.map(signalLabel).join(T('、', ', ')) : T('无', 'None')),
+        'judgeip.com'
+      ]).join('\n');
+  }
+
+  function drawCard(canvas, result, theme, styles) {
+    canvas.width = 640;
+    canvas.height = 420;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable');
+    var pixel = theme === 'pixel';
+    var glass = theme === 'liquidglass';
+    var font = styles.getPropertyValue('--font-ui').trim();
+    var heading = pixel ? styles.getPropertyValue('--font-pixel-heading').trim() || font : font;
+    function color(token) { return styles.getPropertyValue(token).trim(); }
+    function label(text, weight, size, family, paint, x, y) {
+      ctx.font = weight + ' ' + size + 'px ' + family;
+      ctx.fillStyle = color(paint);
+      ctx.fillText(text, x, y, 536);
+    }
+
+    ctx.fillStyle = color('--bg');
+    ctx.fillRect(0, 0, 640, 420);
+    ctx.fillStyle = color('--surface');
+    ctx.strokeStyle = color('--border-strong');
+    ctx.lineWidth = pixel ? 3 : 1;
+    ctx.shadowColor = color(pixel ? '--text' : '--scrim');
+    ctx.shadowOffsetX = pixel ? 4 : 0;
+    ctx.shadowOffsetY = pixel ? 4 : 5;
+    ctx.shadowBlur = pixel ? 0 : 18;
+    var radius = pixel ? 0 : glass ? 22 : 8;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(24, 20, 592, 376, radius);
+    else ctx.rect(24, 20, 592, 376);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.stroke();
+    ctx.fillStyle = color('--accent');
+    ctx.fillRect(52, 48, 48, 4);
+
+    label(T('Claude 环境体检', 'Claude environment check'), 700, 28, heading, '--text', 52, 88);
+    reportLines(result).forEach(function (line, index) {
+      var ink = index === 0 && result.band ? '--badge-' + result.band.badge + '-fg' : '--text';
+      label(line, 600, 23, font, ink, 52, 133 + 35 * index);
+    });
+    label(T('贡献最高的信号', 'Top contributing signals'), 600, 19, font, '--text-dim', 52, 246);
+    var signals = result.top.length ? result.top.map(signalLabel) : [T('无', 'None')];
+    signals.forEach(function (signal, index) {
+      label(signal, 400, 18, font, '--text', 52, 276 + 26 * index);
+    });
+    label('judgeip.com', 700, 19, heading, '--accent-text', 52, 374);
+  }
+
+  function downloadReport() {
+    if (!report || downloadButton.disabled) return;
+    var result = report;
+    var theme = document.documentElement.getAttribute('data-theme');
+    var canvas = el('canvas');
+    downloadButton.disabled = true;
+    shareStatus.textContent = '';
+    var ready = theme === 'pixel' && document.fonts
+      ? document.fonts.load('700 28px Silkscreen').catch(function () {})
+      : Promise.resolve();
+
+    ready.then(function () {
+      var html = document.documentElement;
+      drawCard(canvas, result, html.getAttribute('data-theme'), window.getComputedStyle(html));
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) {
+          if (blob) resolve(blob);
+          else reject(new Error('PNG unavailable'));
+        }, 'image/png');
+      });
+    }).then(function (blob) {
+      if (report !== result || !root.isConnected) return;
+      var url = URL.createObjectURL(blob);
+      var link = el('a');
+      link.href = url;
+      link.download = 'judgeip-claude-environment.png';
+      document.body.appendChild(link);
+      try { link.click(); }
+      finally {
+        link.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+    }).catch(function () {
+      if (report === result) shareStatus.textContent = T('无法生成 PNG，可复制文字摘要。', 'Unable to generate a PNG. You can copy the text summary.');
+    }).finally(function () {
+      downloadButton.disabled = false;
+    });
+  }
+
+  function finalize(total, hits, contributing, network) {
     var band = bandOf(total);
+    var combined = combinedBand(total, network);
 
     fill(scoreCell, [scoreNode(total)]);
-    fill(bandCell, [el('span', 'badge badge--' + band.badge, band.name)]);
-    fill(hitsCell, hits.length ? [hitsNode(hits)] : [el('span', 'tag tag--ok', T('无', 'None'))]);
-
-    verdict.className = 'verdict ' + band.tone;
-    verdict.hidden = false;
-    verdictTitle.textContent = total + ' / 100 · ' + band.title;
-    verdictNote.textContent = band.note + (hits.length
-      ? T('命中 ', 'Matched ') + hits.length + T(' 项：', ': ') + hits.map(function (hit) { return hit.name + T('（+', ' (+') + hit.points + T('）', ')'); }).join(T('、', ', ')) + T('。', '.')
-      : T('没有命中任何信号。', 'No signals matched.'));
+    fill(bandCell, [combined
+      ? el('span', 'badge badge--' + combined.badge, combined.name)
+      : el('span', 'dim', T('暂缺网络分', 'Network score unavailable'))]);
+    fill(networkCell, [network === null
+      ? el('span', 'dim', T('网络分暂不可用，环境分可单独参考。', 'Network score unavailable. The environment score is available on its own.'))
+      : scoreNode(network)]);
+    contributing.sort(function (a, b) { return b.weight - a.weight; });
+    fill(hitsCell, contributing.length ? [hitsNode(contributing)] : [el('span', 'tag tag--ok', T('无', 'None'))]);
+    fill(guidanceList, contributing.map(function (signal) {
+      var item = el('li');
+      item.appendChild(el('strong', '', signalLabel(signal)));
+      item.appendChild(el('span', '', ' · ' + GUIDANCE[signal.id]));
+      return item;
+    }));
+    guidance.hidden = !contributing.length;
+    var top = contributing.slice().sort(function (a, b) { return b.points - a.points; }).slice(0, 3);
+    report = { environment: total, network: network, band: combined, top: top };
+    copyButton.setAttribute('data-copy', shareSummary(report));
+    share.hidden = false;
 
     if (history) {
       history.add({
@@ -535,20 +722,23 @@
       });
     }
 
-    /* 低风险的人不需要被塞一份整改清单 */
-    if (fixNote) fixNote.hidden = band === BANDS.low;
-
-    progress.textContent = T('检测完成，共 ', 'Done: ') + rows.length + T(' 项信号，命中 ', ' signals, ') + hits.length + T(' 项。', ' matched.');
+    progress.textContent = T('检测完成。', 'Check complete.');
     runButton.disabled = false;
     runButton.textContent = T('重新检测', 'Run again');
+    recordCheck();
   }
 
   /* ---------------------------------------------------------------- 主流程 */
 
   function run() {
+    if (runButton.disabled) return;
     runButton.disabled = true;
-    verdict.hidden = true;
-    if (fixNote) fixNote.hidden = true;
+    report = null;
+    guidance.hidden = true;
+    share.hidden = true;
+    shareStatus.textContent = '';
+    copyButton.removeAttribute('data-copy');
+    var networkRisk = lookupNetworkRisk();
 
     rows.forEach(function (row) {
       row.classList.remove('is-active', 'is-done');
@@ -556,16 +746,22 @@
     });
     fill(scoreCell, [scoreNode(0)]);
     fill(bandCell, [el('span', 'dim', T('检测中…', 'Checking…'))]);
+    fill(networkCell, [el('span', 'dim', T('查询中…', 'Looking up IP…'))]);
     fill(hitsCell, [el('span', 'dim', T('检测中…', 'Checking…'))]);
 
     var total = 0;
     var hits = [];
+    var contributing = [];
     var index = 0;
 
     /* 串行逐项：分数是一项一项涨上去的，读者要能看到它从哪几项上涨起来 */
     function next() {
+      if (!root.isConnected) return;
       if (index >= rows.length) {
-        finalize(total, hits);
+        progress.textContent = T('浏览器检测完成，正在汇总报告…', 'Browser checks complete. Preparing the report…');
+        networkRisk.then(function (network) {
+          if (root.isConnected) finalize(total, hits, contributing, network);
+        });
         return;
       }
 
@@ -590,6 +786,7 @@
             var points = Math.round(result.score * weight);
             total = Math.min(100, total + points);
             if (result.score >= HIT) hits.push({ id: id, name: name, points: points, score: result.score });
+            if (points > 0) contributing.push({ id: id, name: name, weight: weight, points: points, score: result.score });
 
             row.classList.remove('is-active');
             row.classList.add('is-done');
@@ -606,4 +803,6 @@
   }
 
   runButton.addEventListener('click', run);
+  downloadButton.addEventListener('click', downloadReport);
+  refreshStats();
 })();

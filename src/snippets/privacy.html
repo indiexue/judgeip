@@ -102,8 +102,9 @@
 
   <h3>7. 检测页</h3>
   <ul>
-    <li><strong>WebRTC 泄露检测、浏览器指纹检测、Claude 检测</strong>：探测全部在你的浏览器里完成，
+    <li><strong>WebRTC 泄露检测、浏览器指纹检测</strong>：探测在你的浏览器里完成，
         探测结果不会发送回本站。WebRTC 相关探测会让浏览器向检测页上列出的 STUN 服务器发送请求。</li>
+    <li><strong>Claude 环境体检</strong>：浏览器指纹、报告分数和分享图留在本机。本站单独查询当前 IP 以提供网络评分，并接收不含报告内容的计数请求，仅按 UTC 日期和 Cloudflare 识别的国家或地区累计次数。</li>
     <li><strong>JA3 / JA4 指纹</strong>：只有你在指纹页选择这一项时，浏览器才会直连第三方回显服务
         （<span class="mono">tls.peet.ws</span>，失败时改用 <span class="mono">tls.browserleaks.com</span>）读取 TLS 握手特征。</li>
     <li><strong>DNS 泄露检测</strong>：浏览器直接请求 <span class="mono">edns.ip-api.com</span> 下的一次性随机子域，由 ip-api.com 的公开 EDNS 服务返回替你解析的 DNS 服务器地址，ip-api.com 因此会看到你的 IP、解析器地址与 ECS 网段，并按其政策处理。

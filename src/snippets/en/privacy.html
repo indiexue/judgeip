@@ -102,8 +102,9 @@
 
   <h3>7. Test pages</h3>
   <ul>
-    <li><strong>WebRTC leak test, browser fingerprint test, Claude check</strong>: probing happens entirely in your browser,
+    <li><strong>WebRTC leak test and browser fingerprint test</strong>: probing happens in your browser,
         and the results are not sent back to this site. The WebRTC test makes the browser send requests to the STUN servers listed on that page.</li>
+    <li><strong>Claude environment check</strong>. Browser fingerprints, report scores and share images stay on your device. A separate lookup checks your current IP for the network score, and a count request without report data updates the aggregate for the UTC date and the country or region identified by Cloudflare.</li>
     <li><strong>JA3 / JA4 fingerprint</strong>: only when you select this option on the fingerprint page does the browser connect directly to a third-party echo service
         (<span class="mono">tls.peet.ws</span>, falling back to <span class="mono">tls.browserleaks.com</span>) to read TLS handshake traits.</li>
     <li><strong>DNS leak test</strong>: the browser requests one-time random subdomains under <span class="mono">edns.ip-api.com</span>, and ip-api.com's public EDNS service returns the address of the DNS server that resolved them for you; ip-api.com therefore sees your IP, the resolver addresses and the ECS subnet, and handles them under its own policy.

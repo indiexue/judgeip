@@ -1,0 +1,73 @@
+#claude .probe__run,
+#claude .history__clear {
+  min-inline-size: 40px;
+  min-block-size: 40px;
+}
+
+#claude .claude-actions {
+  margin-block: 12px 0;
+}
+
+#claude .claude-actions[hidden] {
+  display: none;
+}
+
+#claude .claude-report,
+#claude .claude-guidance,
+#claude .claude-stats {
+  margin-block: 0 20px;
+}
+
+#claude .claude-guidance ol,
+#claude .claude-stats ol {
+  margin: 0;
+  padding: 10px 16px 10px 36px;
+  overflow-wrap: anywhere;
+}
+
+#claude .claude-guidance li + li,
+#claude .claude-stats li + li {
+  margin-block-start: 6px;
+}
+
+#claude .claude-status {
+  margin-block: 6px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+#claude .sig {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
+}
+
+#claude .sig__main,
+#claude .sig__result,
+#claude .score {
+  min-inline-size: 0;
+}
+
+#claude .sig__desc {
+  overflow-wrap: anywhere;
+}
+
+#claude .score__bar {
+  inline-size: clamp(2.5rem, 18vw, 116px);
+  flex-shrink: 1;
+}
+
+#claude [data-claude-hits] .tag,
+#claude .history__value .tag {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  #claude .sig {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #claude .sig__result {
+    justify-content: flex-start;
+    text-align: start;
+  }
+}

@@ -11,6 +11,7 @@ export const RATE_LIMITS = {
   api: 120,
   mcp: 30,
   lookup: 20,
+  'env-check': 5,
 } as const;
 
 export type RateScope = keyof typeof RATE_LIMITS;
