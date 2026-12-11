@@ -1,10 +1,10 @@
-/* Google Fonts WOFF2 files from Fontsource. Only the Pixel rules use these faces. */
+/* Only the Pixel rules use these self-hosted faces. */
 @font-face {
   font-family: "Silkscreen";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("https://cdn.jsdelivr.net/npm/@fontsource/silkscreen@5/files/silkscreen-latin-400-normal.woff2") format("woff2");
+  src: url("/assets/fonts/silkscreen-400.woff2") format("woff2");
 }
 
 @font-face {
@@ -12,7 +12,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("https://cdn.jsdelivr.net/npm/@fontsource/silkscreen@5/files/silkscreen-latin-700-normal.woff2") format("woff2");
+  src: url("/assets/fonts/silkscreen-700.woff2") format("woff2");
 }
 
 @font-face {
@@ -20,7 +20,7 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/pixelify-sans@5/files/pixelify-sans-latin-wght-normal.woff2") format("woff2");
+  src: url("/assets/fonts/pixelify-sans-variable.woff2") format("woff2");
 }
 
 :root[data-theme="pixel"] {

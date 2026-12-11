@@ -16,6 +16,14 @@ const pixelCss = read('public/assets/css/pixel.css');
 const astroConfig = read('astro.config.mjs');
 const runtimeTs = read('src/lib/liquid-glass/runtime.ts');
 
+function themeMetaAttributes() {
+  return ['color-scheme', 'theme-color'].map((name) => {
+    const tag = layout.match(new RegExp(`<meta name="${name}"[^>]*>`))?.[0];
+    assert.ok(tag, `missing ${name} meta tag`);
+    return Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, attr, value]) => [attr, value]));
+  });
+}
+
 test('verbatim LiquidGlass WebGL2 engine and DOM adapters are installed', () => {
   for (const file of [
     'src/lib/liquid-glass/engine.ts',
@@ -39,30 +47,27 @@ test('verbatim LiquidGlass WebGL2 engine and DOM adapters are installed', () => 
 
 test('boot.js defaults to liquidglass and applies saved light/dark/pixel themes on first paint', () => {
   const runBoot = (stored) => {
-    const attrs = new Map([['lang', 'zh-CN']]);
-    const metas = [
-      { attrs: new Map([['data-light', 'only light'], ['data-dark', 'dark'], ['data-liquidglass', 'only light'], ['data-pixel', 'only light'], ['content', 'only light']]) },
-      { attrs: new Map([['data-light', '#f4f1ea'], ['data-dark', '#0c0d10'], ['data-liquidglass', '#f3f5f8'], ['data-pixel', '#f6f1e3'], ['content', '#f3f5f8']]) },
-    ];
-    const makeEl = (map) => ({
+    const attrs = { lang: 'zh-CN' };
+    const metas = themeMetaAttributes();
+    const makeEl = (attributes) => ({
       classList: { add() {} },
-      getAttribute: (k) => map.get(k) ?? null,
-      setAttribute: (k, v) => { map.set(k, v); },
+      getAttribute: (key) => attributes[key] ?? null,
+      setAttribute: (key, value) => { attributes[key] = value; },
     });
     const root = makeEl(attrs);
-    const metaEls = metas.map((m) => makeEl(m.attrs));
     const window = {
       localStorage: { getItem: (k) => (k === 'judgeip-theme' ? stored : null) },
-      matchMedia: () => ({ matches: true }),
-      location: { href: 'https://judgeip.com/' },
     };
     const document = {
       documentElement: root,
-      querySelectorAll: (sel) => (sel.startsWith('meta[data-') ? metaEls : []),
+      querySelectorAll: (selector) => {
+        const key = selector.match(/^meta\[(data-[\w-]+)\]$/)?.[1];
+        return metas.filter((meta) => Object.hasOwn(meta, key)).map(makeEl);
+      },
       addEventListener() {},
     };
     vm.runInNewContext(bootJs, { window, document });
-    return { theme: attrs.get('data-theme'), colorScheme: metas[0].attrs.get('content'), themeColor: metas[1].attrs.get('content') };
+    return { theme: attrs['data-theme'], colorScheme: metas[0].content, themeColor: metas[1].content };
   };
 
   assert.deepEqual(runBoot(null), { theme: 'liquidglass', colorScheme: 'only light', themeColor: '#f3f5f8' });
@@ -75,12 +80,12 @@ test('IpcxLayout exposes the four-way theme switcher, scoped pixel stylesheet, a
   assert.match(layout, /data-theme="liquidglass"/);
   assert.match(layout, /\/assets\/css\/liquid-glass\.css/);
   assert.match(layout, /\/assets\/css\/pixel\.css/);
-  assert.match(layout, /content="#f3f5f8" data-light="#f4f1ea" data-dark="#0c0d10" data-liquidglass="#f3f5f8" data-pixel="#f6f1e3"/);
+  const [colorScheme, themeColor] = themeMetaAttributes();
+  assert.equal(colorScheme['data-pixel'], 'only light');
+  assert.equal(themeColor['data-pixel'], '#f6f1e3');
   assert.match(layout, /data-theme-switcher/);
-  assert.match(layout, /data-theme-opt="light"/);
-  assert.match(layout, /data-theme-opt="dark"/);
-  assert.match(layout, /data-theme-opt="liquidglass"/);
-  assert.match(layout, /data-theme-opt="pixel"/);
+  assert.deepEqual([...layout.matchAll(/data-theme-opt="([^"]+)"/g)].map(([, theme]) => theme),
+    ['liquidglass', 'light', 'dark', 'pixel']);
   assert.match(layout, /t\('像素主题', 'Pixel theme'\)/);
   assert.match(layout, /import\('\.\.\/lib\/liquid-glass\/runtime'\)/);
   assert.match(layout, /judgeip:theme-change/);
@@ -98,6 +103,7 @@ test('app.js supports four themes and cycles light, dark, liquidglass, then pixe
   });
   const root = makeElement({ 'data-theme': 'light' });
   const options = themes.map((theme) => makeElement({ 'data-theme-opt': theme }));
+  const [colorScheme, themeColor] = themeMetaAttributes().map(makeElement);
   const toggle = makeElement({ 'data-theme-toggle': '' });
   const click = (element, selector) => documentEvents.click({ target: { closest: (value) => value === selector ? element : null } });
   const documentEvents = {};
@@ -107,7 +113,11 @@ test('app.js supports four themes and cycles light, dark, liquidglass, then pixe
   const document = {
     documentElement: root,
     querySelector: () => toggle,
-    querySelectorAll: (selector) => selector === '[data-theme-opt]' ? options : [],
+    querySelectorAll: (selector) => {
+      if (selector === '[data-theme-opt]') return options;
+      const key = selector.match(/^meta\[(data-[\w-]+)\]$/)?.[1];
+      return [colorScheme, themeColor].filter((meta) => meta.getAttribute(key) !== null);
+    },
     addEventListener: (name, fn) => { documentEvents[name] = fn; },
   };
   const window = {
@@ -126,19 +136,35 @@ test('app.js supports four themes and cycles light, dark, liquidglass, then pixe
   const end = appJs.indexOf('  })();', start) + '  })();'.length;
   vm.runInNewContext(appJs.slice(start, end), { document, window, CustomEvent, T: (_, en) => en });
 
-  for (const theme of ['dark', 'liquidglass', 'pixel', 'light']) {
+  for (const [theme, nextLabel] of [
+    ['dark', 'Switch to Liquid Glass'],
+    ['liquidglass', 'Switch to the Pixel theme'],
+    ['pixel', 'Switch to light mode'],
+    ['light', 'Switch to dark mode'],
+  ]) {
     click(toggle, '[data-theme-toggle]');
     assert.equal(root.getAttribute('data-theme'), theme);
     assert.equal(storage.get('judgeip-theme'), theme);
+    assert.equal(toggle.getAttribute('aria-label'), nextLabel);
+    assert.equal(toggle.getAttribute('title'), nextLabel);
   }
-  assert.equal(toggle.getAttribute('aria-label'), 'Switch to dark mode');
+  click(options[1], '[data-theme-opt]');
+  assert.equal(colorScheme.getAttribute('content'), 'dark');
   click(options[3], '[data-theme-opt]');
   assert.equal(root.getAttribute('data-theme'), 'pixel');
+  assert.equal(storage.get('judgeip-theme'), 'pixel');
   assert.equal(options[3].getAttribute('aria-checked'), 'true');
-  assert.equal(options[0].getAttribute('aria-checked'), 'false');
+  assert.equal(options[1].getAttribute('aria-checked'), 'false');
+  assert.equal(colorScheme.getAttribute('content'), 'only light');
+  assert.equal(themeColor.getAttribute('content'), '#f6f1e3');
   assert.equal(toggle.getAttribute('aria-label'), 'Switch to light mode');
   assert.equal(changes.at(-1).type, 'judgeip:theme-change');
   assert.equal(changes.at(-1).detail.theme, 'pixel');
+  assert.equal(changes.at(-1).detail.prev, 'dark');
+  options[3].setAttribute('aria-checked', 'false');
+  documentEvents['judgeip:after-swap']();
+  assert.equal(root.getAttribute('data-theme'), 'pixel');
+  assert.equal(options[3].getAttribute('aria-checked'), 'true');
   storage.set('judgeip-theme', 'dark');
   windowEvents.storage({ key: 'judgeip-theme' });
   assert.equal(root.getAttribute('data-theme'), 'dark');
@@ -148,8 +174,6 @@ test('app.js supports four themes and cycles light, dark, liquidglass, then pixe
 });
 
 test('pixel.css defines a colorful hard-edge theme without unscoped style rules', () => {
-  assert.match(pixelCss, /silkscreen-latin-400-normal\.woff2/);
-  assert.match(pixelCss, /pixelify-sans-latin-wght-normal\.woff2/);
   assert.match(pixelCss, /--bg:\s*#f6f1e3/);
   assert.match(pixelCss, /border-radius:\s*0\s*!important/);
   assert.match(pixelCss, /box-shadow:\s*4px 4px 0/);
@@ -163,6 +187,27 @@ test('pixel.css defines a colorful hard-edge theme without unscoped style rules'
       }
     },
   });
+});
+
+test('Pixel font faces use bundled WOFF2 files with both OFL licenses', () => {
+  const sources = [];
+  walk(parse(pixelCss), {
+    visit: 'Url',
+    enter(node) { sources.push(node.value); },
+  });
+  assert.deepEqual(sources.sort(), [
+    '/assets/fonts/pixelify-sans-variable.woff2',
+    '/assets/fonts/silkscreen-400.woff2',
+    '/assets/fonts/silkscreen-700.woff2',
+  ]);
+  for (const source of sources) {
+    const font = readFileSync(new URL(`../public${source}`, import.meta.url));
+    assert.equal(font.toString('ascii', 0, 4), 'wOF2', source);
+    assert.equal(font.readUInt32BE(8), font.length, source);
+  }
+  for (const family of ['pixelify-sans', 'silkscreen']) {
+    assert.match(read(`public/assets/fonts/OFL-${family}.txt`), /SIL OPEN FONT LICENSE Version 1\.1/);
+  }
 });
 
 test('spa.js skips Astro ES module scripts during soft navigation and syncs active nav cleanly', () => {

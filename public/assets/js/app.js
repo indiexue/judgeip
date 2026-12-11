@@ -323,9 +323,10 @@
     var NEXT_THEME = { light: 'dark', dark: 'liquidglass', liquidglass: 'pixel', pixel: 'light' };
 
     var themeLabel = function (theme) {
-      if (theme === 'dark') return T('切换到液态玻璃模式', 'Switch to Liquid Glass');
-      if (theme === 'liquidglass') return T('切换到像素主题', 'Switch to the Pixel theme');
-      if (theme === 'pixel') return T('切换到浅色模式', 'Switch to light mode');
+      var next = NEXT_THEME[theme];
+      if (next === 'liquidglass') return T('切换到液态玻璃模式', 'Switch to Liquid Glass');
+      if (next === 'pixel') return T('切换到像素主题', 'Switch to the Pixel theme');
+      if (next === 'light') return T('切换到浅色模式', 'Switch to light mode');
       return T('切换到深色模式', 'Switch to dark mode');
     };
 

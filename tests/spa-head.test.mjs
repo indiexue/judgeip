@@ -96,9 +96,18 @@ function page({ title = '', lang = 'zh-CN', nodes = [] } = {}) {
   const head = element('head');
   [
     element('meta', { charset: 'utf-8' }), meta('viewport', 'width=device-width'),
-    meta('theme-color', '#f7f8f7'), meta('color-scheme', 'only light'),
+    element('meta', {
+      name: 'theme-color', content: '#f3f5f8', 'data-liquidglass': '#f3f5f8',
+      'data-light': '#f4f1ea', 'data-dark': '#0c0d10', 'data-pixel': '#f6f1e3',
+    }),
+    element('meta', {
+      name: 'color-scheme', content: 'only light', 'data-liquidglass': 'only light',
+      'data-light': 'only light', 'data-dark': 'dark', 'data-pixel': 'only light',
+    }),
     meta('google-site-verification', 'test-placeholder'),
-    link({ rel: 'stylesheet', href: '/assets/css/app.css' }), link({ rel: 'icon', href: '/favicon.svg' }),
+    link({ rel: 'stylesheet', href: '/assets/css/app.css' }),
+    link({ rel: 'stylesheet', href: '/assets/css/pixel.css' }),
+    link({ rel: 'icon', href: '/favicon.svg' }),
     link({ rel: 'alternate', type: 'application/rss+xml', href: '/feed.xml' }),
     element('style', {}, ':root { color-scheme: light dark; }'),
     ...['boot', 'app', 'spa'].map((name) => element('script', { src: `/assets/js/${name}.js`, defer: '' })),
@@ -111,7 +120,7 @@ function page({ title = '', lang = 'zh-CN', nodes = [] } = {}) {
   wrap.innerHTML = `<main>${title}</main>`;
   return {
     readyState: 'complete', title, head, wrap, body: element('body'),
-    documentElement: element('html', { lang }), createElement: element,
+    documentElement: element('html', { lang, 'data-theme': 'liquidglass' }), createElement: element,
     querySelector(selector) { return selector === 'body > .wrap' ? wrap : null; },
     querySelectorAll() { return []; },
     getElementById(id) { return id === 'main' ? main : null; },
@@ -143,12 +152,13 @@ function snapshot(doc) {
 }
 const flush = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
 
-function harness(initialPath, fixtures) {
+function harness(initialPath, fixtures, theme = 'dark') {
   const doc = fixtures[initialPath]();
   const persistent = doc.head.children.filter((node) => !isSeo(node));
-  doc.head.querySelector('meta[name="theme-color"]').setAttribute('content', '#09090b');
-  doc.head.querySelector('meta[name="color-scheme"]').setAttribute('content', 'dark');
-  doc.documentElement.setAttribute('data-theme', 'dark');
+  for (const node of doc.head.querySelectorAll(`meta[data-${theme}]`)) {
+    node.setAttribute('content', node.getAttribute(`data-${theme}`));
+  }
+  doc.documentElement.setAttribute('data-theme', theme);
   const persistentState = persistent.map((node) => ({ node, attributes: [...node.attrs], text: node.textContent }));
   const requests = [], swaps = [], lifecycle = [], appended = [], fallbacks = [], listeners = new Map(), store = new Map();
   let current = new URL(initialPath, 'https://judgeip.com'), position = 0, timer = 0, evaluations = 0;
@@ -208,7 +218,7 @@ function harness(initialPath, fixtures) {
       assert.deepEqual([...entry.node.attrs], entry.attributes);
       assert.equal(entry.node.textContent, entry.text);
     }
-    assert.equal(doc.documentElement.getAttribute('data-theme'), 'dark');
+    assert.equal(doc.documentElement.getAttribute('data-theme'), theme);
   }
   return {
     doc, window, requests, swaps, lifecycle, stack, appended,
@@ -305,7 +315,7 @@ test('Back and Forward restore direct-document SEO, alternates and language with
     '/en/scoring': () => page(seo({ path: '/en/scoring', lang: 'en' })),
     '/en/guides/native-ip': () => page(seo({ path: '/en/guides/native-ip', lang: 'en', markdown: false, article: true })),
   };
-  const h = harness('/scoring', fixtures);
+  const h = harness('/scoring', fixtures, 'pixel');
   await h.navigate('/en/scoring');
   await h.navigate('/en/guides/native-ip');
   for (const [index, path, kind] of [
