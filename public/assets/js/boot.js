@@ -25,7 +25,7 @@
   } catch (e) {
     stored = null;
   }
-  var theme = (stored === 'dark' || stored === 'light' || stored === 'liquidglass')
+  var theme = (stored === 'dark' || stored === 'light' || stored === 'liquidglass' || stored === 'pixel')
     ? stored
     : 'liquidglass';
   root.setAttribute('data-theme', theme);

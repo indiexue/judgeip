@@ -617,7 +617,7 @@ function paletteOf(colors: readonly string[] | null, pal: (typeof SWEEP)['palett
   return { colors: [0, 1, 2, 3, 4, 5, 6].map((i) => at(i / 7)), ahead: blend(at(0.2), [255, 255, 255], 0.45), behind: blend(at(0.7), [0, 0, 0], 0.3) }
 }
 
-type WaveTurn = Pick<SweepOptions, 'keep' | 'under' | 'span' | 'above' | 'work' | 'change'> & {
+type WaveTurn = Pick<SweepOptions, 'keep' | 'under' | 'span' | 'above' | 'work' | 'change' | 'signal' | 'onFinish'> & {
   point: { x: number; y: number }
   S: typeof SWEEP
   from: SweepFrom
@@ -628,7 +628,7 @@ type WaveTurn = Pick<SweepOptions, 'keep' | 'under' | 'span' | 'above' | 'work' 
 }
 
 /** The page turns behind the wave: the lean and the blow are the band's own, to the number; what crosses the screen after them is the wave. */
-function turnBehindWave({ point, keep, under, span, above, work, change, S, from, colors, taken, engine, w }: WaveTurn) {
+function turnBehindWave({ point, keep, under, span, above, work, change, signal, onFinish, S, from, colors, taken, engine, w }: WaveTurn) {
   playing = true
   // What was pressed takes no second press until the page has turned. (It gets the focus back if it had it.)
   const pressed = keep instanceof HTMLElement ? keep : null
@@ -757,6 +757,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   let two = false
 
   let transition: ViewTransition | null = null
+  let finished = false
   let keptFade: Animation | null = null
   /** What carries a view transition name of its own, on either page (`unname`). */
   const unnamed = new Set<Element>()
@@ -789,7 +790,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
     rename(unnamed)
     keep?.removeAttribute('data-sweep-kept')
     // (Ended by the browser itself while the wave ran: the old page has gone all the same.)
-    if (phase === 'run') leave()
+    if (phase === 'run' && !finished) leave()
   }
   const run = () => {
     runAt = performance.now()
@@ -799,6 +800,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   /** The wave over the page that is there, with no old page to carry: the new one took too long, or the browser gave no transition. */
   const alone = (changed: Promise<unknown>) =>
     changed.catch(() => {}).then(() => {
+      if (finished) return
       leave()
       two = false
       take(0, 'content')
@@ -817,18 +819,20 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
     let changed: Promise<unknown> = Promise.resolve()
     let late = false
     const vt = document.startViewTransition(async () => {
-      changed = Promise.resolve().then(change)
+      if (finished) return
+      changed = Promise.resolve().then(() => { if (!finished) return change() })
       late = !(await Promise.race([changed.then(() => true, () => true), wait(FREEZE).then(() => false)]))
       // The new page is there, under the browser's picture of the old one: its own picture is taken now.
-      if (!late) {
+      if (!late && !finished) {
         two = take(1, 'revealed')
         unname(unnamed)
       }
     })
     transition = vt
-    vt.finished.catch(() => {}).then(settle)
+    vt.finished.catch(() => {}).then(() => { if (!finished) settle() })
     vt.ready.then(
       () => {
+        if (finished) return
         if (late) {
           vt.skipTransition()
           void alone(changed)
@@ -850,16 +854,21 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   }
 
   const finish = () => {
+    if (finished) return
+    finished = true
+    signal?.removeEventListener('abort', finish)
     lean?.end()
     lean = null
     sunk.end()
     transition?.skipTransition()
-    uncut()
+    settle()
     if (!renderer.lost) renderer.clear()
     canvas.remove()
     playing = false
     giveBack()
+    onFinish?.()
   }
+  signal?.addEventListener('abort', finish, { once: true })
   // (The page is given the time it takes to lean in, however soon the work is done.)
   Promise.all([work, wait(S.gather)]).then(after).then(
     () => {
@@ -875,7 +884,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   const farthest = over ? Math.max(...[over.left, over.right].flatMap((x) => [over.top, over.bottom].map((y) => Math.hypot(x - (over.left + over.width / 2), y - (over.top + over.height / 2))))) : 0
 
   engine.drive(() => {
-    if (!playing) return false
+    if (finished) return false
     const time = performance.now()
     let { gather, haze } = now
     if (phase === 'waiting' || phase === 'snap') {
@@ -1093,13 +1102,16 @@ export type SweepOptions = {
   work: Promise<unknown>
   /** Turns the page. It runs inside the view transition, so what it returns is waited for (200 ms at most). */
   change: () => unknown
+  signal?: AbortSignal
+  onFinish?: () => void
 }
 
 /**
  * Turns the page behind a band. `false` when nothing plays (reduced motion, no WebGL, no view
  * transitions, a hidden page, or a sweep already on the screen): `change` is not called then.
  */
-export function sweepPage({ at: point, keep, under = keep, span, above, tune, work, change, ...own }: SweepOptions): boolean {
+export function sweepPage({ at: point, keep, under = keep, span, above, tune, work, change, signal, onFinish, ...own }: SweepOptions): boolean {
+  if (signal?.aborted) return false
   /** The numbers of this turn: `SWEEP`'s, with what this call brings of its own. */
   const S = { ...SWEEP, ...tune }
   const from = own.from ?? S.from
@@ -1110,7 +1122,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
   const engine = canSweep() && !playing ? getGlassEngine() : null
   // The wave, where it can be drawn (WebGL2); the band where it cannot.
   const w = engine && S.look === 'wave' ? waveOf() : null
-  if (engine && w) return turnBehindWave({ point, keep, under, span, above, work, change, S, from, colors: given?.length ? given : null, taken, engine, w })
+  if (engine && w) return turnBehindWave({ point, keep, under, span, above, work, change, signal, onFinish, S, from, colors: given?.length ? given : null, taken, engine, w })
   const b = engine && bandOf()
   if (!engine || !b) {
     taken?.lean.end()
@@ -1261,6 +1273,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
   let now = { gather: leanFrom, haze: hazeFrom, progress: 0, strength: 0 }
 
   let transition: ViewTransition | null = null
+  let finished = false
   let clips: Animation[] = []
   /** What carries a view transition name of its own, on either page (`unname`). */
   const unnamed = new Set<Element>()
@@ -1288,7 +1301,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
     rename(unnamed)
     keep?.removeAttribute('data-sweep-kept')
     // (Ended by the browser itself while the band ran: the old page has gone all the same.)
-    if (phase === 'run') leave()
+    if (phase === 'run' && !finished) leave()
   }
   const run = () => {
     runAt = performance.now()
@@ -1308,19 +1321,22 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
     let changed: Promise<unknown> = Promise.resolve()
     let late = false
     const vt = document.startViewTransition(async () => {
-      changed = Promise.resolve().then(change)
+      if (finished) return
+      changed = Promise.resolve().then(() => { if (!finished) return change() })
       late = !(await Promise.race([changed.then(() => true, () => true), wait(FREEZE).then(() => false)]))
-      if (!late) unname(unnamed)
+      if (!late && !finished) unname(unnamed)
     })
     transition = vt
-    vt.finished.catch(() => {}).then(settle)
+    vt.finished.catch(() => {}).then(() => { if (!finished) settle() })
     vt.ready.then(
       () => {
+        if (finished) return
         // A page that took too long is not waited for under a still picture: the band runs over it
         // once it is there, with no pictures to cut, so the lean goes as the page comes.
         if (late) {
           vt.skipTransition()
           changed.catch(() => {}).then(() => {
+            if (finished) return
             leave()
             requestAnimationFrame(run)
           })
@@ -1376,6 +1392,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
       // No transition after all (the browser skipped it): the band still runs, over the new page.
       () =>
         changed.catch(() => {}).then(() => {
+          if (finished) return
           leave()
           run()
         }),
@@ -1383,17 +1400,23 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
   }
 
   const finish = () => {
+    if (finished) return
+    finished = true
+    signal?.removeEventListener('abort', finish)
     lean?.end()
     lean = null
     sunk.end()
     transition?.skipTransition()
+    settle()
     canvas.remove()
     playing = false
     if (pressed) {
       pressed.inert = false
       if (focused?.isConnected && document.activeElement === document.body) focused.focus({ preventScroll: true })
     }
+    onFinish?.()
   }
+  signal?.addEventListener('abort', finish, { once: true })
   // (The page is given the time it takes to lean in, however soon the work is done.)
   Promise.all([work, wait(S.gather)]).then(after).then(
     () => {
@@ -1406,7 +1429,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
   )
 
   engine.drive(() => {
-    if (!playing) return false
+    if (finished) return false
     const time = performance.now()
     let { gather, haze, progress, strength } = now
     /** The crest that leaves the slide: how far out it is, as a share of the lean's field, and how strong. */

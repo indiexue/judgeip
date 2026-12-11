@@ -2797,7 +2797,10 @@ function createEngine(): GlassEngine | null {
   let last = 0
   const frame = (now: number) => {
     raf = 0
-    if (dead) return
+    if (dead || (!views.size && !drivers.size)) {
+      last = 0
+      return
+    }
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60
     last = now
     const still = reduced.matches
@@ -2884,7 +2887,7 @@ function createEngine(): GlassEngine | null {
     }
   }
   const wake = () => {
-    if (!raf && !dead) raf = requestAnimationFrame(frame)
+    if (!raf && !dead && (views.size || drivers.size)) raf = requestAnimationFrame(frame)
   }
   const invalidateAll = () => {
     for (const v of views) v.dirty = true

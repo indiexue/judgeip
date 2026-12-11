@@ -269,8 +269,8 @@ const structuredData = {
     {googleVerification && <meta name="google-site-verification" content={googleVerification} />}
     {bingVerification && <meta name="msvalidate.01" content={bingVerification} />}
     <meta name="author" content="JudgeIP" />
-    <meta name="color-scheme" content="only light" data-light="only light" data-dark="dark" data-liquidglass="only light" />
-    <meta name="theme-color" content="#f3f5f8" data-light="#f4f1ea" data-dark="#0c0d10" data-liquidglass="#f3f5f8" />
+    <meta name="color-scheme" content="only light" data-light="only light" data-dark="dark" data-liquidglass="only light" data-pixel="only light" />
+    <meta name="theme-color" content="#f3f5f8" data-light="#f4f1ea" data-dark="#0c0d10" data-liquidglass="#f3f5f8" data-pixel="#f6f1e3" />
     <meta name="format-detection" content="telephone=no" />
 
     <meta property="og:type" content={ogType} />
@@ -296,6 +296,7 @@ const structuredData = {
     <link rel="stylesheet" href={withAssetVer('/assets/vendor/normalize.min.css')} />
     <link rel="stylesheet" href={withAssetVer('/assets/css/app.css')} />
     <link rel="stylesheet" href={withAssetVer('/assets/css/liquid-glass.css')} />
+    <link rel="stylesheet" href={withAssetVer('/assets/css/pixel.css')} />
     <!-- 首屏仅保留入口样式，面板的完整样式与脚本首次使用时才请求。 -->
     <style is:global>
       .cmdk-trigger { display: none; }
@@ -461,6 +462,19 @@ const structuredData = {
                 <path d="M20.2 14.1A8.4 8.4 0 0 1 9.9 3.8a8.4 8.4 0 1 0 10.3 10.3z"></path>
               </svg>
             </button>
+            <button
+              class="theme-switcher__btn"
+              type="button"
+              role="radio"
+              aria-checked="false"
+              data-theme-opt="pixel"
+              aria-label={t('像素主题', 'Pixel theme')}
+              title={t('像素主题', 'Pixel theme')}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="square" stroke-linejoin="miter" shape-rendering="crispEdges" aria-hidden="true">
+                <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"></path>
+              </svg>
+            </button>
           </div>
 
           <button class="navbar__toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav" aria-label={t('打开导航菜单', 'Open menu')}>
@@ -570,18 +584,26 @@ const structuredData = {
     <script>
       type LgMod = typeof import('../lib/liquid-glass/runtime');
       let lgPromise: Promise<LgMod> | null = null;
+      let lgModule: LgMod | null = null;
       const loadLg = () => (lgPromise ??= import('../lib/liquid-glass/runtime'));
+      const isGlass = () => document.documentElement.getAttribute('data-theme') === 'liquidglass';
+      const enableLg = (options: Parameters<LgMod['enableLiquidGlass']>[0]) => {
+        loadLg().then((mod) => {
+          lgModule = mod;
+          if (isGlass()) mod.enableLiquidGlass(options);
+        });
+      };
 
-      if (document.documentElement.getAttribute('data-theme') === 'liquidglass') {
-        loadLg().then((m) => m.enableLiquidGlass({ sweep: false }));
+      if (isGlass()) {
+        enableLg({ sweep: false });
       }
 
       window.addEventListener('judgeip:theme-change', (ev) => {
         const detail = (ev as CustomEvent<{ theme?: string; originEl?: HTMLElement | null }>).detail;
         if (detail?.theme === 'liquidglass') {
-          loadLg().then((m) => m.enableLiquidGlass({ sweep: true, originEl: detail.originEl ?? null }));
-        } else if (lgPromise) {
-          lgPromise.then((m) => m.disableLiquidGlass());
+          enableLg({ sweep: true, originEl: detail.originEl ?? null });
+        } else {
+          lgModule?.disableLiquidGlass();
         }
       });
     </script>

@@ -310,26 +310,22 @@
   };
   initNavbarControls();
 
-  /* ---------------------------------------------------------------- 浅色 / 深色
+  /* ---------------------------------------------------------------- 主题切换
 
-     首帧用哪一套已经由 boot.js 定好（<html data-theme>），这里接手之后的事：
-     - 导航条上的按钮点一下换到另一套，并把选择记进 localStorage（ipcx-theme：light / dark）。
-       选的正好和系统偏好一样时不记，反而把记录删掉——等于回到「跟随系统」：
-       否则随手点过一次，以后系统傍晚自动转深色，本站就再也不跟了；
-     - 没有记录时跟着系统偏好实时变，不必刷新；
-     - 另一个标签页里换了主题，这一页由 storage 事件同步；从 bfcache 回来的旧页面收不到那个事件，pageshow 时补一次。
-     存储读写都包在 try 里：隐私模式下 localStorage 可能一碰就抛异常，那时只是记不住，切换本身照常。
-     这一段与 boot.js 里的首帧判定是同一套规则，改一处必须两边一起改。 */
+     boot.js 设置首帧主题，点击导航条上的按钮后将选择写入 judgeip-theme。
+     storage 同步其他标签页的选择，pageshow 同步从 bfcache 恢复的页面。 */
   (function () {
     var THEME_KEY = 'judgeip-theme';
     var DEFAULT_THEME = 'liquidglass';
     var root = document.documentElement;
 
-    var VALID_THEMES = { light: true, dark: true, liquidglass: true };
+    var VALID_THEMES = { light: true, dark: true, liquidglass: true, pixel: true };
+    var NEXT_THEME = { light: 'dark', dark: 'liquidglass', liquidglass: 'pixel', pixel: 'light' };
 
     var themeLabel = function (theme) {
       if (theme === 'dark') return T('切换到液态玻璃模式', 'Switch to Liquid Glass');
-      if (theme === 'liquidglass') return T('切换到浅色模式', 'Switch to light mode');
+      if (theme === 'liquidglass') return T('切换到像素主题', 'Switch to the Pixel theme');
+      if (theme === 'pixel') return T('切换到浅色模式', 'Switch to light mode');
       return T('切换到深色模式', 'Switch to dark mode');
     };
 
@@ -408,8 +404,7 @@
       }
       var btn = event.target && event.target.closest ? event.target.closest('[data-theme-toggle]') : null;
       if (!btn) return;
-      var cur = currentTheme();
-      var next = cur === 'light' ? 'dark' : cur === 'dark' ? 'liquidglass' : 'light';
+      var next = NEXT_THEME[currentTheme()];
       try {
         window.localStorage.setItem(THEME_KEY, next);
       } catch (e) { /* 存不了就只在这一页生效 */ }

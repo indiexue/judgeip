@@ -8,6 +8,7 @@ function computeAssetVersion() {
   for (const rel of [
     'public/assets/css/app.css',
     'public/assets/css/liquid-glass.css',
+    'public/assets/css/pixel.css',
     'public/assets/js/boot.js',
     'public/assets/js/app.js',
     'public/assets/js/ip-search.js',

@@ -13,13 +13,14 @@ import { sweepFrom, sweepPage } from './glass-sweep';
 const AMBIENT_ID = 'judgeip-lg-ambient';
 
 let enabled = false;
+let sweepController: AbortController | null = null;
 let domObserver: MutationObserver | null = null;
 let scanTimer = 0;
 const cleanups = new Map<HTMLElement, () => void>();
 
 /**
  * Component mapping from JudgeIP elements to Liquid Glass kit equivalents:
- * - GlassTabs / GlassLens (travel): navbar nav, 3-way theme switcher, section jump bar, subpage filter tabs
+ * - GlassTabs / GlassLens (travel): navbar nav, theme switcher, section jump bar, subpage filter tabs
  * - GlassButton tinted (press): primary accent CTAs (WebGL2 spring swell, pull-stretch & specular light)
  * - GlassButton clear (press): key toolbar actions (WebGL2 optical refraction, scroll-idle refresh)
  * - Large structural cards (Hero, Panels, Rows, Tables, Navbar, Footer): native GPU-composited
@@ -211,6 +212,7 @@ const onReport = () => scheduleScan();
 export function enableLiquidGlass(opts: { sweep?: boolean; originEl?: HTMLElement | null } = {}): void {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const doSetup = () => {
+    if (document.documentElement.getAttribute('data-theme') !== 'liquidglass') return;
     if (enabled) {
       scheduleScan();
       return;
@@ -240,18 +242,24 @@ export function enableLiquidGlass(opts: { sweep?: boolean; originEl?: HTMLElemen
     window.addEventListener('judgeip:report', onReport);
   };
 
-  if (opts.sweep && !reduced && opts.originEl) {
+  if (opts.sweep && !reduced && opts.originEl && !sweepController) {
     try {
       const origin = sweepFrom(opts.originEl, 'top');
+      const controller = new AbortController();
       const started = sweepPage({
         ...origin,
         colors: ['#047857', '#10B981', '#D1FAE5', '#F8FAFC'],
         work: Promise.resolve(),
+        signal: controller.signal,
+        onFinish: () => { sweepController = null; },
         change: () => {
           doSetup();
         },
       });
-      if (started) return;
+      if (started) {
+        sweepController = controller;
+        return;
+      }
     } catch {
       // Graceful fallback if WebGL2 sweep cannot initialize
     }
@@ -260,6 +268,7 @@ export function enableLiquidGlass(opts: { sweep?: boolean; originEl?: HTMLElemen
 }
 
 export function disableLiquidGlass(): void {
+  sweepController?.abort();
   if (!enabled) return;
   enabled = false;
   window.clearTimeout(scanTimer);
