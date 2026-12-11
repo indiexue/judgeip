@@ -2,7 +2,7 @@
 import IpcxLayout from "../layouts/IpcxLayout.astro";
 import zhHtml from "../snippets/claude.html?raw";
 import enHtml from "../snippets/en/claude.html?raw";
-import { getLang, pick } from "../lib/i18n";
+import { getLang, localePath, pick } from "../lib/i18n";
 import { extractVisitorIp } from "../lib/ip-utils";
 
 const lang = getLang(Astro.locals);
@@ -28,4 +28,5 @@ const html = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
   extraJs={["/assets/js/probe.js", "/assets/js/history.js", "/assets/js/claude.js"]}
 >
   <Fragment set:html={html} />
+  <p><a href={localePath('/guides/claude-environment-check', lang)}>{pick(lang, 'Claude 环境自查指南', 'Claude environment check guide')}</a></p>
 </IpcxLayout>

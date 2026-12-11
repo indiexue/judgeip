@@ -1,5 +1,11 @@
 # JudgeIP (`judgeip.com`)
 
+[Website](https://judgeip.com) · [API documentation](https://judgeip.com/en/api-docs) · [JudgeIP on mcptry](https://mcptry.com/servers/io.github.indiexue/judgeip)
+
+```bash
+claude mcp add --transport http judgeip https://judgeip.com/mcp
+```
+
 **JudgeIP** shows the registration, network type, proxy flags and reputation evidence for an IP address, plus browser leak and routing checks. It runs on **Cloudflare Workers**. Scores are rule-based estimates from the evidence that was available, not a guarantee that any platform will accept the IP.
 
 ## Core Capabilities

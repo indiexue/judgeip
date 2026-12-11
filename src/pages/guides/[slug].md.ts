@@ -22,7 +22,20 @@ import enGeoDiv from '../../snippets/en/guides/geoip-database-divergence-measure
 import zhRiskSignals from '../../snippets/guides/how-risk-engines-read-ip-signals.html?raw';
 import enRiskSignals from '../../snippets/en/guides/how-risk-engines-read-ip-signals.html?raw';
 
+import zhPurity from '../../snippets/guides/ip-purity.html?raw';
+import enPurity from '../../snippets/en/guides/ip-purity.html?raw';
+import zhResidentialCheck from '../../snippets/guides/residential-ip-check.html?raw';
+import enResidentialCheck from '../../snippets/en/guides/residential-ip-check.html?raw';
+import zhDatacenter from '../../snippets/guides/datacenter-vs-residential.html?raw';
+import enDatacenter from '../../snippets/en/guides/datacenter-vs-residential.html?raw';
+import zhClaudeEnv from '../../snippets/guides/claude-environment-check.html?raw';
+import enClaudeEnv from '../../snippets/en/guides/claude-environment-check.html?raw';
+
 const CONTENT: Record<string, { zh: string; en: string }> = {
+  'ip-purity': { zh: zhPurity, en: enPurity },
+  'residential-ip-check': { zh: zhResidentialCheck, en: enResidentialCheck },
+  'datacenter-vs-residential': { zh: zhDatacenter, en: enDatacenter },
+  'claude-environment-check': { zh: zhClaudeEnv, en: enClaudeEnv },
   'residential-vs-hosting': { zh: zhResidential, en: enResidential },
   'claude-ban-network-signals': { zh: zhClaudeBan, en: enClaudeBan },
   'chatgpt-gemini-region-not-supported': { zh: zhRegion, en: enRegion },

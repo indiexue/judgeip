@@ -1,0 +1,2205 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "JudgeIP API",
+    "version": "1.0.0",
+    "description": "Public JudgeIP endpoints need no account or API key. Request and upstream-lookup limits apply to expensive operations. Browser diagnostic writes may restrict Origin; the Turnstile diagnostic requires a widget token. Chinese is the default language.",
+    "contact": {"url":"https://judgeip.com/contact"}
+  },
+  "externalDocs": {"description":"API, CLI and MCP reference","url":"https://judgeip.com/en/api-docs"},
+  "servers": [{"url":"https://judgeip.com"}],
+  "security": [],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getHomeOrVisitorIp",
+        "summary": "Read the visitor IP with a supported CLI user agent",
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "Use curl, wget, httpie, xh, fetch or libcurl to request text.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "description": "If this includes text/html, the home page is served.",
+            "schema": {"type":"string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CLI clients get the caller IP followed by a newline. Browser clients get the home page.",
+            "content": {"text/plain":{"schema":{"type":"string"}},"text/html":{"schema":{"type":"string"}}}
+          }
+        }
+      }
+    },
+    "/ip": {
+      "get": {
+        "operationId": "getVisitorIp",
+        "summary": "Read the visitor IP as plain text",
+        "responses": {
+          "200": {
+            "description": "Visitor IP followed by a newline. CORS enabled.",
+            "content": {"text/plain":{"schema":{"type":"string"}}}
+          }
+        }
+      }
+    },
+    "/json": {
+      "get": {
+        "operationId": "getEdgeMetadata",
+        "summary": "Read edge metadata without upstream lookups",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ip": {"type":"string"},
+                    "asn": {"anyOf":[{"type":"string"},{"type":"null"}]},
+                    "isp": {"anyOf":[{"type":"string"},{"type":"null"}]},
+                    "country": {"anyOf":[{"type":"string"},{"type":"null"}]},
+                    "region": {"anyOf":[{"type":"string"},{"type":"null"}]},
+                    "city": {"anyOf":[{"type":"string"},{"type":"null"}]},
+                    "timezone": {"anyOf":[{"type":"string"},{"type":"null"}]},
+                    "colo": {"anyOf":[{"type":"string"},{"type":"null"}]},
+                    "tlsVersion": {"anyOf":[{"type":"string"},{"type":"null"}]},
+                    "httpProtocol": {"anyOf":[{"type":"string"},{"type":"null"}]},
+                    "reportUrl": {"type":"string"}
+                  },
+                  "required": ["ip","asn","isp","country","region","city","timezone","colo","tlsVersion","httpProtocol","reportUrl"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{ip}": {
+      "get": {
+        "operationId": "getCliReport",
+        "summary": "Read an IP report in the terminal",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "path",
+            "required": true,
+            "description": "IPv4 or IPv6 address.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "Use a supported command-line client, such as curl.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "description": "Requests that accept text/html follow the browser redirect.",
+            "schema": {"type":"string"}
+          },
+          {"name":"X-No-Color","in":"header","description":"Send 1 for plain text.","schema":{"type":"string"}},
+          {"name":"lang","in":"query","description":"Use en for English.","schema":{"type":"string"}},
+          {"name":"format","in":"query","description":"Use text for uncolored output.","schema":{"type":"string"}},
+          {
+            "name": "color",
+            "in": "query",
+            "description": "Use 0 or no for uncolored output.",
+            "schema": {"type":"string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Report text, with ANSI coloring by default.",
+            "content": {"text/plain":{"schema":{"type":"string"}}}
+          },
+          "302": {
+            "description": "Browser clients are redirected to the HTML IP report.",
+            "headers": {"Location":{"schema":{"type":"string","format":"uri-reference"}}}
+          },
+          "429": {
+            "description": "Lookup quota exceeded.",
+            "content": {"text/plain":{"schema":{"type":"string"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          },
+          "502": {"description":"Lookup failed.","content":{"text/plain":{"schema":{"type":"string"}}}}
+        }
+      }
+    },
+    "/ip-lookup": {
+      "get": {
+        "operationId": "redirectIpLookup",
+        "summary": "Open the HTML report for an IP",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "description": "IPv4 or IPv6 address. Omit to check the caller's address.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Localized labels. Defaults to Chinese.",
+            "schema": {"type":"string","enum":["zh","en"],"default":"zh"}
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirects to the localized IP report or home for an absent or invalid address.",
+            "headers": {"Location":{"schema":{"type":"string","format":"uri-reference"}}}
+          }
+        }
+      }
+    },
+    "/api/ipinfo": {
+      "get": {
+        "operationId": "getIpInfo",
+        "summary": "Look up a full IP report with scoring evidence",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "description": "IPv4, IPv6 or me. Omit or use me to check the caller's address.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Localized labels. Defaults to Chinese.",
+            "schema": {"type":"string","enum":["zh","en"],"default":"zh"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"ok":{"const":true},"info":{"$ref":"#/components/schemas/IpReport"}},
+                  "required": ["ok","info"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid IP address",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/InvalidIp"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RateLimited"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          },
+          "500": {
+            "description": "Request or lookup failed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/ipinfo/stream": {
+      "get": {
+        "operationId": "streamIpInfo",
+        "summary": "Stream lookup progress and the final IP report",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "description": "IPv4, IPv6 or me. Omit or use me to check the caller's address.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Localized labels. Defaults to Chinese.",
+            "schema": {"type":"string","enum":["zh","en"],"default":"zh"}
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "description": "Bypass the lookup cache when set to 1.",
+            "schema": {"type":"string","const":"1"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newline-delimited JSON. One event per line: start, per-source updates, then done or error. Inspect done.info.lookupStatus for a shared lookup limit.",
+            "content": {"application/x-ndjson":{"schema":{"$ref":"#/components/schemas/LookupStreamEvent"}}}
+          },
+          "400": {
+            "description": "Invalid IP address",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/InvalidIp"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RateLimited"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          }
+        }
+      }
+    },
+    "/api/compare": {
+      "get": {
+        "operationId": "getCompareColumn",
+        "summary": "Get a single IP column for the comparison tool",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "description": "IPv4 or IPv6 address. Omit to check the caller's address.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Localized labels. Defaults to Chinese.",
+            "schema": {"type":"string","enum":["zh","en"],"default":"zh"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "column": {
+                      "type": "object",
+                      "properties": {
+                        "ip": {"type":"string"},
+                        "score": {"type":["integer","null"],"minimum":5,"maximum":99},
+                        "grade": {"type":"string"},
+                        "scoreTone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                        "cells": {
+                          "type": "object",
+                          "properties": {
+                            "score": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            },
+                            "type": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            },
+                            "native": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            },
+                            "proxy": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            },
+                            "threat": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            },
+                            "location": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            },
+                            "operator": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            },
+                            "registry": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            },
+                            "blocklists": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            },
+                            "ports": {
+                              "type": "object",
+                              "properties": {
+                                "text": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                                "sub": {"type":"string"}
+                              },
+                              "required": ["text"]
+                            }
+                          },
+                          "required": ["score","type","native","proxy","threat","location","operator","registry","blocklists","ports"]
+                        },
+                        "base": {"type":"integer"},
+                        "factors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {"type":"string","enum":["network","native","proxy","reputation","ports","coverage","safety","clamp"]},
+                              "label": {"type":"string"},
+                              "status": {"type":"string"},
+                              "delta": {"type":"integer"},
+                              "deltaText": {"type":"string"}
+                            },
+                            "required": ["key","label","status","delta","deltaText"]
+                          }
+                        }
+                      },
+                      "required": ["ip","score","grade","scoreTone","cells","base","factors"]
+                    }
+                  },
+                  "required": ["ok","column"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid IP address",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/InvalidIp"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RateLimited"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          },
+          "500": {
+            "description": "Request or lookup failed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/platforms": {
+      "get": {
+        "operationId": "getPlatformVerdicts",
+        "summary": "Get rule-based platform guidance for an IP",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "description": "IPv4 or IPv6 address. Omit to check the caller's address.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Localized labels. Defaults to Chinese.",
+            "schema": {"type":"string","enum":["zh","en"],"default":"zh"}
+          }
+        ],
+        "description": "Verdicts describe JudgeIP rules and are not platform acceptance decisions.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "ip": {"type":"string"},
+                    "score": {"type":["integer","null"],"minimum":5,"maximum":99},
+                    "grade": {"type":"string"},
+                    "type": {"type":"string"},
+                    "countryCode": {"type":"string"},
+                    "verdicts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {"type":"string"},
+                          "level": {"type":"string","enum":["pass","warn","fail","unknown"]},
+                          "label": {"type":"string"},
+                          "reasons": {"type":"array","items":{"type":"string"}}
+                        },
+                        "required": ["id","level","label","reasons"]
+                      }
+                    }
+                  },
+                  "required": ["ok","ip","score","grade","type","countryCode","verdicts"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid IP address",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/InvalidIp"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RateLimited"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          },
+          "500": {
+            "description": "Request or lookup failed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "operationId": "getSiteStats",
+        "summary": "Read aggregate site lookup counters",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "totalChecks": {"type":"integer"},
+                    "todayChecks": {"type":"integer"},
+                    "onlineSince": {"anyOf":[{"type":"string","format":"date"},{"type":"null"}]}
+                  },
+                  "required": ["ok","totalChecks","todayChecks","onlineSince"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Aggregate statistics unavailable",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/StatsUnavailable"}}}
+          }
+        }
+      }
+    },
+    "/api/status": {
+      "get": {
+        "operationId": "getServiceStatus",
+        "summary": "Read a snapshot of external service status",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Localized labels. Defaults to Chinese.",
+            "schema": {"type":"string","enum":["zh","en"],"default":"zh"}
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "description": "Request refresh of the cached snapshot, subject to the server cooldown.",
+            "schema": {"type":"string","const":"1"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {"type":"string"},
+                          "title": {"type":"string"},
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {"type":"string"},
+                                "mark": {"type":"string"},
+                                "name": {"type":"string"},
+                                "faviconDomain": {"type":"string"},
+                                "pageUrl": {"type":"string"},
+                                "tagText": {"type":"string"},
+                                "note": {"type":"string"},
+                                "tone": {"type":"string","enum":["ok","warn","bad","maint","muted"]}
+                              },
+                              "required": ["id","mark","name","faviconDomain","pageUrl","tagText","note","tone"]
+                            }
+                          }
+                        },
+                        "required": ["id","title","items"]
+                      }
+                    },
+                    "total": {"type":"integer"},
+                    "okCount": {"type":"integer"},
+                    "badCount": {"type":"integer"},
+                    "maintCount": {"type":"integer"},
+                    "mutedCount": {"type":"integer"},
+                    "badItems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {"type":"string"},
+                          "mark": {"type":"string"},
+                          "name": {"type":"string"},
+                          "faviconDomain": {"type":"string"},
+                          "pageUrl": {"type":"string"},
+                          "tagText": {"type":"string"},
+                          "note": {"type":"string"},
+                          "tone": {"type":"string","enum":["ok","warn","bad","maint","muted"]}
+                        },
+                        "required": ["id","mark","name","faviconDomain","pageUrl","tagText","note","tone"]
+                      }
+                    },
+                    "checkedAt": {"type":"string","format":"date-time"}
+                  },
+                  "required": ["groups","total","okCount","badCount","maintCount","mutedCount","badItems","checkedAt"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/source-stats": {
+      "get": {
+        "operationId": "getSourceStats",
+        "summary": "Read aggregate IP evidence source observations",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "methodology": {"type":"string"},
+                    "license": {"const":"CC0-1.0"},
+                    "windowDays": {"type":"integer"},
+                    "since": {"type":"string","format":"date"},
+                    "until": {"type":"string","format":"date"},
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {"type":"string"},
+                          "ok": {"type":"integer"},
+                          "fail": {"type":"integer"},
+                          "skip": {"type":"integer"},
+                          "total": {"type":"integer"},
+                          "answerRate": {"anyOf":[{"type":"number"},{"type":"null"}]}
+                        },
+                        "required": ["id","ok","fail","skip","total","answerRate"]
+                      }
+                    },
+                    "geoFamilies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "family": {"type":"string"},
+                          "votes": {"type":"integer"},
+                          "divergent": {"type":"integer"},
+                          "divergenceRate": {"anyOf":[{"type":"number"},{"type":"null"}]}
+                        },
+                        "required": ["family","votes","divergent","divergenceRate"]
+                      }
+                    },
+                    "typeVotes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {"type":"string"},
+                          "votes": {"type":"integer"},
+                          "divergent": {"type":"integer"},
+                          "divergenceRate": {"anyOf":[{"type":"number"},{"type":"null"}]}
+                        },
+                        "required": ["source","votes","divergent","divergenceRate"]
+                      }
+                    },
+                    "signals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {"type":"string"},
+                          "answered": {"type":"integer"},
+                          "proxy": {"type":"integer"},
+                          "vpn": {"type":"integer"},
+                          "datacenter": {"type":"integer"},
+                          "threat": {"type":"integer"},
+                          "tor": {"type":"integer"}
+                        },
+                        "required": ["source","answered","proxy","vpn","datacenter","threat","tor"]
+                      }
+                    },
+                    "daily": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {"type":"string","format":"date"},
+                          "ok": {"type":"integer"},
+                          "fail": {"type":"integer"},
+                          "total": {"type":"integer"}
+                        },
+                        "required": ["day","ok","fail","total"]
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "methodology",
+                    "license",
+                    "windowDays",
+                    "since",
+                    "until",
+                    "sources",
+                    "geoFamilies",
+                    "typeVotes",
+                    "signals",
+                    "daily"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Aggregate statistics unavailable",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/StatsUnavailable"}}}
+          }
+        }
+      }
+    },
+    "/api/source-stats/daily.json": {
+      "get": {
+        "operationId": "getDailySourceStats",
+        "summary": "Read the daily aggregate answer series",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "license": {"const":"CC0-1.0"},
+                    "windowDays": {"type":"integer"},
+                    "daily": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {"type":"string","format":"date"},
+                          "ok": {"type":"integer"},
+                          "fail": {"type":"integer"},
+                          "total": {"type":"integer"}
+                        },
+                        "required": ["day","ok","fail","total"]
+                      }
+                    }
+                  },
+                  "required": ["ok","license","windowDays","daily"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Aggregate statistics unavailable",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/StatsUnavailable"}}}
+          }
+        }
+      }
+    },
+    "/api/env-check/count": {
+      "get": {
+        "operationId": "getEnvironmentCheckCount",
+        "summary": "Read today's anonymous environment check count",
+        "description": "Uses a UTC day. The total includes unknown countries, which are omitted from the ranked regions.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "day": {"type":"string","format":"date"},
+                    "total": {"type":"integer"},
+                    "regions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {"country":{"type":"string"},"count":{"type":"integer"}},
+                        "required": ["country","count"]
+                      },
+                      "maxItems": 5
+                    }
+                  },
+                  "required": ["ok","day","total","regions"]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Counter storage unavailable",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/EnvUnavailable"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordEnvironmentCheck",
+        "summary": "Record a completed JudgeIP check",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "If provided, must match the request origin.",
+            "schema": {"type":"string"}
+          }
+        ],
+        "description": "Consumes no request body. Country is assigned at the edge.",
+        "responses": {
+          "204": {"description":"Recorded. No response body."},
+          "403": {
+            "description": "Cross-origin write rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ForbiddenOrigin"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RateLimited"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          },
+          "503": {
+            "description": "Counter storage unavailable",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/EnvUnavailable"}}}
+          }
+        }
+      }
+    },
+    "/api/shield-stats": {
+      "get": {
+        "operationId": "getAsnShieldStats",
+        "summary": "Read anonymous ASN-level challenge statistics",
+        "parameters": [
+          {
+            "name": "asn",
+            "in": "query",
+            "description": "Numeric ASN without the AS prefix.",
+            "schema": {"type":"integer","minimum":1,"maximum":4294967295},
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "stats": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asn": {"type":"integer"},
+                            "total": {"type":"integer"},
+                            "silentPass": {"type":"integer"},
+                            "interactivePass": {"type":"integer"},
+                            "challengeFail": {"type":"integer"},
+                            "windowDays": {"type":"integer"},
+                            "silentRate": {"anyOf":[{"type":"number"},{"type":"null"}]},
+                            "avgMs": {"anyOf":[{"type":"number"},{"type":"null"}]}
+                          },
+                          "required": ["asn","total","silentPass","interactivePass","challengeFail","windowDays","silentRate","avgMs"]
+                        },
+                        {"type":"null"}
+                      ]
+                    }
+                  },
+                  "required": ["ok","stats"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ASN",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/InvalidAsn"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordAsnShieldOutcome",
+        "summary": "Record a challenge outcome observed by the site widget",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "If provided, must match the request origin.",
+            "schema": {"type":"string"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"type":"object","properties":{"code":{"type":"string","pattern":"^600[0-9]{3}$"}},"required":["code"]}
+            }
+          }
+        },
+        "description": "The ASN is read from the request at the edge.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "recorded": {"type":"boolean"},
+                    "stats": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "asn": {"type":"integer"},
+                            "total": {"type":"integer"},
+                            "silentPass": {"type":"integer"},
+                            "interactivePass": {"type":"integer"},
+                            "challengeFail": {"type":"integer"},
+                            "windowDays": {"type":"integer"},
+                            "silentRate": {"anyOf":[{"type":"number"},{"type":"null"}]},
+                            "avgMs": {"anyOf":[{"type":"number"},{"type":"null"}]}
+                          },
+                          "required": ["asn","total","silentPass","interactivePass","challengeFail","windowDays","silentRate","avgMs"]
+                        },
+                        {"type":"null"}
+                      ]
+                    }
+                  },
+                  "required": ["ok","recorded","stats"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid diagnostic code",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/InvalidCode"}}}
+          },
+          "403": {
+            "description": "Cross-origin write rejected",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ForbiddenOrigin"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RateLimited"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ping": {
+      "get": {
+        "operationId": "getEdgeHandshake",
+        "summary": "Read edge handshake and request timing metadata",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "ip": {"type":"string"},
+                    "colo": {"type":"string"},
+                    "httpProtocol": {"type":"string"},
+                    "tlsVersion": {"type":"string"},
+                    "userAgent": {"type":"string"},
+                    "acceptLanguage": {"type":"string"},
+                    "ts": {"type":"integer","description":"Server time in milliseconds since the Unix epoch."},
+                    "clientTcpRtt": {"anyOf":[{"type":"number"},{"type":"null"}]},
+                    "proxyHeadersPresent": {"type":"array","items":{"type":"string"}}
+                  },
+                  "required": [
+                    "ok",
+                    "ip",
+                    "colo",
+                    "httpProtocol",
+                    "tlsVersion",
+                    "userAgent",
+                    "acceptLanguage",
+                    "ts",
+                    "clientTcpRtt",
+                    "proxyHeadersPresent"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/verdict": {
+      "get": {
+        "operationId": "getLegacyVerdict",
+        "summary": "Read the compatibility-format IP verdict",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "description": "IPv4, IPv6 or me. Omit or use me to check the caller's address.",
+            "schema": {"type":"string"}
+          }
+        ],
+        "description": "Uses the main evidence rules. fraudRisk is deprecated and always null.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "isVisitor": {"type":"boolean"},
+                    "report": {
+                      "type": "object",
+                      "properties": {
+                        "ip": {"type":"string"},
+                        "version": {"type":"integer","enum":[4,6]},
+                        "evaluatedAt": {"type":"string","format":"date-time"},
+                        "latencyMs": {"type":"integer"},
+                        "score": {"type":["integer","null"],"minimum":5,"maximum":99},
+                        "grade": {"type":"string"},
+                        "scoringVersion": {"type":"string"},
+                        "fraudRisk": {"type":"null"},
+                        "fraudRiskNote": {"type":"string"},
+                        "riskLevel": {"type":"string","enum":["high","unknown","low"]},
+                        "verdictTitleZh": {"type":"string"},
+                        "verdictTitleEn": {"type":"string"},
+                        "verdictSummaryZh": {"type":"string"},
+                        "verdictSummaryEn": {"type":"string"},
+                        "scoreConfidence": {"type":"string","enum":["high","medium","low","none"]},
+                        "reputationCoverage": {"type":"string","enum":["complete","limited","unavailable"]},
+                        "reputationChecks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {"type":"string"},
+                              "checkedAt": {"type":"string"},
+                              "updatedAt": {"type":"string"},
+                              "url": {"type":"string"},
+                              "lastSeen": {"type":"string"},
+                              "subnet": {"type":"string"},
+                              "status": {"type":"string","enum":["listed","not_listed","unavailable","not_configured"]},
+                              "count": {"type":"integer"},
+                              "maxLists": {"type":"integer"},
+                              "subnetNeighbors": {"type":"integer"},
+                              "selfOctet": {"type":"integer"},
+                              "subnetHits": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {"octet":{"type":"integer"},"lists":{"type":"integer"}},
+                                  "required": ["octet","lists"]
+                                }
+                              }
+                            },
+                            "required": ["source","status","checkedAt"]
+                          }
+                        },
+                        "geo": {
+                          "type": "object",
+                          "properties": {
+                            "countryCode": {"type":"string"},
+                            "countryName": {"type":"string"},
+                            "region": {"type":"string"},
+                            "city": {"type":"string"},
+                            "timezone": {"type":"string"},
+                            "latitude": {"anyOf":[{"type":"number"},{"type":"null"}]},
+                            "longitude": {"anyOf":[{"type":"number"},{"type":"null"}]}
+                          },
+                          "required": ["countryCode","countryName","region","city","timezone","latitude","longitude"]
+                        },
+                        "network": {
+                          "type": "object",
+                          "properties": {
+                            "asn": {"anyOf":[{"type":"integer"},{"type":"null"}]},
+                            "asnCode": {"type":"string"},
+                            "isp": {"type":"string"},
+                            "org": {"type":"string"},
+                            "domain": {"type":"string"},
+                            "rirCountryCode": {"type":"string"},
+                            "usageType": {
+                              "type": "string",
+                              "enum": ["residential","mobile","hosting","business","education","cdn","reserved","unknown"]
+                            },
+                            "nativeStatus": {"type":"string","enum":["unknown","native","broadcast"]}
+                          },
+                          "required": ["asn","asnCode","isp","org","domain","rirCountryCode","usageType","nativeStatus"]
+                        },
+                        "signals": {
+                          "type": "object",
+                          "properties": {
+                            "isDatacenter": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+                            "isProxyOrVpn": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+                            "isAbuserOrCrawler": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+                            "hasExposedProxyPorts": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+                            "openPorts": {"type":"array","items":{"type":"integer"}},
+                            "vulnsCount": {"type":"integer"}
+                          },
+                          "required": ["isDatacenter","isProxyOrVpn","isAbuserOrCrawler","hasExposedProxyPorts","openPorts","vulnsCount"]
+                        },
+                        "scoreBase": {"type":"integer"},
+                        "factors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {"type":"string","enum":["network","native","proxy","reputation","ports","coverage","safety","clamp"]},
+                              "delta": {"type":"integer"},
+                              "severity": {"type":"string","enum":["bad","good","warn","info"]},
+                              "titleZh": {"type":"string"},
+                              "titleEn": {"type":"string"},
+                              "detailZh": {"type":"string"},
+                              "detailEn": {"type":"string"},
+                              "evidence": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {"source":{"type":"string"},"field":{"type":"string"},"value":{"type":"string"}},
+                                  "required": ["source","field","value"]
+                                }
+                              }
+                            },
+                            "required": ["id","delta","severity","titleZh","titleEn","detailZh","detailEn","evidence"]
+                          }
+                        },
+                        "platforms": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {"type":"string"},
+                              "nameZh": {"type":"string"},
+                              "nameEn": {"type":"string"},
+                              "badgeZh": {"type":"string"},
+                              "badgeEn": {"type":"string"},
+                              "reasonZh": {"type":"string"},
+                              "reasonEn": {"type":"string"},
+                              "status": {"type":"string","enum":["block","warn"]}
+                            },
+                            "required": ["id","nameZh","nameEn","badgeZh","badgeEn","reasonZh","reasonEn","status"]
+                          }
+                        },
+                        "sources": {"type":"array","items":{"type":"string"}}
+                      },
+                      "required": [
+                        "ip",
+                        "version",
+                        "evaluatedAt",
+                        "latencyMs",
+                        "score",
+                        "grade",
+                        "scoringVersion",
+                        "fraudRisk",
+                        "fraudRiskNote",
+                        "riskLevel",
+                        "verdictTitleZh",
+                        "verdictTitleEn",
+                        "verdictSummaryZh",
+                        "verdictSummaryEn",
+                        "scoreConfidence",
+                        "reputationCoverage",
+                        "reputationChecks",
+                        "geo",
+                        "network",
+                        "signals",
+                        "scoreBase",
+                        "factors",
+                        "platforms",
+                        "sources"
+                      ]
+                    }
+                  },
+                  "required": ["ok","isVisitor","report"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid IP address",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/InvalidIp"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RateLimited"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          },
+          "500": {
+            "description": "Request or lookup failed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/badge": {
+      "get": {
+        "operationId": "getIpBadge",
+        "summary": "Render an embeddable IP badge",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "description": "IPv4 or IPv6 address. Omit to check the caller's address.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "mask",
+            "in": "query",
+            "description": "Mask the IP display when set to 1.",
+            "schema": {"type":"string","const":"1"}
+          },
+          {
+            "name": "style",
+            "in": "query",
+            "description": "Defaults to flat; use dark for a dark badge.",
+            "schema": {"type":"string","enum":["flat","dark"]}
+          }
+        ],
+        "responses": {
+          "200": {"description":"SVG image","content":{"image/svg+xml":{"schema":{"type":"string"}}}},
+          "400": {"description":"Invalid IP address.","content":{"text/plain":{"schema":{"type":"string"}}}},
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {"text/plain":{"schema":{"type":"string"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          }
+        }
+      }
+    },
+    "/card.svg": {
+      "get": {
+        "operationId": "getIpCardSvg",
+        "summary": "Render the IP audit receipt SVG",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "description": "IPv4 or IPv6 address. Omit to check the caller's address.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "mask",
+            "in": "query",
+            "description": "Mask the IP when set to 1.",
+            "schema": {"type":"string","const":"1"}
+          }
+        ],
+        "responses": {
+          "200": {"description":"SVG image","content":{"image/svg+xml":{"schema":{"type":"string"}}}},
+          "400": {"description":"Invalid IP address.","content":{"text/plain":{"schema":{"type":"string"}}}}
+        }
+      }
+    },
+    "/geo/api": {
+      "get": {
+        "operationId": "getGeoComparison",
+        "summary": "Compare geolocation sources or locate the caller",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "description": "IPv4 or IPv6 address. Omit to check the caller's address.",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "me",
+            "in": "query",
+            "description": "Return the caller's compact location record and ignore ip and only.",
+            "schema": {"type":"string","const":"1"}
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Localized labels. Defaults to Chinese.",
+            "schema": {"type":"string","enum":["zh","en"],"default":"zh"}
+          },
+          {
+            "name": "only",
+            "in": "query",
+            "description": "Comma-separated source IDs: ip2location, dbip, ipinfo, maxmind. Defaults to all four.",
+            "schema": {"type":"string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {"const":true},
+                        "ip": {"type":"string"},
+                        "country": {"type":"string"},
+                        "region": {"type":"string"},
+                        "city": {"type":"string"},
+                        "lat": {"anyOf":[{"type":"number"},{"type":"null"}]},
+                        "lon": {"anyOf":[{"type":"number"},{"type":"null"}]},
+                        "asn": {"anyOf":[{"type":"integer"},{"type":"null"}]},
+                        "org": {"type":"string"}
+                      },
+                      "required": ["ok","ip","country","region","city","lat","lon","asn","org"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {"const":true},
+                        "ip": {"type":"string"},
+                        "sources": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "status": {"type":"string","enum":["ok","fail"]},
+                              "family": {"type":"string"},
+                              "country": {"type":"string"},
+                              "region": {"type":"string"},
+                              "city": {"type":"string"},
+                              "reason": {"type":"string"}
+                            },
+                            "required": ["status"]
+                          }
+                        },
+                        "consensus": {
+                          "type": ["object","null"],
+                          "properties": {
+                            "country": {"type":"string"},
+                            "familiesAgreed": {"type":"integer"},
+                            "familiesTotal": {"type":"integer"},
+                            "familyVotes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {"family":{"type":"string"},"country":{"type":"string"},"source":{"type":"string"}},
+                                "required": ["family","country","source"]
+                              }
+                            }
+                          },
+                          "required": ["country","familiesAgreed","familiesTotal","familyVotes"]
+                        }
+                      },
+                      "required": ["ok","ip","sources","consensus"]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid IP address",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/InvalidIp"}}}
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/RateLimited"}}},
+            "headers": {
+              "Retry-After": {"schema":{"type":"integer"},"description":"Seconds until another request may be attempted."}
+            }
+          },
+          "500": {
+            "description": "Request or lookup failed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/dnsleak/api": {
+      "post": {
+        "operationId": "enrichDnsResolvers",
+        "summary": "Enrich DNS resolver results with IP metadata",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Localized labels. Defaults to Chinese.",
+            "schema": {"type":"string","enum":["zh","en"],"default":"zh"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clientIp": {"type":"string"},
+                  "resolvers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {"ip":{"type":"string"},"queries":{"type":"number"},"ecs":{"type":"string"}},
+                      "required": ["ip"]
+                    },
+                    "description": "Only the first 12 entries are processed."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "client": {
+                      "type": "object",
+                      "properties": {
+                        "ip": {"type":"string"},
+                        "country_code": {"type":"string"},
+                        "country": {"type":"string"},
+                        "asn": {"type":"string"},
+                        "isp": {"type":"string"}
+                      },
+                      "required": ["ip","country_code","country","asn","isp"]
+                    },
+                    "resolvers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ip": {"type":"string"},
+                          "country_code": {"type":"string"},
+                          "country": {"type":"string"},
+                          "asn": {"type":"string"},
+                          "isp": {"type":"string"},
+                          "provider": {"type":"string"},
+                          "type": {"type":"string","enum":["public","isp","hosting","unknown"]},
+                          "queries": {"type":"number"},
+                          "ecs": {"type":"string"}
+                        },
+                        "required": ["ip","country_code","country","asn","isp","provider","type","queries","ecs"]
+                      }
+                    }
+                  },
+                  "required": ["ok","client","resolvers"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or lookup failed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/cloudflare/turnstile": {
+      "post": {
+        "operationId": "verifySiteChallenge",
+        "summary": "Verify a token returned by the JudgeIP challenge widget",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {"type":"string","enum":["mg","ni"]},
+                  "token": {"type":"string","maxLength":2048},
+                  "action": {"type":"string"},
+                  "lang": {"type":"string","enum":["zh","en"]}
+                },
+                "required": ["mode","token","action"]
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {"type":"string","enum":["mg","ni"]},
+                  "token": {"type":"string","maxLength":2048},
+                  "action": {"type":"string"},
+                  "lang": {"type":"string","enum":["zh","en"]}
+                },
+                "required": ["mode","token","action"]
+              }
+            }
+          }
+        },
+        "description": "Keyless diagnostic verification for the on-site widget; requires its challenge token and matching action.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":true},
+                    "pass": {"type":"boolean"},
+                    "success": {"type":"boolean"},
+                    "hostname_ok": {"type":"boolean"},
+                    "action_ok": {"type":"boolean"},
+                    "message": {"type":"string"},
+                    "hostname": {"type":"string"},
+                    "hostname_expected": {"type":"string"},
+                    "action": {"type":"string"},
+                    "action_expected": {"type":"string"},
+                    "challenge_ts": {"type":"string"},
+                    "cdata": {"type":"string"},
+                    "verify_ms": {"type":"integer"},
+                    "error_codes": {"type":"array","items":{"type":"string"}},
+                    "metadata": {"anyOf":[{"type":"object"},{"type":"null"}]},
+                    "asn_shield": {
+                      "type": "object",
+                      "properties": {
+                        "asn": {"type":"integer"},
+                        "total": {"type":"integer"},
+                        "silentPass": {"type":"integer"},
+                        "interactivePass": {"type":"integer"},
+                        "challengeFail": {"type":"integer"},
+                        "windowDays": {"type":"integer"},
+                        "silentRate": {"anyOf":[{"type":"number"},{"type":"null"}]},
+                        "avgMs": {"anyOf":[{"type":"number"},{"type":"null"}]}
+                      },
+                      "required": ["asn","total","silentPass","interactivePass","challengeFail","windowDays","silentRate","avgMs"]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "pass",
+                    "success",
+                    "hostname_ok",
+                    "action_ok",
+                    "message",
+                    "hostname",
+                    "hostname_expected",
+                    "action",
+                    "action_expected",
+                    "challenge_ts",
+                    "cdata",
+                    "verify_ms",
+                    "error_codes",
+                    "metadata"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Verification request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":false},
+                    "error": {"type":"string"},
+                    "message": {"type":"string"},
+                    "upstream_status": {"type":"integer"},
+                    "error_codes": {"type":"array","items":{"type":"string"}}
+                  },
+                  "required": ["ok","error","message"]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Verification request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":false},
+                    "error": {"type":"string"},
+                    "message": {"type":"string"},
+                    "upstream_status": {"type":"integer"},
+                    "error_codes": {"type":"array","items":{"type":"string"}}
+                  },
+                  "required": ["ok","error","message"]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Verification request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {"const":false},
+                    "error": {"type":"string"},
+                    "message": {"type":"string"},
+                    "upstream_status": {"type":"integer"},
+                    "error_codes": {"type":"array","items":{"type":"string"}}
+                  },
+                  "required": ["ok","error","message"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mcp": {
+      "post": {
+        "operationId": "handleMcpMessage",
+        "summary": "Call the stateless MCP server over Streamable HTTP",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "jsonrpc": {"const":"2.0"},
+                      "method": {"type":"string"},
+                      "id": {"type":["string","integer"]},
+                      "params": {"type":"object"}
+                    },
+                    "required": ["jsonrpc","method"]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "jsonrpc": {"const":"2.0"},
+                        "method": {"type":"string"},
+                        "id": {"type":["string","integer"]},
+                        "params": {"type":"object"}
+                      },
+                      "required": ["jsonrpc","method"]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "description": "Supports initialize, ping, tools/list and tools/call. Tools: check_ip, compare_ips and scoring_rules. Batches accept up to eight messages and one tools/call.",
+        "responses": {
+          "200": {
+            "description": "JSON-RPC result or error. Batches return an array of responses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "jsonrpc": {"const":"2.0"},
+                        "id": {"type":["string","integer","null"]},
+                        "result": {},
+                        "error": {
+                          "type": "object",
+                          "properties": {"code":{"type":"integer"},"message":{"type":"string"}},
+                          "required": ["code","message"]
+                        }
+                      },
+                      "required": ["jsonrpc","id"]
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "jsonrpc": {"const":"2.0"},
+                          "id": {"type":["string","integer","null"]},
+                          "result": {},
+                          "error": {
+                            "type": "object",
+                            "properties": {"code":{"type":"integer"},"message":{"type":"string"}},
+                            "required": ["code","message"]
+                          }
+                        },
+                        "required": ["jsonrpc","id"]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {"description":"Notification accepted without a response body."},
+          "400": {
+            "description": "Malformed JSON or invalid batch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jsonrpc": {"const":"2.0"},
+                    "id": {"type":["string","integer","null"]},
+                    "result": {},
+                    "error": {
+                      "type": "object",
+                      "properties": {"code":{"type":"integer"},"message":{"type":"string"}},
+                      "required": ["code","message"]
+                    }
+                  },
+                  "required": ["jsonrpc","id"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "options": {
+        "operationId": "getMcpCorsOptions",
+        "summary": "Read MCP CORS preflight",
+        "responses": {"204":{"description":"CORS headers without a response body."}}
+      },
+      "get": {
+        "operationId": "getMcpStream",
+        "summary": "Check availability of an MCP server push stream",
+        "responses": {
+          "405": {
+            "description": "Method not allowed. The server uses POST without a standalone push stream.",
+            "content": {"text/plain":{"schema":{"type":"string"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "IpReport": {
+        "type": "object",
+        "properties": {
+          "ip": {"type":"string"},
+          "ipTypeLabel": {"type":"string"},
+          "isp": {"type":"string"},
+          "org": {"type":"string"},
+          "asnCode": {"type":"string"},
+          "domain": {"type":"string"},
+          "rirName": {"type":"string"},
+          "rirCountry": {"type":"string"},
+          "threatLabel": {"type":"string"},
+          "proxyLabel": {"type":"string"},
+          "grade": {"type":"string"},
+          "scoringVersion": {"type":"string"},
+          "bgpPrefix": {"type":"string"},
+          "rpkiLabel": {"type":"string"},
+          "ptrRecord": {"type":"string"},
+          "abuseEmail": {"type":"string"},
+          "countryCode": {"type":"string"},
+          "countryZh": {"type":"string"},
+          "flagEmoji": {"type":"string"},
+          "region": {"type":"string"},
+          "city": {"type":"string"},
+          "regionEn": {"type":"string"},
+          "cityEn": {"type":"string"},
+          "postalCode": {"type":"string"},
+          "timezone": {"type":"string"},
+          "localTimeHm": {"type":"string"},
+          "continentZh": {"type":"string"},
+          "isBogon": {"type":"boolean"},
+          "isDualIsp": {"type":"boolean"},
+          "portsKnown": {"type":"boolean"},
+          "isNative": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+          "isDatacenter": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+          "hasThreat": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+          "isProxy": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+          "isTor": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+          "scoreBase": {"type":"integer"},
+          "vulnsCount": {"type":"integer"},
+          "dnsblTotal": {"type":"integer"},
+          "latitude": {"anyOf":[{"type":"number"},{"type":"null"}]},
+          "longitude": {"anyOf":[{"type":"number"},{"type":"null"}]},
+          "percentileRanking": {"anyOf":[{"type":"number"},{"type":"null"}]},
+          "version": {"type":"integer","enum":[4,6]},
+          "ipTypeTone": {"type":"string","enum":["green","amber","danger","gray"]},
+          "usageType": {
+            "type": "string",
+            "enum": ["residential","mobile","hosting","business","education","cdn","reserved","unknown"]
+          },
+          "asn": {"anyOf":[{"type":"integer"},{"type":"null"}]},
+          "reputationSeverity": {"type":"string","enum":["none","mild","moderate","severe","unknown"]},
+          "score": {"type":["integer","null"],"minimum":5,"maximum":99},
+          "scoreTone": {"type":"string","enum":["good","warn","bad","muted"]},
+          "scoreConfidence": {"type":"string","enum":["high","medium","low","none"]},
+          "reputationCoverage": {"type":"string","enum":["complete","limited","unavailable"]},
+          "reputationChecks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {"type":"string"},
+                "checkedAt": {"type":"string"},
+                "updatedAt": {"type":"string"},
+                "url": {"type":"string"},
+                "lastSeen": {"type":"string"},
+                "subnet": {"type":"string"},
+                "status": {"type":"string","enum":["listed","not_listed","unavailable","not_configured"]},
+                "count": {"type":"integer"},
+                "maxLists": {"type":"integer"},
+                "subnetNeighbors": {"type":"integer"},
+                "selfOctet": {"type":"integer"},
+                "subnetHits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"octet":{"type":"integer"},"lists":{"type":"integer"}},
+                    "required": ["octet","lists"]
+                  }
+                }
+              },
+              "required": ["source","status","checkedAt"]
+            }
+          },
+          "lookupStatus": {"type":"string","enum":["complete","partial","unavailable","limited"]},
+          "factors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {"type":"string","enum":["network","native","proxy","reputation","ports","coverage","safety","clamp"]},
+                "label": {"type":"string"},
+                "status": {"type":"string"},
+                "delta": {"type":"integer"},
+                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"source":{"type":"string"},"field":{"type":"string"},"value":{"type":"string"}},
+                    "required": ["source","field","value"]
+                  }
+                },
+                "badge": {"type":"string","enum":["conflict","uncertain"]}
+              },
+              "required": ["key","label","status","delta","tone","evidence"]
+            }
+          },
+          "rpkiStatus": {"type":"string","enum":["valid","invalid","not_found","unknown"]},
+          "ptrStatus": {"type":"string","enum":["found","none","failed"]},
+          "openPorts": {"type":"array","items":{"type":"integer"}},
+          "proxyPorts": {"type":"array","items":{"type":"integer"}},
+          "dnsblListed": {"type":"array","items":{"type":"string"}},
+          "dnsblChecks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type":"string"},
+                "status": {"type":"string","enum":["listed","not_listed","unknown"]},
+                "query": {"type":"string"},
+                "answer": {"type":"string"}
+              },
+              "required": ["name","status"]
+            }
+          },
+          "scenes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {"type":"string"},
+                "label": {"type":"string"},
+                "status": {"type":"string"},
+                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                "note": {"type":"string"},
+                "score": {"type":"integer"},
+                "reasons": {"type":"array","items":{"type":"string"}},
+                "gated": {"type":"boolean"}
+              },
+              "required": ["key","label","status","tone","note"]
+            }
+          },
+          "riskChecks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {"type":"string"},
+                "status": {"type":"string"},
+                "tone": {"type":"string","enum":["ok","warn","leak","muted"]},
+                "detail": {"type":"string"},
+                "penalty": {"type":"integer"},
+                "badge": {"type":"string","enum":["conflict","uncertain"]}
+              },
+              "required": ["label","status","tone"]
+            }
+          },
+          "asnTraffic": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "asn": {"type":"integer"},
+                  "human": {"type":"number"},
+                  "bot": {"type":"number"},
+                  "dateRange": {"type":"string"}
+                },
+                "required": ["asn","human","bot","dateRange"]
+              },
+              {"type":"null"}
+            ]
+          },
+          "siteRanking": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {"rank":{"type":"integer"},"total":{"type":"integer"}},
+                "required": ["rank","total"]
+              },
+              {"type":"null"}
+            ]
+          },
+          "asRanking": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {"rank":{"type":"integer"},"total":{"type":"integer"}},
+                "required": ["rank","total"]
+              },
+              {"type":"null"}
+            ]
+          },
+          "bogonReason": {"type":"string"},
+          "registrantCountry": {"type":"string"},
+          "retryAfter": {"type":"integer"},
+          "asnConflict": {"anyOf":[{"type":"object"},{"type":"null"}]},
+          "asnTrust": {"anyOf":[{"type":"object"},{"type":"null"}]},
+          "typeMix": {"anyOf":[{"type":"object"},{"type":"null"}]},
+          "deviceSharing": {"anyOf":[{"type":"object"},{"type":"null"}]},
+          "subnetNeighbors": {"anyOf":[{"type":"integer"},{"type":"null"}]},
+          "subnetCidr": {"type":"string"},
+          "subnetMap": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "cidr": {"type":"string"},
+                  "selfOctet": {"type":"integer"},
+                  "neighbors": {"type":"integer"},
+                  "selfListed": {"type":"boolean"},
+                  "nearestDistance": {"anyOf":[{"type":"integer"},{"type":"null"}]},
+                  "hits": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {"octet":{"type":"integer"},"lists":{"type":"integer"}},
+                      "required": ["octet","lists"]
+                    }
+                  },
+                  "updatedAt": {"type":"string"}
+                },
+                "required": ["cidr","selfOctet","neighbors","selfListed","nearestDistance","hits"]
+              },
+              {"type":"null"}
+            ]
+          },
+          "reputationHistorySummary": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {"type":"string","enum":["listed","not_listed","unavailable"]},
+                  "currentLists": {"type":"integer"},
+                  "lastSeen": {"type":"string"},
+                  "maxLists": {"type":"integer"},
+                  "daysAgo": {"type":"integer"},
+                  "updatedAt": {"type":"string"}
+                },
+                "required": ["status","currentLists"]
+              },
+              {"type":"null"}
+            ]
+          },
+          "geoConsensus": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "country": {"type":"string"},
+                  "familiesAgreed": {"type":"integer"},
+                  "familiesTotal": {"type":"integer"},
+                  "familyVotes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {"family":{"type":"string"},"country":{"type":"string"},"source":{"type":"string"}},
+                      "required": ["family","country","source"]
+                    }
+                  }
+                },
+                "required": ["country","familiesAgreed","familiesTotal","familyVotes"]
+              },
+              {"type":"null"}
+            ]
+          },
+          "sourceDetails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string"},
+                "label": {"type":"string"},
+                "status": {"type":"string","enum":["ok","skip","fail"]},
+                "detail": {"type":"string"},
+                "cached": {"type":"boolean"},
+                "ms": {"type":"number"}
+              },
+              "required": ["id","label","status"]
+            }
+          },
+          "asnShield": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "asn": {"type":"integer"},
+                  "total": {"type":"integer"},
+                  "silentPass": {"type":"integer"},
+                  "interactivePass": {"type":"integer"},
+                  "challengeFail": {"type":"integer"},
+                  "windowDays": {"type":"integer"},
+                  "silentRate": {"anyOf":[{"type":"number"},{"type":"null"}]},
+                  "avgMs": {"anyOf":[{"type":"number"},{"type":"null"}]}
+                },
+                "required": ["asn","total","silentPass","interactivePass","challengeFail","windowDays","silentRate","avgMs"]
+              },
+              {"type":"null"}
+            ]
+          }
+        },
+        "required": [
+          "ip",
+          "ipTypeLabel",
+          "isp",
+          "org",
+          "asnCode",
+          "domain",
+          "rirName",
+          "rirCountry",
+          "threatLabel",
+          "proxyLabel",
+          "grade",
+          "scoringVersion",
+          "bgpPrefix",
+          "rpkiLabel",
+          "ptrRecord",
+          "abuseEmail",
+          "countryCode",
+          "countryZh",
+          "flagEmoji",
+          "region",
+          "city",
+          "regionEn",
+          "cityEn",
+          "postalCode",
+          "timezone",
+          "localTimeHm",
+          "continentZh",
+          "isBogon",
+          "isDualIsp",
+          "portsKnown",
+          "isNative",
+          "isDatacenter",
+          "hasThreat",
+          "isProxy",
+          "isTor",
+          "scoreBase",
+          "vulnsCount",
+          "dnsblTotal",
+          "latitude",
+          "longitude",
+          "percentileRanking",
+          "version",
+          "ipTypeTone",
+          "usageType",
+          "asn",
+          "reputationSeverity",
+          "score",
+          "scoreTone",
+          "scoreConfidence",
+          "reputationCoverage",
+          "reputationChecks",
+          "lookupStatus",
+          "factors",
+          "rpkiStatus",
+          "ptrStatus",
+          "openPorts",
+          "proxyPorts",
+          "dnsblListed",
+          "dnsblChecks",
+          "scenes",
+          "riskChecks",
+          "asnTraffic",
+          "siteRanking",
+          "asRanking"
+        ]
+      },
+      "LookupStreamEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {"const":"start"},
+              "ip": {"type":"string"},
+              "total": {"type":"integer"},
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"id":{"type":"string"},"label":{"type":"string"}},
+                  "required": ["id","label"]
+                }
+              }
+            },
+            "required": ["type","ip","total","sources"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {"const":"source"},
+              "id": {"type":"string"},
+              "label": {"type":"string"},
+              "status": {"type":"string","enum":["ok","skip","fail"]},
+              "detail": {"type":"string"},
+              "cached": {"type":"boolean"},
+              "ms": {"type":"number"},
+              "elapsedMs": {"type":"integer"}
+            },
+            "required": ["type","id","label","status","elapsedMs"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {"const":"done"},
+              "ok": {"const":true},
+              "elapsedMs": {"type":"integer"},
+              "info": {"$ref":"#/components/schemas/IpReport"}
+            },
+            "required": ["type","ok","elapsedMs","info"]
+          },
+          {
+            "type": "object",
+            "properties": {"type":{"const":"error"},"ok":{"const":false},"error":{"const":"lookup_failed"}},
+            "required": ["type","ok","error"]
+          }
+        ]
+      },
+      "Error": {"type":"object","properties":{"ok":{"const":false},"error":{"type":"string"}},"required":["ok"]},
+      "InvalidIp": {
+        "type": "object",
+        "properties": {
+          "ok": {"const":false},
+          "error": {"type":"string","enum":["invalid_ip","Invalid IPv4 or IPv6 address format."]}
+        },
+        "required": ["ok","error"]
+      },
+      "RateLimited": {
+        "type": "object",
+        "properties": {"ok":{"const":false},"error":{"const":"rate_limited"},"retryAfter":{"type":"integer"}},
+        "required": ["ok","error","retryAfter"]
+      },
+      "StatsUnavailable": {
+        "type": "object",
+        "properties": {"ok":{"const":false},"error":{"type":"string","enum":["stats_unavailable","source_stats_unavailable"]}},
+        "required": ["ok","error"]
+      },
+      "EnvUnavailable": {
+        "type": "object",
+        "properties": {"ok":{"const":false},"error":{"type":"string","enum":["unavailable"]}},
+        "required": ["ok","error"]
+      },
+      "ForbiddenOrigin": {
+        "type": "object",
+        "properties": {"ok":{"const":false},"error":{"type":"string","enum":["forbidden_origin"]}},
+        "required": ["ok","error"]
+      },
+      "InvalidAsn": {
+        "type": "object",
+        "properties": {"ok":{"const":false},"error":{"type":"string","enum":["invalid_asn"]}},
+        "required": ["ok","error"]
+      },
+      "InvalidCode": {
+        "type": "object",
+        "properties": {"ok":{"const":false},"error":{"type":"string","enum":["invalid_code"]}},
+        "required": ["ok","error"]
+      }
+    }
+  }
+}

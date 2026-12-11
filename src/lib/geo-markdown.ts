@@ -85,23 +85,24 @@ export function renderLlmsTxt(): string {
 - Edge metadata JSON (no upstream lookup): \`curl -s https://judgeip.com/json\`
 - Plain-text full IP report: \`curl -sL https://judgeip.com/8.8.8.8\` (English: \`curl -sL https://judgeip.com/en/8.8.8.8\`)
 - Full JSON IP report: \`GET https://judgeip.com/api/ipinfo?ip=8.8.8.8&lang=en\`
+- Public aggregate JSON: \`GET /api/stats\`, \`GET /api/env-check/count\`, and \`GET /api/source-stats\`.
+- [OpenAPI 3.1](${ORIGIN}/openapi.json) · [APIs.json](${ORIGIN}/apis.json) · [API documentation](${ORIGIN}/api-docs)
 - Streamable HTTP MCP server: \`POST https://judgeip.com/mcp\` (tools: ${MCP_TOOLS.map((m) => `\`${m.name}\``).join(', ')}; protocol versions: ${MCP_PROTOCOL_VERSIONS.join(', ')})
 
 ## Core Diagnostics & IP Tools
 
 - [IP Purity & Evidence Check](${ORIGIN}/) ([EN](${ORIGIN}/en)): Instant IP lookup with 5–99 purity score, ASN, Dual-ISP, RIR origin, multi-DB geolocation, BGP/RPKI and DNSBL evidence.
 - [My Egress (9-Channel Summary)](${ORIGIN}/egress) ([EN](${ORIGIN}/en/egress)): China direct, international, IPv4/IPv6, WebRTC, DNS and AI exit summary.
-- [Platform Eligibility Check (24 Platforms)](${ORIGIN}/platforms) ([EN](${ORIGIN}/en/platforms)): Risk thresholds for PayPal, Stripe, TikTok, Amazon, Upwork, ChatGPT, Claude and more.
+- [Platform IP Check](${ORIGIN}/platforms) ([EN](${ORIGIN}/en/platforms)): JudgeIP's evidence-based guidance for services such as PayPal, Stripe, TikTok and Amazon.
 - [Environment Checkup (6-Point Audit)](${ORIGIN}/check) ([EN](${ORIGIN}/en/check)): IP type, WebRTC, DNS region, timezone/language, automation flags and AI reachability.
 - [Compare Up to 6 IPs](${ORIGIN}/compare) ([EN](${ORIGIN}/en/compare)): Side-by-side purity score and factor diff.
-- [Batch IP Screening (Up to 20 IPs + CSV)](${ORIGIN}/batch) ([EN](${ORIGIN}/en/batch)): Screen multiple IPv4/IPv6 addresses and export CSV.
 - [Native IP Check](${ORIGIN}/native-ip) ([EN](${ORIGIN}/en/native-ip)): RIR registry country vs geolocation country scoring.
 - [Residential IP Check](${ORIGIN}/residential-ip) ([EN](${ORIGIN}/en/residential-ip)): ISP/residential vs hosting/VPS verification.
 - [TikTok IP Check](${ORIGIN}/tiktok-ip) ([EN](${ORIGIN}/en/tiktok-ip)): Residential native weight plus browser timezone and language comparison.
 
 ## AI Access & Risk Diagnostics
 
-- [Claude Risk Check](${ORIGIN}/claude) ([EN](${ORIGIN}/en/claude)): 10 browser and exit signals estimating China-classification / risk-flag likelihood.
+- [Claude Environment Check](${ORIGIN}/claude) ([EN](${ORIGIN}/en/claude)): Educational self-audit with 10 browser signals and a separate IP network score.
 - [GPT · Codex Check](${ORIGIN}/gpt) ([EN](${ORIGIN}/en/gpt)): Separate exit checks for chatgpt.com, auth.openai.com and api.openai.com.
 - [Gemini · AI Studio Check](${ORIGIN}/gemini) ([EN](${ORIGIN}/en/gemini)): Tests Gemini Web, AI Studio, Gemini API, NotebookLM and Google Labs exits.
 - [AI Access Check](${ORIGIN}/ai) ([EN](${ORIGIN}/en/ai)): Multi-provider exit check for OpenAI, Anthropic, Google, xAI and Cursor.
@@ -123,6 +124,8 @@ export function renderLlmsTxt(): string {
 - [IP Share Card](${ORIGIN}/card) ([EN](${ORIGIN}/en/card)) · [Video Spec Check](${ORIGIN}/video-check) ([EN](${ORIGIN}/en/video-check)) · [Service Status](${ORIGIN}/status) ([EN](${ORIGIN}/en/status)) · [All Tools](${ORIGIN}/tools) ([EN](${ORIGIN}/en/tools))
 
 ## Engineering Guides (${GUIDES.length} Bilingual Guides)
+
+- [Guide Index](${ORIGIN}/guides) ([EN](${ORIGIN}/en/guides))
 
 ${guideLines}
 
@@ -417,6 +420,13 @@ export function renderGuideMd(meta: GuideMeta, html: string, lang: Lang): string
   ].join('\n');
 
   const body = htmlSnippetToMarkdown(html);
+  const faq = meta.faq?.length
+    ? ['\n', en ? '## Frequently asked questions' : '## 常见问题', '',
+        ...meta.faq.flatMap((item) => [
+          `### ${en ? item.questionEn : item.questionZh}`, '', en ? item.answerEn : item.answerZh, '',
+        ]),
+      ].join('\n')
+    : '';
   const tools = meta.tools.length
     ? [
         '',
@@ -427,5 +437,5 @@ export function renderGuideMd(meta: GuideMeta, html: string, lang: Lang): string
       ].join('\n')
     : '';
 
-  return `${header}${body}${tools}`;
+  return `${header}${body}${faq}${tools}`;
 }

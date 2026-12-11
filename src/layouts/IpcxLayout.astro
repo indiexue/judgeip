@@ -13,6 +13,7 @@ interface Props {
   description: string;
   keywords?: string;
   ogType?: 'website' | 'article';
+  socialImage?: { path: string; width: number; height: number; alt: string };
   canonicalPath?: string;
   bodyClass: string;
   currentLabel: string;
@@ -38,6 +39,7 @@ const {
   description,
   keywords,
   ogType = 'website',
+  socialImage,
   canonicalPath = '/',
   bodyClass,
   currentLabel,
@@ -79,6 +81,8 @@ const basePath = splitLocale(canonicalPath).path;
 const zhUrl = `https://judgeip.com${basePath}`;
 const enUrl = `https://judgeip.com${localePath(basePath, 'en')}`;
 const canonicalUrl = en ? enUrl : zhUrl;
+const previewImage = socialImage ?? { path: '/og.png', width: 1200, height: 630, alt: 'JudgeIP' };
+const previewUrl = new URL(previewImage.path, canonicalUrl).href;
 /* 语言切换保留当前页与查询参数 */
 const search = Astro.url.search || '';
 const switchHref = (en ? basePath : localePath(basePath, 'en')) + search;
@@ -278,15 +282,17 @@ const structuredData = {
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content="https://judgeip.com/og.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta property="og:image" content={previewUrl} />
+    <meta property="og:image:width" content={previewImage.width} />
+    <meta property="og:image:height" content={previewImage.height} />
+    <meta property="og:image:alt" content={previewImage.alt} />
     <meta property="og:locale" content={en ? 'en_US' : 'zh_CN'} />
     <meta property="og:locale:alternate" content={en ? 'zh_CN' : 'en_US'} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content="https://judgeip.com/og.png" />
+    <meta name="twitter:image" content={previewUrl} />
+    <meta name="twitter:image:alt" content={previewImage.alt} />
 
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

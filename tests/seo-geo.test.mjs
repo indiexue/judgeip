@@ -25,6 +25,73 @@ import { SCORE_BASE, SCORE_MAX, SCORE_MIN } from '../src/lib/score-rules.ts';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const HAN = /\p{Script=Han}/u;
 
+test('public API discovery assets are present, parseable and linked', () => {
+  const read = (name) => fs.readFileSync(path.join(ROOT, 'public', name), 'utf8');
+  const openapi = JSON.parse(read('openapi.json'));
+  const apis = JSON.parse(read('apis.json'));
+  const llms = read('llms.txt');
+  assert.equal(openapi.openapi, '3.1.0');
+  assert.deepEqual(openapi.security, []);
+  assert.deepEqual(openapi.servers, [{ url: 'https://judgeip.com' }]);
+  const dir = path.join(ROOT, 'src/pages/api');
+  const apiFiles = fs.readdirSync(dir, { recursive: true }).filter((file) => file.endsWith('.ts'));
+  for (const file of apiFiles) {
+    const route = '/api/' + file.slice(0, -3);
+    const source = fs.readFileSync(path.join(dir, file), 'utf8');
+    for (const [, method] of source.matchAll(/export const (GET|POST):/g)) {
+      assert.ok(openapi.paths[route]?.[method.toLowerCase()]?.responses, `${method} ${route} is undocumented`);
+    }
+  }
+  assert.ok(apis.apis[0].properties.some(({ type, url }) => type === 'OpenAPI' && url === 'https://judgeip.com/openapi.json'));
+  assert.ok(apis.apis[0].properties.some(({ type, url }) => type === 'Documentation' && url === 'https://judgeip.com/api-docs'));
+  assert.equal(llms, renderLlmsTxt());
+  const worker = fs.readFileSync(path.join(ROOT, 'src/worker.ts'), 'utf8');
+  const config = fs.readFileSync(path.join(ROOT, 'wrangler.toml'), 'utf8');
+  const privateAsset = /^const PRIVATE_ASSET = \/(.*)\/;/m.exec(worker);
+  assert.ok(privateAsset);
+  const privatePath = new RegExp(privateAsset[1]);
+  const workerFirst = /^run_worker_first\s*=\s*(\[.*\])/m.exec(config);
+  assert.ok(workerFirst);
+  for (const name of ['openapi.json', 'apis.json', 'llms.txt']) {
+    assert.equal(privatePath.test('/' + name), false);
+    assert.ok(JSON.parse(workerFirst[1]).every((route) => route.startsWith('/assets/data/')));
+  }
+});
+
+test('audit receipt social metadata uses a crawler-readable static PNG', () => {
+  const card = fs.readFileSync(path.join(ROOT, 'src/pages/card.astro'), 'utf8');
+  const layout = fs.readFileSync(path.join(ROOT, 'src/layouts/IpcxLayout.astro'), 'utf8');
+  const png = fs.readFileSync(path.join(ROOT, 'public/og-card.png'));
+  assert.match(card, /path: '\/og-card\.png', width: 1200, height: 630/);
+  assert.match(layout, /property="og:image" content=\{previewUrl\}/);
+  assert.match(layout, /name="twitter:image" content=\{previewUrl\}/);
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+});
+
+test('new guides have localized keywords, linked tools and visible FAQ data', () => {
+  const template = fs.readFileSync(path.join(ROOT, 'src/pages/guides/[slug].astro'), 'utf8');
+  assert.match(template, /'@type': 'FAQPage'/);
+  assert.match(template, /<h3>\{question\}<\/h3>\s*<p>\{answer\}<\/p>/);
+  for (const slug of ['ip-purity', 'residential-ip-check', 'datacenter-vs-residential', 'claude-environment-check']) {
+    const guide = GUIDES.find((item) => item.slug === slug);
+    assert.ok(guide?.keywordsZh && guide.keywordsEn);
+    assert.ok(guide.faq?.length >= 2);
+    for (const [lang, dir] of [['zh', 'guides'], ['en', 'en/guides']]) {
+      const snippet = fs.readFileSync(path.join(ROOT, 'src/snippets', dir, slug + '.html'), 'utf8');
+      for (const { path: tool } of guide.tools) {
+        const href = lang === 'en' ? '/en' + (tool === '/' ? '' : tool) : tool;
+        assert.ok(snippet.includes(`href="${href}"`), `${slug} (${lang}) missing body link to ${tool}`);
+      }
+      const md = renderGuideMd(guide, snippet, lang);
+      for (const item of guide.faq) {
+        assert.ok(md.includes(lang === 'en' ? item.questionEn : item.questionZh));
+        assert.ok(md.includes(lang === 'en' ? item.answerEn : item.answerZh));
+      }
+    }
+  }
+});
+
 test('robots.txt: Content-Signal, ordered Allow before Disallow /api/, SEO scraper blocks, sitemap and llms.txt', () => {
   const robots = fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf8');
   const lines = robots.split('\n');

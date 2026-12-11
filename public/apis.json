@@ -1,0 +1,45 @@
+{
+  "name": "JudgeIP",
+  "description": "Keyless IPv4 and IPv6 intelligence, scoring evidence and network diagnostics.",
+  "image": "https://judgeip.com/og.png",
+  "url": "https://judgeip.com/apis.json",
+  "specificationVersion": "0.19",
+  "type": "Index",
+  "created": "2026-12-11",
+  "modified": "2026-12-11",
+  "tags": [
+    "IP Intelligence",
+    "Geolocation",
+    "Network Diagnostics",
+    "MCP"
+  ],
+  "apis": [
+    {
+      "aid": "judgeip:api",
+      "name": "JudgeIP API",
+      "description": "Public JudgeIP endpoints need no account or API key. Request and upstream-lookup limits apply to expensive operations. Browser diagnostic writes may restrict Origin; the Turnstile diagnostic requires a widget token. Chinese is the default language.",
+      "humanURL": "https://judgeip.com/en/api-docs",
+      "baseURL": "https://judgeip.com",
+      "properties": [
+        {
+          "type": "OpenAPI",
+          "url": "https://judgeip.com/openapi.json"
+        },
+        {
+          "type": "Documentation",
+          "url": "https://judgeip.com/api-docs"
+        },
+        {
+          "type": "Documentation",
+          "url": "https://judgeip.com/en/api-docs"
+        }
+      ]
+    }
+  ],
+  "maintainers": [
+    {
+      "FN": "JudgeIP",
+      "url": "https://judgeip.com/contact"
+    }
+  ]
+}

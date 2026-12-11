@@ -227,6 +227,13 @@
 }
 
 @media (max-width: 720px) {
+  .page-guide .hero__title,
+  .page-guide .prose,
+  .page-guide .guide-box,
+  .page-guides .guide-card {
+    overflow-wrap: anywhere;
+  }
+
   .guide-grid,
   .guide-tools {
     grid-template-columns: 1fr;

@@ -27,6 +27,7 @@ const href = (path: string) => localePath(path, lang);
   )}
 >
   <h2>{t('住宅 IP 和机房 IP', 'Residential and data center IPs')}</h2>
+  <p><a href={href('/guides/residential-ip-check')}>{t('购买前怎么核验住宅 IP', 'How to verify a residential IP before buying')}</a></p>
   <p>
     {t(
       '住宅 IP 属于家庭宽带或移动网络的运营商，机房 IP 属于云服务商和托管商。平台做风控时会按地址所属的 ASN 分类，机房地址上很少有真人用户，注册、支付、发帖更容易被拦或要求验证。',

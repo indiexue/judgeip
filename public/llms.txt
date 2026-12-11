@@ -1,0 +1,95 @@
+# JudgeIP
+
+> JudgeIP (https://judgeip.com) is an evidence-backed IP purity, geolocation, ASN, proxy/VPN/Tor, DNS/WebRTC leak, split-routing and AI access diagnostic platform. Every score deduction exposes the raw upstream fields that triggered it — no login, no API key required for CLI or MCP.
+> 中文简介：JudgeIP 是基于可核验原始证据的 IP 纯净度检测、多库定位、原生/住宅 IP 识别、AI 平台风控（Claude / ChatGPT / Gemini）、DNS/WebRTC 泄漏与分流诊断平台，支持免密钥 CLI、JSON API 与 MCP 协议。
+
+## Key Facts & Citeable Definitions
+
+- **Scoring scale**: 5–99 (base score 98, grades A+ ≥ 90, A ≥ 80, B ≥ 68, C ≥ 50, D ≥ 30, F < 30).
+- **Evidence-first model**: Every deduction in `factors[]` carries `evidence[]` listing the exact upstream `source`, `field`, and raw `value`. Missing or timed-out upstream feeds are never treated as "clean"; incomplete reputation coverage caps the maximum score (79 when limited, 59 when unavailable).
+- **Native IP vs Geo-announced (Broadcast) IP**: JudgeIP classifies an IP as Native when the RIR WHOIS/RDAP registered country matches the multi-source geolocated country *and* the RDAP netblock registrant address resides in the same country (CDN networks are neutral).
+- **Residential vs Hosting classification**: Cross-validated across 243+ curated ASN profiles, PeeringDB network type, operator keywords, and weighted voting across ipapi.is, ipquery.io, and proxycheck.io. Self-declared ISP claims that conflict with independent hosting/bot signals trigger an explicit ASN Conflict flag.
+- **Bilingual URLs**: Default language is Simplified Chinese (`/`); English pages live under `/en` (e.g., `https://judgeip.com/en/scoring`).
+
+## Citation Caveats
+
+- A high JudgeIP score (or zero blocklist hits) means no deductions appeared in the queried public feeds; it does **not** guarantee acceptance by any third-party platform (Anthropic, OpenAI, Google, TikTok, PayPal, Stripe, etc.).
+- IPv4-only feeds (Shodan InternetDB, SpamCop, DroneBL, Barracuda, UCEPROTECT, IPsum) do not cover IPv6 addresses; IPv6 reports omit a composite score when IPv4-only inputs are missing.
+- Live IP lookups at `/ip/<ip>` and `/api/ipinfo` reflect real-time upstream responses and should not be cited as permanent facts for dynamic residential ranges.
+
+## Plain-Markdown Documentation (AI-Friendly)
+
+- [Scoring Rules (Markdown)](https://judgeip.com/scoring.md) · [English](https://judgeip.com/en/scoring.md)
+- [Data Sources & Freshness (Markdown)](https://judgeip.com/data.md) · [English](https://judgeip.com/en/data.md)
+- [CLI, JSON API & MCP Reference (Markdown)](https://judgeip.com/api-docs.md) · [English](https://judgeip.com/en/api-docs.md)
+- [Troubleshooting Guides Index (Markdown)](https://judgeip.com/guides.md) · [English](https://judgeip.com/en/guides.md)
+
+## Quick CLI, JSON API & MCP Usage
+
+- Visitor IP (plain text): `curl -sL https://judgeip.com` or `curl -s https://judgeip.com/ip`
+- Edge metadata JSON (no upstream lookup): `curl -s https://judgeip.com/json`
+- Plain-text full IP report: `curl -sL https://judgeip.com/8.8.8.8` (English: `curl -sL https://judgeip.com/en/8.8.8.8`)
+- Full JSON IP report: `GET https://judgeip.com/api/ipinfo?ip=8.8.8.8&lang=en`
+- Public aggregate JSON: `GET /api/stats`, `GET /api/env-check/count`, and `GET /api/source-stats`.
+- [OpenAPI 3.1](https://judgeip.com/openapi.json) · [APIs.json](https://judgeip.com/apis.json) · [API documentation](https://judgeip.com/api-docs)
+- Streamable HTTP MCP server: `POST https://judgeip.com/mcp` (tools: `check_ip`, `compare_ips`, `scoring_rules`; protocol versions: 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05)
+
+## Core Diagnostics & IP Tools
+
+- [IP Purity & Evidence Check](https://judgeip.com/) ([EN](https://judgeip.com/en)): Instant IP lookup with 5–99 purity score, ASN, Dual-ISP, RIR origin, multi-DB geolocation, BGP/RPKI and DNSBL evidence.
+- [My Egress (9-Channel Summary)](https://judgeip.com/egress) ([EN](https://judgeip.com/en/egress)): China direct, international, IPv4/IPv6, WebRTC, DNS and AI exit summary.
+- [Platform IP Check](https://judgeip.com/platforms) ([EN](https://judgeip.com/en/platforms)): JudgeIP's evidence-based guidance for services such as PayPal, Stripe, TikTok and Amazon.
+- [Environment Checkup (6-Point Audit)](https://judgeip.com/check) ([EN](https://judgeip.com/en/check)): IP type, WebRTC, DNS region, timezone/language, automation flags and AI reachability.
+- [Compare Up to 6 IPs](https://judgeip.com/compare) ([EN](https://judgeip.com/en/compare)): Side-by-side purity score and factor diff.
+- [Native IP Check](https://judgeip.com/native-ip) ([EN](https://judgeip.com/en/native-ip)): RIR registry country vs geolocation country scoring.
+- [Residential IP Check](https://judgeip.com/residential-ip) ([EN](https://judgeip.com/en/residential-ip)): ISP/residential vs hosting/VPS verification.
+- [TikTok IP Check](https://judgeip.com/tiktok-ip) ([EN](https://judgeip.com/en/tiktok-ip)): Residential native weight plus browser timezone and language comparison.
+
+## AI Access & Risk Diagnostics
+
+- [Claude Environment Check](https://judgeip.com/claude) ([EN](https://judgeip.com/en/claude)): Educational self-audit with 10 browser signals and a separate IP network score.
+- [GPT · Codex Check](https://judgeip.com/gpt) ([EN](https://judgeip.com/en/gpt)): Separate exit checks for chatgpt.com, auth.openai.com and api.openai.com.
+- [Gemini · AI Studio Check](https://judgeip.com/gemini) ([EN](https://judgeip.com/en/gemini)): Tests Gemini Web, AI Studio, Gemini API, NotebookLM and Google Labs exits.
+- [AI Access Check](https://judgeip.com/ai) ([EN](https://judgeip.com/en/ai)): Multi-provider exit check for OpenAI, Anthropic, Google, xAI and Cursor.
+- [AI Subscription Pricing Comparison](https://judgeip.com/pricing) ([EN](https://judgeip.com/en/pricing)): Regional pricing comparison for major AI plans.
+
+## Leak, Routing & Network Tools
+
+- [Split Routing Test (34 Sites)](https://judgeip.com/split) ([EN](https://judgeip.com/en/split)): Actual egress IP seen by 34 China and international websites.
+- [Connectivity Latency (44 Sites)](https://judgeip.com/connectivity) ([EN](https://judgeip.com/en/connectivity)): China direct vs global and AI site reachability and RTT.
+- [WebRTC Leak Test](https://judgeip.com/webrtc) ([EN](https://judgeip.com/en/webrtc)): STUN ICE candidate public and local IP exposure.
+- [DNS Leak Test](https://judgeip.com/dnsleak) ([EN](https://judgeip.com/en/dnsleak)): Authoritative recursive DNS resolver ownership and region.
+- [DNS Poisoning Check](https://judgeip.com/dns-check) ([EN](https://judgeip.com/en/dns-check)): DoH baseline vs multi-region DNS resolution.
+- [Browser Fingerprint](https://judgeip.com/fingerprint) ([EN](https://judgeip.com/en/fingerprint)): Canvas, WebGL, timezone, fonts and consistency signals.
+- [HTTP Headers & TLS](https://judgeip.com/headers) ([EN](https://judgeip.com/en/headers)): Raw request headers, Client Hints and proxy header inspection.
+- [Cloudflare Edge & WARP](https://judgeip.com/cloudflare) ([EN](https://judgeip.com/en/cloudflare)): Edge colo, Turnstile and WARP check.
+- [CDN Hit Nodes](https://judgeip.com/cdn) ([EN](https://judgeip.com/en/cdn)): Edge node hits across major global CDNs.
+- [Global Ping](https://judgeip.com/ping) ([EN](https://judgeip.com/en/ping)) · [Global MTR](https://judgeip.com/mtr) ([EN](https://judgeip.com/en/mtr)) · [Speed Test](https://judgeip.com/speedtest) ([EN](https://judgeip.com/en/speedtest))
+- [Whois / RDAP](https://judgeip.com/whois) ([EN](https://judgeip.com/en/whois)) · [ASN Directory (243+ ASNs)](https://judgeip.com/asn) ([EN](https://judgeip.com/en/asn)) · [DNS & DNSBL](https://judgeip.com/dns-tools) ([EN](https://judgeip.com/en/dns-tools)) · [CIDR Calculator](https://judgeip.com/ip-calc) ([EN](https://judgeip.com/en/ip-calc))
+- [IP Share Card](https://judgeip.com/card) ([EN](https://judgeip.com/en/card)) · [Video Spec Check](https://judgeip.com/video-check) ([EN](https://judgeip.com/en/video-check)) · [Service Status](https://judgeip.com/status) ([EN](https://judgeip.com/en/status)) · [All Tools](https://judgeip.com/tools) ([EN](https://judgeip.com/en/tools))
+
+## Engineering Guides (13 Bilingual Guides)
+
+- [Guide Index](https://judgeip.com/guides) ([EN](https://judgeip.com/en/guides))
+
+- [What Is IP Purity? Read Scores and Deductions](https://judgeip.com/en/guides/ip-purity) ([中文](https://judgeip.com/guides/ip-purity), [EN Markdown](https://judgeip.com/en/guides/ip-purity.md), [中文 Markdown](https://judgeip.com/guides/ip-purity.md)): Read JudgeIP scores, grades, deductions and reputation coverage alongside the underlying evidence.
+- [How to Verify a Residential IP Before Buying](https://judgeip.com/en/guides/residential-ip-check) ([中文](https://judgeip.com/guides/residential-ip-check), [EN Markdown](https://judgeip.com/en/guides/residential-ip-check.md), [中文 Markdown](https://judgeip.com/guides/residential-ip-check.md)): Test your actual egress and check its ASN, address registration and independent hosting signals.
+- [Datacenter vs Residential IPs: What Is the Difference?](https://judgeip.com/en/guides/datacenter-vs-residential) ([中文](https://judgeip.com/guides/datacenter-vs-residential), [EN Markdown](https://judgeip.com/en/guides/datacenter-vs-residential.md), [中文 Markdown](https://judgeip.com/guides/datacenter-vs-residential.md)): Compare datacenter hosting and residential broadband using ASN, registration and independent classification evidence.
+- [Claude Environment Check: Time Zone, Language, Fonts and IP](https://judgeip.com/en/guides/claude-environment-check) ([中文](https://judgeip.com/guides/claude-environment-check), [EN Markdown](https://judgeip.com/en/guides/claude-environment-check.md), [中文 Markdown](https://judgeip.com/guides/claude-environment-check.md)): Review the browser and egress signals in the Claude check and understand Anthropic’s eligibility and policy requirements.
+- [Residential vs Hosting IPs: What Actually Differs in Risk Engines](https://judgeip.com/en/guides/residential-vs-hosting) ([中文](https://judgeip.com/guides/residential-vs-hosting), [EN Markdown](https://judgeip.com/en/guides/residential-vs-hosting.md), [中文 Markdown](https://judgeip.com/guides/residential-vs-hosting.md)): Why the same action passes on one network and triggers blocks on another: ASN ownership, rDNS patterns, risk scoring, broadcast-range traps and scenario advice.
+- [Claude Account Bans & Risk Signals: Network Exit, IP & Browser Checklist](https://judgeip.com/en/guides/claude-ban-network-signals) ([中文](https://judgeip.com/guides/claude-ban-network-signals), [EN Markdown](https://judgeip.com/en/guides/claude-ban-network-signals.md), [中文 Markdown](https://judgeip.com/guides/claude-ban-network-signals.md)): Breaks down the six highest-risk network and browser signals behind Claude Web, Console and Claude Code bans: denied regions, shared datacenter exits, IP drift, IPv6 leaks and locale mismatch.
+- [Fixing "Region Not Supported" on ChatGPT, Codex, Gemini & AI Studio](https://judgeip.com/en/guides/chatgpt-gemini-region-not-supported) ([中文](https://judgeip.com/guides/chatgpt-gemini-region-not-supported), [EN Markdown](https://judgeip.com/en/guides/chatgpt-gemini-region-not-supported.md), [中文 Markdown](https://judgeip.com/guides/chatgpt-gemini-region-not-supported.md)): Why ChatGPT or Gemini still says "not available in your country" or throws API 400 FAILED_PRECONDITION on an overseas proxy: Hong Kong nodes, missed subdomains, IPv6 GeoIP drift and Google account country.
+- [Native vs Broadcast IPs: RIR Registration, BGP & Real-World Pitfalls](https://judgeip.com/en/guides/native-vs-broadcast-ip) ([中文](https://judgeip.com/guides/native-vs-broadcast-ip), [EN Markdown](https://judgeip.com/en/guides/native-vs-broadcast-ip.md), [中文 Markdown](https://judgeip.com/guides/native-vs-broadcast-ip.md)): How to tell native IPs from re-announced (broadcast) subnets by comparing RIR registration country against live BGP location, and when native IPs actually matter for streaming, payments and AI.
+- [WebRTC & DNS Leak Troubleshooting: Why Your Real IP Still Leaks](https://judgeip.com/en/guides/webrtc-dns-leak-guide) ([中文](https://judgeip.com/guides/webrtc-dns-leak-guide), [EN Markdown](https://judgeip.com/en/guides/webrtc-dns-leak-guide.md), [中文 Markdown](https://judgeip.com/guides/webrtc-dns-leak-guide.md)): Explains how STUN ICE candidates and local recursive resolvers expose your real IP or ISP behind a proxy, with concrete fixes for Chrome, Firefox, OS resolvers and Clash/Sing-box Fake-IP.
+- [IP, Time Zone & Language Mismatches: How Fraud Engines Spot Spoofed Browsers](https://judgeip.com/en/guides/ip-timezone-language-mismatch) ([中文](https://judgeip.com/guides/ip-timezone-language-mismatch), [EN Markdown](https://judgeip.com/en/guides/ip-timezone-language-mismatch.md), [中文 Markdown](https://judgeip.com/guides/ip-timezone-language-mismatch.md)): US exit IP paired with Asia/Shanghai time zone and zh-CN headers is one of the cheapest cross-checks for risk engines. Learn which consistency signals matter and why aggressive spoofing extensions backfire.
+- [Proxy Split Routing & Terminal AI CLI Guide: Claude Code, Codex & Gemini CLI](https://judgeip.com/en/guides/proxy-split-routing-ai-cli) ([中文](https://judgeip.com/guides/proxy-split-routing-ai-cli), [EN Markdown](https://judgeip.com/en/guides/proxy-split-routing-ai-cli.md), [中文 Markdown](https://judgeip.com/guides/proxy-split-routing-ai-cli.md)): ChatGPT, Claude and Gemini load fine in the browser, yet Claude Code, Codex CLI or Gemini CLI times out or returns 403. Compare system proxy, HTTPS_PROXY and TUN mode with complete AI domain lists and curl verification.
+- [One IP, Three Databases, Three Countries: Measuring GeoIP Divergence](https://judgeip.com/en/guides/geoip-database-divergence-measurement) ([中文](https://judgeip.com/guides/geoip-database-divergence-measurement), [EN Markdown](https://judgeip.com/en/guides/geoip-database-divergence-measurement.md), [中文 Markdown](https://judgeip.com/guides/geoip-database-divergence-measurement.md)): Real lookups across 33 IPs plus a rolling 30-day public dataset measure how often mainstream GeoIP providers contradict each other: Bulgarian-registered blocks serving London, South-African ranges in Ohio, fragile 2-to-1 majorities — and why "which database is most accurate" is the wrong question.
+- [From 92 to 5: Reading Network Signals Like a Risk Engine](https://judgeip.com/en/guides/how-risk-engines-read-ip-signals) ([中文](https://judgeip.com/guides/how-risk-engines-read-ip-signals), [EN Markdown](https://judgeip.com/en/guides/how-risk-engines-read-ip-signals.md), [中文 Markdown](https://judgeip.com/guides/how-risk-engines-read-ip-signals.md)): An autopsy of 33 real IPs: why 8.8.8.8 scores only 64, why M247 and Datacamp exits freeze at exactly 34, how Tor nodes sink to single digits — network type, proxy votes, port fingerprints and blocklists compounding into one score.
+
+## Reference & Policies
+
+- [Scoring Rules](https://judgeip.com/scoring) ([EN](https://judgeip.com/en/scoring))
+- [Data Sources & Freshness](https://judgeip.com/data) ([EN](https://judgeip.com/en/data))
+- [API, CLI & MCP Docs](https://judgeip.com/api-docs) ([EN](https://judgeip.com/en/api-docs))
+- [About](https://judgeip.com/about) · [Contact (hi@judgeip.com)](https://judgeip.com/contact) · [Privacy](https://judgeip.com/privacy) · [Terms](https://judgeip.com/terms)
+- [XML Sitemap](https://judgeip.com/sitemap.xml)

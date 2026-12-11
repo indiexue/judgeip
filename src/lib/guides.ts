@@ -18,6 +18,9 @@ export interface GuideMeta {
   descZh: string;
   descEn: string;
   readMin: number;
+  keywordsZh?: string;
+  keywordsEn?: string;
+  faq?: { questionZh: string; questionEn: string; answerZh: string; answerEn: string }[];
   datePublished: string;
   dateModified: string;
   tools: GuideToolLink[];
@@ -33,6 +36,149 @@ export const GUIDE_CATEGORIES: Array<{ key: 'all' | GuideCategory; zh: string; e
 ];
 
 export const GUIDES: GuideMeta[] = [
+  {
+    slug: 'ip-purity',
+    category: 'ip',
+    titleZh: "IP 纯净度是什么？看懂分数与扣分",
+    titleEn: "What Is IP Purity? Read Scores and Deductions",
+    shortLabelZh: "IP 纯净度是什么",
+    shortLabelEn: "What Is IP Purity? Read Scores and Deductions",
+    descZh: "读懂 JudgeIP 分数、等级和逐项扣分，核对原始证据与信誉覆盖。",
+    descEn: "Read JudgeIP scores, grades, deductions and reputation coverage alongside the underlying evidence.",
+    keywordsZh: "IP纯净度,IP评分,信誉覆盖",
+    keywordsEn: "IP purity, IP score, reputation coverage",
+    readMin: 3,
+    datePublished: '2026-12-11',
+    dateModified: '2026-12-11',
+    tools: [
+      { path: '/', labelZh: "IP 深度体检", labelEn: "IP evidence check", descZh: '', descEn: '' },
+      { path: '/compare', labelZh: "多 IP 对比", labelEn: "Compare IPs", descZh: '', descEn: '' },
+      { path: '/platforms', labelZh: "平台场景参考", labelEn: "Platform checks", descZh: '', descEn: '' },
+      { path: '/scoring', labelZh: "评分规则", labelEn: "Scoring rules", descZh: '', descEn: '' },
+    ],
+    relatedSlugs: ["residential-ip-check","datacenter-vs-residential","claude-environment-check"],
+    faq: [
+      {
+        questionZh: "为什么有时没有分数？",
+        answerZh: "保留地址不适用。关键数据缺失时，先查看查询状态和已有证据。",
+        questionEn: "Why is my score blank?",
+        answerEn: "Reserved addresses are ineligible. When critical inputs are missing, review the lookup status and available evidence.",
+      },
+      {
+        questionZh: "高分能预测平台是否接受吗？",
+        answerZh: "分数汇总公开证据。平台按自己的资格和风控规则做决定。",
+        questionEn: "Does a high score predict acceptance?",
+        answerEn: "The score summarizes public evidence. Providers make decisions using their own eligibility and risk rules.",
+      },
+    ],
+  },
+  {
+    slug: 'residential-ip-check',
+    category: 'ip',
+    titleZh: "住宅 IP 验货：购买前怎么核验",
+    titleEn: "How to Verify a Residential IP Before Buying",
+    shortLabelZh: "住宅 IP 验货",
+    shortLabelEn: "How to Verify a Residential IP Before Buying",
+    descZh: "从试用线路的实际出口入手，用 ASN、地址登记和多源类型证据识别疑似机房地址。",
+    descEn: "Test your actual egress and check its ASN, address registration and independent hosting signals.",
+    keywordsZh: "住宅IP验货,双ISP,ASN,住宅代理检测",
+    keywordsEn: "residential IP verification, Dual ISP, ASN, residential IP check",
+    readMin: 3,
+    datePublished: '2026-12-11',
+    dateModified: '2026-12-11',
+    tools: [
+      { path: '/', labelZh: "IP 深度体检", labelEn: "IP evidence check", descZh: '', descEn: '' },
+      { path: '/compare', labelZh: "多 IP 对比", labelEn: "Compare IPs", descZh: '', descEn: '' },
+      { path: '/residential-ip', labelZh: "住宅 IP 检测", labelEn: "Residential IP check", descZh: '', descEn: '' },
+      { path: '/asn', labelZh: "ASN 目录", labelEn: "ASN directory", descZh: '', descEn: '' },
+    ],
+    relatedSlugs: ["ip-purity","datacenter-vs-residential","claude-environment-check"],
+    faq: [
+      {
+        questionZh: "双 ISP 标签能证明是住宅 IP 吗？",
+        answerZh: "它表示路由 ASN 和地址段登记机构都呈现运营商特征。还要核对机房、代理和登记证据。",
+        questionEn: "Does Dual ISP prove residential use?",
+        answerEn: "The label reflects operator evidence for the routing ASN and range registrant. Review hosting, proxy and registry evidence as well.",
+      },
+      {
+        questionZh: "一个样本能代表整条线路吗？",
+        answerZh: "它只代表查询当时的那个地址。用试用连接确认实际出口，再逐个核对轮换地址。",
+        questionEn: "Can one sample represent the whole connection?",
+        answerEn: "It describes one address at lookup time. Verify the egress on a trial connection and check each address you actually receive.",
+      },
+    ],
+  },
+  {
+    slug: 'datacenter-vs-residential',
+    category: 'ip',
+    titleZh: "机房 IP 和住宅 IP 有什么区别？",
+    titleEn: "Datacenter vs Residential IPs: What Is the Difference?",
+    shortLabelZh: "机房 IP 和住宅 IP 有什么区别",
+    shortLabelEn: "Datacenter vs Residential IPs",
+    descZh: "从接入方式、ASN、登记信息和投票证据区分机房与住宅网络。",
+    descEn: "Compare datacenter hosting and residential broadband using ASN, registration and independent classification evidence.",
+    keywordsZh: "机房IP,住宅IP,数据中心IP,网络用途",
+    keywordsEn: "datacenter IP, residential IP, hosting, network type",
+    readMin: 3,
+    datePublished: '2026-12-11',
+    dateModified: '2026-12-11',
+    tools: [
+      { path: '/', labelZh: "IP 深度体检", labelEn: "IP evidence check", descZh: '', descEn: '' },
+      { path: '/compare', labelZh: "多 IP 对比", labelEn: "Compare IPs", descZh: '', descEn: '' },
+      { path: '/platforms', labelZh: "平台场景参考", labelEn: "Platform checks", descZh: '', descEn: '' },
+      { path: '/scoring', labelZh: "评分规则", labelEn: "Scoring rules", descZh: '', descEn: '' },
+    ],
+    relatedSlugs: ["ip-purity","residential-ip-check","claude-environment-check"],
+    faq: [
+      {
+        questionZh: "机房 IP 就是代理 IP 吗？",
+        answerZh: "机房描述网络用途，代理是单独的使用信号。云主机和住宅连接都需要看具体证据。",
+        questionEn: "Is a datacenter IP a proxy?",
+        answerEn: "Datacenter describes network use. A proxy is a separate signal. Check the evidence for each connection.",
+      },
+      {
+        questionZh: "原生 IP 就是住宅 IP 吗？",
+        answerZh: "原生归属核对注册与定位国家。住宅是由 ASN、登记和独立来源支持的网络类型。",
+        questionEn: "Is every native IP residential?",
+        answerEn: "Native origin concerns registered and geolocated countries. Residential classification uses ASN, registry and independent type evidence.",
+      },
+    ],
+  },
+  {
+    slug: 'claude-environment-check',
+    category: 'ai',
+    titleZh: "Claude 环境自查：时区、语言、字体和出口 IP",
+    titleEn: "Claude Environment Check: Time Zone, Language, Fonts and IP",
+    shortLabelZh: "Claude 环境自查",
+    shortLabelEn: "Claude Environment Check",
+    descZh: "了解 Claude 体检的浏览器与出口信号，核对真实设备配置及 Anthropic 服务政策。",
+    descEn: "Review the browser and egress signals in the Claude check and understand Anthropic’s eligibility and policy requirements.",
+    keywordsZh: "Claude环境自查,时区,浏览器语言,字体,出口IP",
+    keywordsEn: "Claude environment check, time zone, browser language, fonts, egress IP",
+    readMin: 3,
+    datePublished: '2026-12-11',
+    dateModified: '2026-12-11',
+    tools: [
+      { path: '/claude', labelZh: "Claude 环境体检", labelEn: "Claude environment check", descZh: '', descEn: '' },
+      { path: '/', labelZh: "IP 深度体检", labelEn: "IP evidence check", descZh: '', descEn: '' },
+      { path: '/platforms', labelZh: "平台场景参考", labelEn: "Platform checks", descZh: '', descEn: '' },
+    ],
+    relatedSlugs: ["ip-purity","residential-ip-check","datacenter-vs-residential"],
+    faq: [
+      {
+        questionZh: "环境分与 IP 纯净度有什么区别？",
+        answerZh: "环境分按 10 项浏览器信号加权。网络风险分是 100 减去 JudgeIP 的 IP 纯净度分。",
+        questionEn: "How does the environment score differ from IP purity?",
+        answerEn: "The environment score weights ten browser signals. The network risk score is 100 minus JudgeIP’s IP purity score.",
+      },
+      {
+        questionZh: "体检能确认账号合规吗？",
+        answerZh: "本检测用于环境自查和教育参考。请遵守 Anthropic 的使用条款及地区政策，账号状态以官方通知为准。",
+        questionEn: "Can this check confirm eligibility?",
+        answerEn: "Use this check for self-audit and education. Follow Anthropic’s terms and regional policies, and refer to its official notices for account status.",
+      },
+    ],
+  },
   {
     slug: 'residential-vs-hosting',
     category: 'ip',

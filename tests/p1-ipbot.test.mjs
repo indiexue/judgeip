@@ -239,8 +239,8 @@ test('P1 wiring: /mtr route, sitemap, layout nav/cmdk, and SPA persistent JS', (
   assert.match(layout, /data-cmdk-open/);
   assert.match(layout, /related:[\s\S]*'\/mtr'/);
   assert.match(spa, /'\/assets\/js\/cmdk\.js':\s*true/);
-  // /mtr route stays live (zero 404s) while excluded from the focused sitemap and /tools directory
-  assert.doesNotMatch(sitemap, /'\/mtr'/);
+  // The sitemap includes the public route even when the curated tools directory omits it.
+  assert.match(sitemap, /'\/mtr'/);
   assert.doesNotMatch(toolsZh, /href="\/mtr"/);
   assert.doesNotMatch(toolsEn, /href="\/en\/mtr"/);
 });

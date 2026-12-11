@@ -444,8 +444,8 @@ test('P2 wiring, Cmd+K entries, cross-links, zero inline styles, and zero CJK in
     assert.ok(fs.existsSync(path.join(ROOT, `public/assets/js/${slug}.js`)), `missing js ${slug}`);
 
     assert.match(layout, new RegExp(`'${r}'`), `layout missing ${r}`);
-    // Legacy utility pages stay live (zero 404s) while excluded from focused sitemap and /tools
-    assert.doesNotMatch(sitemap, new RegExp(`'${r}'`), `sitemap should exclude non-core ${r}`);
+    // Public utility pages stay discoverable even when the curated tools directory omits them.
+    assert.match(sitemap, new RegExp(`'${r}'`), `sitemap should include ${r}`);
     assert.doesNotMatch(toolsZh, new RegExp(`href="${r}"`), `zh tools should exclude non-core ${r}`);
     assert.doesNotMatch(toolsEn, new RegExp(`href="/en${r}"`), `en tools should exclude non-core ${r}`);
 

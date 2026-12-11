@@ -61,7 +61,7 @@ const CORE_ENTRIES: SitemapEntry[] = [
   { path: '/t/reddit-ip', changefreq: 'weekly', priority: '0.8' },
   { path: '/t/x-ip', changefreq: 'weekly', priority: '0.8' },
 
-  // 泄漏排查 / 核验工具页（移除偏离主线的杂项与已合并的 /batch）
+  // 泄漏排查 / 核验工具页
   { path: '/compare', changefreq: 'weekly', priority: '0.8' },
   { path: '/egress', changefreq: 'weekly', priority: '0.8' },
   { path: '/webrtc', changefreq: 'weekly', priority: '0.8' },
@@ -73,6 +73,17 @@ const CORE_ENTRIES: SitemapEntry[] = [
   { path: '/fingerprint', changefreq: 'weekly', priority: '0.8' },
   { path: '/card', changefreq: 'weekly', priority: '0.7' },
   { path: '/tools', changefreq: 'weekly', priority: '0.8' },
+  { path: '/cdn', changefreq: 'monthly', priority: '0.6' },
+  { path: '/cloudflare', changefreq: 'monthly', priority: '0.6' },
+  { path: '/connectivity', changefreq: 'monthly', priority: '0.6' },
+  { path: '/dns-check', changefreq: 'monthly', priority: '0.6' },
+  { path: '/dns-tools', changefreq: 'monthly', priority: '0.6' },
+  { path: '/mtr', changefreq: 'monthly', priority: '0.6' },
+  { path: '/ping', changefreq: 'monthly', priority: '0.6' },
+  { path: '/pricing', changefreq: 'weekly', priority: '0.6' },
+  { path: '/speedtest', changefreq: 'monthly', priority: '0.6' },
+  { path: '/split', changefreq: 'monthly', priority: '0.6' },
+  { path: '/video-check', changefreq: 'monthly', priority: '0.6' },
 
   // 方法论 / 数据源 / API / 状态
   { path: '/scoring', changefreq: 'monthly', priority: '0.8' },

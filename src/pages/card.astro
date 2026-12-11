@@ -64,6 +64,8 @@ const maskedPrefixText = info.bgpPrefix && info.bgpPrefix !== '—'
   title={t('IP 验货单与分享卡片 · JudgeIP', 'Verifiable IP Audit Receipt & Card · JudgeIP')}
   description={t('生成可核验的 JudgeIP 验货单：真假家宽、原生归属、/24 邻居黑底与场景建议一图看清，支持脱敏导出 PNG 与群聊转发。', 'Generate a verifiable JudgeIP Audit Receipt covering residential authenticity, native origin, /24 neighbor reputation and use-case advice, with one-click PNG export and IP masking.')}
   canonicalPath="/card"
+  includeWebApp
+  socialImage={{ path: '/og-card.png', width: 1200, height: 630, alt: t('JudgeIP 验货单预览，显示网络类型、归属和信誉栏目', 'JudgeIP audit receipt preview with network type, origin and reputation fields') }}
   bodyClass="page-card"
   currentLabel={t('IP 验货单', 'Audit Receipt')}
   activeNav="/card"
@@ -71,6 +73,7 @@ const maskedPrefixText = info.bgpPrefix && info.bgpPrefix !== '—'
   <section class="hero">
     <h1 class="hero__title">{t('IP 验货单', 'IP Audit Receipt')}</h1>
     <p class="hero__lede">{t('把核心归属、风控与可用性结论收进一张卡片，方便留档、脱敏截图或发给别人复核。', 'A single-card snapshot of an IP’s origin, reputation and verdict—ready to mask, export as PNG, or share for verification.')}</p>
+    <p><a href={href('/guides/residential-ip-check')}>{t('住宅 IP 验货指南', 'Residential IP verification guide')}</a></p>
   </section>
 
   <form class="query" method="get" action={href('/card')} novalidate>

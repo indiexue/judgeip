@@ -25,6 +25,7 @@ const pending = t('待查询', 'Pending');
     `Enter up to ${COMPARE_MAX} IPs and compare overall score, network type, native IP, proxy flags, blocklists and open ports side by side, with the points added or deducted for each item.`,
   )}
   canonicalPath="/compare"
+  includeWebApp
   bodyClass="page-compare"
   currentLabel={t('多 IP 对比', 'Compare IPs')}
   activeNav="/compare"
@@ -38,6 +39,7 @@ const pending = t('待查询', 'Pending');
         `Up to ${COMPARE_MAX} IPs at a time, side by side: score, properties and the points added or deducted for each item.`,
       )}
     </p>
+    <p><a href={href('/guides/datacenter-vs-residential')}>{t('机房与住宅 IP 的区别', 'Datacenter vs residential IPs')}</a></p>
   </section>
 
   <form class="query" method="get" action={href('/compare')} role="search">

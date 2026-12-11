@@ -10,6 +10,10 @@ Allow: /api/stats
 Allow: /api/status
 Allow: /llms.txt
 Allow: /en/llms.txt
+Allow: /openapi.json
+Allow: /apis.json
+Allow: /api-docs
+Allow: /en/api-docs
 Allow: /scoring.md
 Allow: /en/scoring.md
 Allow: /data.md
