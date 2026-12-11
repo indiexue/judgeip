@@ -3,7 +3,7 @@
   "name": "io.github.indiexue/judgeip",
   "title": "JudgeIP — IP purity & risk scoring",
   "description": "Multi-source IP purity check: score, proxy/VPN detection, blocklists and network type for any IP.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://judgeip.com",
   "repository": {
     "url": "https://github.com/indiexue/judgeip",
@@ -13,6 +13,22 @@
     {
       "type": "streamable-http",
       "url": "https://judgeip.com/mcp"
+    }
+  ],
+  "icons": [
+    {
+      "src": "https://judgeip.com/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    },
+    {
+      "src": "https://judgeip.com/icon-192.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "192x192"
+      ]
     }
   ]
 }
