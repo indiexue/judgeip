@@ -2,6 +2,7 @@
 import IpcxLayout from '../../layouts/IpcxLayout.astro';
 import { getAsnPageData } from '../../lib/asn-profile';
 import { asnCopy } from '../../lib/asn-copy';
+import { countryProfile } from '../../lib/countries';
 import { getLang, localePath, type Lang } from '../../lib/i18n';
 import { KNOWN_ASN_PROFILES, type UsageType } from '../../lib/asn-intelligence';
 
@@ -10,7 +11,7 @@ const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
 const href = (path: string) => localePath(path, lang);
 
-const raw = Astro.params.asn || '';
+const raw = Astro.params.asn || Astro.url.pathname.match(/\/asn\/([^/]+)\/?$/)?.[1] || '';
 const asnNum = Number(raw.replace(/^as/i, ''));
 if (!Number.isInteger(asnNum) || asnNum < 1 || asnNum > 4294967295 || String(asnNum) !== raw.replace(/^as/i, '')) {
   return Astro.redirect(href('/asn'));
@@ -33,14 +34,15 @@ const TYPE_LABEL: Record<UsageType, [string, string]> = {
   reserved: ['保留地址', 'Reserved'],
 };
 const typeLabel = t(...TYPE_LABEL[data.type]);
+const country = countryProfile(data.registeredCountry);
 
 const title = t(
-  `AS${data.asn} ${data.displayName} — 网络类型、IP 风险画像与场景适配 · JudgeIP`,
-  `AS${data.asn} ${data.displayName} — network type, IP risk profile & scene fit · JudgeIP`,
+  `AS${data.asn} ${data.displayName}：ASN 与 IP 信誉查询 · JudgeIP`,
+  `AS${data.asn} ${data.displayName} | ASN and IP Reputation · JudgeIP`,
 );
 const description = t(
-  `AS${data.asn}（${data.displayName}）是${typeLabel}网络。查看它的注册信息、BGP 宣告、本站实测评分分布，以及它的 IP 在跨境电商、支付、AI 服务等场景下的适用性分析。`,
-  `AS${data.asn} (${data.displayName}) is a ${typeLabel} network. Registration, BGP announcements, live score distribution from this site, and how its IPs fit commerce, payment, AI and streaming scenarios.`,
+  `免费查询 AS${data.asn}（${data.displayName}）的${typeLabel}类型、登记与 BGP 宣告。样本充足时查看 JudgeIP 实测评分分布。`,
+  `Look up network type (${typeLabel}), registration and BGP announcements for AS${data.asn} (${data.displayName}) for free. Score distributions appear when enough observations are available.`,
 );
 
 // 同类型相邻 ASN 推荐（优先 curated 档案库内同类型）
@@ -83,6 +85,7 @@ const asnLd = [
   )}
   ogType="article"
   canonicalPath={`/asn/${data.asn}`}
+  noindex={!data.profile}
   bodyClass="page-asn"
   currentLabel={`AS${data.asn}`}
   activeNav="/asn"
@@ -101,6 +104,9 @@ const asnLd = [
   </section>
 
   <article class="prose prose--page asn-page">
+    <p>{country && <><a href={href('/country/' + country.code.toLowerCase())}>{t(country.zh + ' IP 质量与 ASN', country.en + ' IP quality and ASNs')}</a> · </>}
+      <a href={href('/')}>{t('查询单个 IP', 'Check an IP')}</a> ·
+      <a href={href('/compare')}>{t('对比多个 IP', 'Compare IPs')}</a></p>
 
     <!-- ============ 实时数据区：差异化核心 ============ -->
     <section class="asn-live">

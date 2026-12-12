@@ -1,14 +1,16 @@
 ---
 import IpcxLayout from '../layouts/IpcxLayout.astro';
 import { COMPARE_FIELDS, COMPARE_MAX, parseCompareList } from '../lib/compare';
-import { getLang, localePath } from '../lib/i18n';
+import { getLang, getSiteLang, localePath } from '../lib/i18n';
+import { hasAsianLocales } from '../lib/seo-locales';
 import { extractVisitorIp } from '../lib/ip-utils';
 import { SCORE_BASE, SCORE_MAX, SCORE_MIN, SCORE_RULES } from '../lib/score-rules';
 
 const lang = getLang(Astro.locals);
+const siteLang = getSiteLang(Astro.locals);
 const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
-const href = (path: string) => localePath(path, lang);
+const href = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang : lang);
 
 const { ips, invalid, dropped } = parseCompareList(Astro.url.searchParams.get('ips'));
 const visitorIp = extractVisitorIp(Astro.request);
@@ -19,7 +21,7 @@ const pending = t('待查询', 'Pending');
 ---
 
 <IpcxLayout
-  title={t('多 IP 对比 - 并排比较几个 IP 的评分和属性 - JudgeIP', 'Compare IPs - Scores and Properties of Several IPs Side by Side - JudgeIP')}
+  title={t('免费多 IP 对比：纯净度、代理和信誉 · JudgeIP', 'Free IP Comparison: Reputation, Network Type and Proxy Flags · JudgeIP')}
   description={t(
     `一次输入最多 ${COMPARE_MAX} 个 IP，并排对比综合评分、网络类型、原生 IP、代理标记、黑名单、开放端口，以及每一项的加减分。`,
     `Enter up to ${COMPARE_MAX} IPs and compare overall score, network type, native IP, proxy flags, blocklists and open ports side by side, with the points added or deducted for each item.`,
@@ -40,6 +42,7 @@ const pending = t('待查询', 'Pending');
       )}
     </p>
     <p><a href={href('/guides/datacenter-vs-residential')}>{t('机房与住宅 IP 的区别', 'Datacenter vs residential IPs')}</a></p>
+    <p><a href={href('/guides/judgeip-vs-ipinfo')}>JudgeIP vs IPinfo</a> · <a href={href('/guides/judgeip-vs-ipqualityscore')}>JudgeIP vs IPQualityScore</a></p>
   </section>
 
   <form class="query" method="get" action={href('/compare')} role="search">
@@ -60,7 +63,7 @@ const pending = t('待查询', 'Pending');
         spellcheck="false"
         aria-label={t(`要对比的 IP，最多 ${COMPARE_MAX} 个`, `IPs to compare, up to ${COMPARE_MAX}`)}
       />
-      <button class="query__submit" type="submit">{t('对比', 'Compare')}</button>
+      <button class="query__submit" type="submit">{siteLang === 'ja' ? '比較' : siteLang === 'ko' ? '비교' : t('对比', 'Compare')}</button>
     </div>
     {(invalid.length > 0 || dropped > 0) && (
       <p class="notice" role="alert">

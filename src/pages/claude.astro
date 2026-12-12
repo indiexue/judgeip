@@ -2,13 +2,20 @@
 import IpcxLayout from "../layouts/IpcxLayout.astro";
 import zhHtml from "../snippets/claude.html?raw";
 import enHtml from "../snippets/en/claude.html?raw";
-import { getLang, localePath, pick } from "../lib/i18n";
+import { getLang, getSiteLang, localePath, pick } from "../lib/i18n";
+import { asianPage } from '../lib/seo-translations';
 import { extractVisitorIp } from "../lib/ip-utils";
 
 const lang = getLang(Astro.locals);
+const siteLang = getSiteLang(Astro.locals);
 
 const visitorIp = extractVisitorIp(Astro.request);
-const html = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
+const localized = asianPage('/claude', siteLang);
+const toolHtml = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
+const html = localized ? toolHtml
+  .replace('>Claude environment check</h1>', `><span lang="${siteLang}">${localized.title}</span></h1>`)
+  .replace('>Start check</button>', `><span lang="${siteLang}">${siteLang === 'ja' ? '検査開始' : '검사 시작'}</span></button>`)
+  : toolHtml;
 ---
 
 <IpcxLayout
@@ -28,5 +35,5 @@ const html = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
   extraJs={["/assets/js/probe.js", "/assets/js/history.js", "/assets/js/claude.js"]}
 >
   <Fragment set:html={html} />
-  <p><a href={localePath('/guides/claude-environment-check', lang)}>{pick(lang, 'Claude 环境自查指南', 'Claude environment check guide')}</a></p>
+  <p><a href={localePath('/guides/claude-environment-check', siteLang)}>{siteLang === 'ja' ? 'Claude 環境の自己点検' : siteLang === 'ko' ? 'Claude 환경 자가 점검' : pick(lang, 'Claude 环境自查指南', 'Claude environment check guide')}</a></p>
 </IpcxLayout>

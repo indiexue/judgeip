@@ -3,6 +3,6 @@
 declare namespace App {
   interface Locals {
     cfContext?: ExecutionContext;
-    lang?: 'zh' | 'en';
+    lang?: import('./lib/i18n').SiteLang;
   }
 }

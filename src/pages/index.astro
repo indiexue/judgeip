@@ -4,10 +4,11 @@ import IpcxHomeContent from '../components/IpcxHomeContent.astro';
 import { extractVisitorIp, parseIp } from '../lib/ip-utils';
 import { lookupIpBasic } from '../lib/ipcx-lookup';
 import { localizeLookup } from '../lib/lookup-en';
-import { getLang, localePath, pick } from '../lib/i18n';
+import { getLang, getSiteLang, localePath, pick } from '../lib/i18n';
 import { HOME_FAQS, buildFaqLd } from '../lib/home-faq';
 
 const lang = getLang(Astro.locals);
+const siteLang = getSiteLang(Astro.locals);
 
 const visitorIp = extractVisitorIp(Astro.request);
 const cfMeta = (Astro.request as Request & { cf?: Record<string, unknown> }).cf || null;
@@ -46,12 +47,12 @@ const awaitingV4 = isSelf && (info.version === 6 || info.isBogon);
 const title = pick(
   lang,
   'JudgeIP · 本机 IP 查询与纯净度检测：原生/住宅 IP、多库定位、ASN 与风险证据',
-  'JudgeIP · What Is My IP & IP Reputation Lookup: Native/Residential, GeoIP, ASN & Risk Evidence',
+  'Free IP Reputation Check and IP Lookup · JudgeIP',
 );
 const description = pick(
   lang,
   '免费实时查看本机或任意 IP 的归属地、多库定位、ISP/ASN、住宅与原生属性、代理/VPN 标记、黑名单与开放端口，每项评分扣分附原始数据来源。',
-  'Check the location, multi-source GeoIP, ISP/ASN, residential and native IP status, proxy/VPN flags, blocklists and open ports of your IP or any IP, with raw source evidence behind every score.',
+  'Look up any IP for free. Compare GeoIP, ISP and ASN, residential status, VPN flags and blocklists, with source evidence for each deduction.',
 );
 const keywords = pick(
   lang,
@@ -62,7 +63,7 @@ const homeUrl = lang === 'en' ? 'https://judgeip.com/en' : 'https://judgeip.com/
 const appFeatures = lang === 'en'
   ? [
       'Real-time IPv4 & IPv6 geolocation across multiple databases',
-      'Transparent 0-100 IP reputation score with itemized source evidence',
+      'Transparent 5–99 IP reputation score with itemized source evidence',
       'Native vs broadcast (geo-announced) IP verification via RIR RDAP',
       'Residential, mobile, business, datacenter & commercial VPN ASN classification',
       'DNSBL blocklist, Shodan open ports, WebRTC & DNS leak diagnostics',
@@ -71,14 +72,14 @@ const appFeatures = lang === 'en'
     ]
   : [
       '实时 IPv4 / IPv6 多库归属地交叉定位',
-      '公开透明的 0–100 IP 纯净度评分与逐项扣分证据',
+      '公开透明的 5–99 IP 纯净度评分与逐项扣分证据',
       '基于 RIR RDAP 与 GeoIP 共识的原生 IP / 广播 IP 识别',
       '240+ 精选 ASN 画像：住宅宽带、移动蜂窝、云机房与商业 VPN 分类',
       'DNSBL 黑名单、Shodan 开放端口、WebRTC 与 DNS 泄漏体检',
       'Claude、ChatGPT、Codex 与 Gemini 专项出口与风控信号检测',
       '免密钥终端 curl 文本报告、JSON API 与 MCP 服务',
     ];
-const homeExtraLd = isSelf ? [buildFaqLd(HOME_FAQS, lang, homeUrl)] : [];
+const homeExtraLd = isSelf && siteLang === lang ? [buildFaqLd(HOME_FAQS, lang, homeUrl)] : [];
 ---
 
 <IpcxLayout
@@ -95,6 +96,13 @@ const homeExtraLd = isSelf ? [buildFaqLd(HOME_FAQS, lang, homeUrl)] : [];
   extraJs={isSelf ? ['/assets/js/probe.js', '/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/home-live.js', '/assets/js/homenet.js'] : ['/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/home-live.js']}
 >
   <IpcxHomeContent info={info} isSelf={isSelf} queryValue={rawQuery && !errorMsg ? info.ip : rawQuery} errorMsg={errorMsg} bootLoading={!info.isBogon || isSelf} resolvingIp={awaitingV4} />
-  <p><a href={localePath('/guides/ip-purity', lang)}>{pick(lang, '了解 IP 纯净度与扣分', 'Understand IP purity and deductions')}</a>
-    · <a href={localePath('/compare', lang)}>{pick(lang, '对比多个 IP', 'Compare IPs')}</a></p>
+  <section class="prose prose--page">
+    <h2>{pick(lang, 'IP 检测指南', 'IP lookup guides')}</h2>
+    <ul>
+      <li><a href={localePath('/guides', siteLang)}>{pick(lang, '浏览全部指南', 'Browse guides')}</a></li>
+      <li><a href={localePath('/guides/ip-purity', siteLang)}>{pick(lang, '了解 IP 纯净度与扣分', 'Understand IP purity and deductions')}</a></li>
+      <li><a href={localePath('/guides/proxy-vpn-detection', siteLang)}>{pick(lang, '如何判断代理和 VPN', 'How to identify proxies and VPNs')}</a></li>
+      <li><a href={localePath('/guides/ip-blacklist-check', siteLang)}>{pick(lang, '如何核对 IP 黑名单', 'How to check IP blocklists')}</a></li>
+    </ul>
+  </section>
 </IpcxLayout>

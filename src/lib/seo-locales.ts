@@ -1,0 +1,11 @@
+export const CORE_LOCALIZED_PATHS = ['/', '/claude', '/compare', '/platforms', '/api-docs', '/guides'];
+export const LOCALIZED_GUIDES = [
+  'ip-purity', 'residential-ip-check', 'datacenter-vs-residential', 'claude-environment-check',
+  'judgeip-vs-ipinfo', 'judgeip-vs-ipqualityscore', 'proxy-vpn-detection',
+  'tor-exit-node-check', 'ip-blacklist-check',
+];
+
+export function hasAsianLocales(path: string) {
+  return CORE_LOCALIZED_PATHS.includes(path) ||
+    (path.startsWith('/guides/') && LOCALIZED_GUIDES.includes(path.slice('/guides/'.length)));
+}

@@ -1,6 +1,7 @@
 ---
 import IpcxLayout from '../../layouts/IpcxLayout.astro';
 import { KNOWN_ASN_PROFILES, type AsnProfile } from '../../lib/asn-intelligence';
+import { COUNTRY_PROFILES } from '../../lib/countries';
 import { getLang, localePath, pick, type Lang } from '../../lib/i18n';
 
 const lang: Lang = getLang(Astro.locals);
@@ -263,4 +264,8 @@ const asnIndexLd = [
       <a href={href('/guides/native-vs-broadcast-ip')}>{t('原生 IP 与广播 IP 辨别指南', 'Native vs Broadcast IP Guide')}</a>
     </p>
   </article>
+  <section class="prose prose--page">
+    <h2>{t('按登记国家浏览', 'Browse by country of registration')}</h2>
+    <ul>{COUNTRY_PROFILES.map((country) => <li><a href={href('/country/' + country.code.toLowerCase())}>{t(country.zh, country.en)} ({country.networks.length})</a></li>)}</ul>
+  </section>
 </IpcxLayout>

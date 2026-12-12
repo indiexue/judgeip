@@ -1,7 +1,9 @@
 import type { APIRoute } from 'astro';
 import { KNOWN_ASN_PROFILES } from '../lib/asn-intelligence';
 import { GUIDES } from '../lib/guides';
+import { COUNTRY_PROFILES } from '../lib/countries';
 import { localePath } from '../lib/i18n';
+import { hasAsianLocales } from '../lib/seo-locales';
 
 interface SitemapEntry {
   path: string;
@@ -14,7 +16,7 @@ const GUIDE_ENTRIES: SitemapEntry[] = GUIDES.map((g) => ({
   path: `/guides/${g.slug}`,
   changefreq: 'monthly',
   priority: '0.8',
-  lastmod: g.dateModified || g.datePublished,
+  lastmod: g.summaryEn ? '2026-12-12' : g.dateModified || g.datePublished,
 }));
 
 // 所有精选高置信度 ASN 档案页（按 ASN 号升序），均具备静态档案 + BGP/RDAP 实时分析
@@ -31,20 +33,20 @@ const CURATED_ASN_ENTRIES: SitemapEntry[] = Object.keys(KNOWN_ASN_PROFILES)
 // 按内容定位分级权重，覆盖全站全部可收录页面（中英文双向 hreflang + x-default）
 const CORE_ENTRIES: SitemapEntry[] = [
   // 首页
-  { path: '/', changefreq: 'daily', priority: '1.0' },
+  { path: '/', changefreq: 'daily', priority: '1.0', lastmod: '2026-12-12' },
 
   // 核心体检 & AI 风控高价值着陆页
   { path: '/check', changefreq: 'daily', priority: '0.9' },
-  { path: '/claude', changefreq: 'daily', priority: '0.9' },
+  { path: '/claude', changefreq: 'daily', priority: '0.9', lastmod: '2026-12-12' },
   { path: '/ai', changefreq: 'daily', priority: '0.9' },
   { path: '/gpt', changefreq: 'daily', priority: '0.9' },
   { path: '/gemini', changefreq: 'daily', priority: '0.9' },
-  { path: '/platforms', changefreq: 'daily', priority: '0.9' },
+  { path: '/platforms', changefreq: 'daily', priority: '0.9', lastmod: '2026-12-12' },
   { path: '/native-ip', changefreq: 'weekly', priority: '0.9' },
   { path: '/residential-ip', changefreq: 'weekly', priority: '0.9' },
   { path: '/tiktok-ip', changefreq: 'weekly', priority: '0.9' },
   { path: '/t', changefreq: 'weekly', priority: '0.9' },
-  { path: '/guides', changefreq: 'weekly', priority: '0.9' },
+  { path: '/guides', changefreq: 'weekly', priority: '0.9', lastmod: '2026-12-12' },
 
   // 平台场景检测落地页 /t/*
   { path: '/t/chatgpt-ip', changefreq: 'weekly', priority: '0.8' },
@@ -62,7 +64,7 @@ const CORE_ENTRIES: SitemapEntry[] = [
   { path: '/t/x-ip', changefreq: 'weekly', priority: '0.8' },
 
   // 泄漏排查 / 核验工具页
-  { path: '/compare', changefreq: 'weekly', priority: '0.8' },
+  { path: '/compare', changefreq: 'weekly', priority: '0.8', lastmod: '2026-12-12' },
   { path: '/egress', changefreq: 'weekly', priority: '0.8' },
   { path: '/webrtc', changefreq: 'weekly', priority: '0.8' },
   { path: '/dnsleak', changefreq: 'weekly', priority: '0.8' },
@@ -89,7 +91,7 @@ const CORE_ENTRIES: SitemapEntry[] = [
   { path: '/scoring', changefreq: 'monthly', priority: '0.8' },
   { path: '/data', changefreq: 'monthly', priority: '0.8' },
   { path: '/data/sources', changefreq: 'daily', priority: '0.7' },
-  { path: '/api-docs', changefreq: 'monthly', priority: '0.8' },
+  { path: '/api-docs', changefreq: 'monthly', priority: '0.8', lastmod: '2026-12-12' },
   { path: '/status', changefreq: 'daily', priority: '0.6' },
 
   // 信任与法律页面
@@ -101,10 +103,13 @@ const CORE_ENTRIES: SitemapEntry[] = [
   // 专题指南 & 精选 ASN 目录
   ...GUIDE_ENTRIES,
   ...CURATED_ASN_ENTRIES,
+  ...COUNTRY_PROFILES.map(({ code }): SitemapEntry => ({
+    path: `/country/${code.toLowerCase()}`, changefreq: 'monthly', priority: '0.7', lastmod: '2026-12-12',
+  })),
 ];
 
 export const GET: APIRoute = async () => {
-  /* 每个页面中英文各一条，用 xhtml:link 互相标注 zh-CN / en / x-default；仅在具备真实编辑日期的指南页输出 lastmod */
+  /* 仅列出已有对应内容的语言版本及已知的编辑日期。 */
   const urls = CORE_ENTRIES.flatMap((entry) => {
     const zh = `https://judgeip.com${entry.path}`;
     const en = `https://judgeip.com${localePath(entry.path, 'en')}`;
@@ -112,10 +117,12 @@ export const GET: APIRoute = async () => {
     <xhtml:link rel="alternate" hreflang="zh-CN" href="${zh}"/>
     <xhtml:link rel="alternate" hreflang="en" href="${en}"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="${zh}"/>`;
+    const asian = hasAsianLocales(entry.path) ? (['ja', 'ko'] as const) : [];
+    const asianAlternates = asian.map((lang) => `\n    <xhtml:link rel="alternate" hreflang="${lang}" href="https://judgeip.com${localePath(entry.path, lang)}"/>`).join('');
     const lastmodTag = entry.lastmod ? `\n    <lastmod>${entry.lastmod}</lastmod>` : '';
-    return [zh, en].map(
+    return [zh, en, ...asian.map((lang) => `https://judgeip.com${localePath(entry.path, lang)}`)].map(
       (loc) => `  <url>
-    <loc>${loc}</loc>${alternates}${lastmodTag}
+    <loc>${loc}</loc>${alternates}${asianAlternates}${lastmodTag}
     <changefreq>${entry.changefreq}</changefreq>
     <priority>${entry.priority}</priority>
   </url>`

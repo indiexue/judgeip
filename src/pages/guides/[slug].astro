@@ -1,7 +1,9 @@
 ---
 import IpcxLayout from "../../layouts/IpcxLayout.astro";
 import { GUIDE_BY_SLUG, type GuideMeta } from "../../lib/guides";
-import { getLang, localePath, pick } from "../../lib/i18n";
+import { getLang, getSiteLang, languageTags, localePath, pick } from "../../lib/i18n";
+import { asianGuide } from '../../lib/seo-translations';
+import { hasAsianLocales } from '../../lib/seo-locales';
 
 import zhResidential from "../../snippets/guides/residential-vs-hosting.html?raw";
 import enResidential from "../../snippets/en/guides/residential-vs-hosting.html?raw";
@@ -31,7 +33,23 @@ import enDatacenter from "../../snippets/en/guides/datacenter-vs-residential.htm
 import zhClaudeEnv from "../../snippets/guides/claude-environment-check.html?raw";
 import enClaudeEnv from "../../snippets/en/guides/claude-environment-check.html?raw";
 
+import zhPack0 from '../../snippets/guides/judgeip-vs-ipinfo.html?raw';
+import enPack0 from '../../snippets/en/guides/judgeip-vs-ipinfo.html?raw';
+import zhPack1 from '../../snippets/guides/judgeip-vs-ipqualityscore.html?raw';
+import enPack1 from '../../snippets/en/guides/judgeip-vs-ipqualityscore.html?raw';
+import zhPack2 from '../../snippets/guides/proxy-vpn-detection.html?raw';
+import enPack2 from '../../snippets/en/guides/proxy-vpn-detection.html?raw';
+import zhPack3 from '../../snippets/guides/tor-exit-node-check.html?raw';
+import enPack3 from '../../snippets/en/guides/tor-exit-node-check.html?raw';
+import zhPack4 from '../../snippets/guides/ip-blacklist-check.html?raw';
+import enPack4 from '../../snippets/en/guides/ip-blacklist-check.html?raw';
+
 const CONTENT: Record<string, { zh: string; en: string }> = {
+  'judgeip-vs-ipinfo': { zh: zhPack0, en: enPack0 },
+  'judgeip-vs-ipqualityscore': { zh: zhPack1, en: enPack1 },
+  'proxy-vpn-detection': { zh: zhPack2, en: enPack2 },
+  'tor-exit-node-check': { zh: zhPack3, en: enPack3 },
+  'ip-blacklist-check': { zh: zhPack4, en: enPack4 },
   'ip-purity': { zh: zhPurity, en: enPurity },
   'residential-ip-check': { zh: zhResidentialCheck, en: enResidentialCheck },
   'datacenter-vs-residential': { zh: zhDatacenter, en: enDatacenter },
@@ -48,9 +66,10 @@ const CONTENT: Record<string, { zh: string; en: string }> = {
 };
 
 const lang = getLang(Astro.locals);
+const siteLang = getSiteLang(Astro.locals);
 const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
-const href = (path: string) => localePath(path, lang);
+const href = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang : lang);
 
 const slug = Astro.params.slug || Astro.url.pathname.match(/\/guides\/([^/]+)\/?$/)?.[1] || '';
 const meta = GUIDE_BY_SLUG[slug];
@@ -61,17 +80,21 @@ if (!meta || !body) {
 }
 
 const html = pick(lang, body.zh, body.en);
-const headline = t(meta.titleZh, meta.titleEn);
+const heroEnd = html.indexOf('</section>');
+const contentStart = heroEnd < 0 ? 0 : heroEnd + '</section>'.length;
+const translation = asianGuide(slug, siteLang);
+const headline = translation?.title ?? t(meta.titleZh, meta.titleEn);
 const title = `${headline} · JudgeIP`;
-const description = t(meta.descZh, meta.descEn);
-const faq = meta.faq?.map((item) => ({
+const description = translation?.summary ?? t(meta.descZh, meta.descEn);
+const summary = t(meta.summaryZh ?? meta.descZh, meta.summaryEn ?? meta.descEn);
+const faq = translation ? [{ question: translation.question, answer: translation.answer }] : meta.faq?.map((item) => ({
   question: t(item.questionZh, item.questionEn),
   answer: t(item.answerZh, item.answerEn),
 })) ?? [];
 const related = meta.relatedSlugs
   .map((s) => GUIDE_BY_SLUG[s])
   .filter((g): g is GuideMeta => Boolean(g));
-const guideUrl = en ? `https://judgeip.com/en/guides/${meta.slug}` : `https://judgeip.com/guides/${meta.slug}`;
+const guideUrl = `https://judgeip.com${href('/guides/' + meta.slug)}`;
 const guideBreadcrumbs = [
   { name: t('深度指南', 'Guides'), path: '/guides' },
   { name: t(meta.shortLabelZh, meta.shortLabelEn), path: `/guides/${meta.slug}` },
@@ -88,7 +111,7 @@ const guideLd = [
     publisher: { '@id': 'https://judgeip.com/#organization' },
     datePublished: meta.datePublished,
     dateModified: meta.dateModified,
-    inLanguage: en ? 'en' : 'zh-CN',
+    inLanguage: languageTags[siteLang],
   },
 ];
 const faqLd = faq.length ? [{
@@ -108,7 +131,7 @@ const faqLd = faq.length ? [{
   keywords={en ? meta.keywordsEn : meta.keywordsZh}
   ogType="article"
   canonicalPath={`/guides/${meta.slug}`}
-  markdownPath={`/guides/${meta.slug}.md`}
+  markdownPath={translation ? undefined : `/guides/${meta.slug}.md`}
   bodyClass="page-guide"
   currentLabel={t(meta.shortLabelZh, meta.shortLabelEn)}
   activeNav="/guides"
@@ -125,11 +148,26 @@ const faqLd = faq.length ? [{
     <span class="mono">{meta.datePublished}</span>
   </nav>
 
-  <Fragment set:html={html} />
+  {translation ? (
+    <>
+      <section class="hero"><h1 class="hero__title">{headline}</h1><p class="hero__lede">{translation.summary}</p></section>
+      <article class="prose prose--page"><p>{translation.body}</p>
+        <p><a href={href('/')}>{siteLang === 'ja' ? 'IPを調べる' : 'IP 조회'}</a> ·
+          <a href={href('/compare')}>{siteLang === 'ja' ? 'IPを比較' : 'IP 비교'}</a> ·
+          <a href={href(slug === 'claude-environment-check' ? '/claude' : '/api-docs')}>{slug === 'claude-environment-check' ? 'Claude' : 'API / MCP'}</a></p>
+      </article>
+    </>
+  ) : (
+    <>
+      <Fragment set:html={html.slice(0, contentStart)} />
+      <p class="prose prose--page guide-summary"><strong>{t('结论', 'TL;DR')}</strong> {summary}</p>
+      <Fragment set:html={html.slice(contentStart)} />
+    </>
+  )}
 
   {faq.length > 0 && (
     <section class="prose prose--page" aria-labelledby="guide-faq-title">
-      <h2 id="guide-faq-title">{t('常见问题', 'Frequently asked questions')}</h2>
+      <h2 id="guide-faq-title">{siteLang === 'ja' ? 'よくある質問' : siteLang === 'ko' ? '자주 묻는 질문' : t('常见问题', 'Frequently asked questions')}</h2>
       {faq.map(({ question, answer }) => <Fragment>
         <h3>{question}</h3>
         <p>{answer}</p>

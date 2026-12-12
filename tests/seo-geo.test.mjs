@@ -5,6 +5,7 @@ import path from 'node:path';
 import { loadTs } from './load-ts.mjs';
 import { GUIDES } from '../src/lib/guides.ts';
 import { KNOWN_ASN_PROFILES } from '../src/lib/asn-intelligence.ts';
+import { sitemapUrls, submitIndexNow } from '../scripts/indexnow.mjs';
 
 /* home-faq 经过 loadTs 动态加载：它内部用裸相对导入（'./score-rules'）引用常量，
    顶层静态 import 会在 registerHooks 生效前同步解析失败；loadTs 的重写才能补全 .ts 后缀。 */
@@ -25,6 +26,59 @@ import { SCORE_BASE, SCORE_MAX, SCORE_MIN } from '../src/lib/score-rules.ts';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const HAN = /\p{Script=Han}/u;
 
+test('IndexNow submits the sitemap URLs and publishes its key at keyLocation', async () => {
+  const { GET } = await import('../src/pages/sitemap.xml.ts');
+  const urls = sitemapUrls(await (await GET()).text());
+  assert.ok(urls.length > 600);
+  assert.throws(() => sitemapUrls('<loc>https://example.com/</loc>'));
+  let calls = 0;
+  await submitIndexNow(urls, async (url, options) => {
+    calls++;
+    assert.equal(url, 'https://api.indexnow.org/indexnow');
+    assert.equal(options.method, 'POST');
+    const { host, key, keyLocation, urlList } = JSON.parse(options.body);
+    assert.equal(host, 'judgeip.com');
+    assert.match(key, /^[0-9a-f]{32}$/);
+    assert.equal(keyLocation, `https://judgeip.com/${key}.txt`);
+    assert.equal(fs.readFileSync(path.join(ROOT, 'public', key + '.txt'), 'utf8').trim(), key);
+    assert.deepEqual(urlList, urls);
+    return new Response(null, { status: 202 });
+  });
+  assert.equal(calls, 1);
+});
+
+test('sitemap includes only supported locale and country combinations', async () => {
+  const { GET } = await import('../src/pages/sitemap.xml.ts');
+  const { countryProfile } = await import('../src/lib/countries.ts');
+  const { CORE_LOCALIZED_PATHS, LOCALIZED_GUIDES } = await import('../src/lib/seo-locales.ts');
+  const { asianPage, asianGuide } = await import('../src/lib/seo-translations.ts');
+  const { localePath, splitLocale } = await import('../src/lib/i18n.ts');
+  const xml = await (await GET()).text();
+  const urls = sitemapUrls(xml);
+  for (const locale of ['ja', 'ko']) {
+    for (const route of CORE_LOCALIZED_PATHS) {
+      const href = localePath(route, locale);
+      assert.deepEqual(splitLocale(href), { lang: locale, path: route });
+      assert.ok(asianPage(route, locale)?.description);
+      assert.ok(urls.includes('https://judgeip.com' + href));
+      assert.ok(xml.includes(`hreflang="${locale}" href="https://judgeip.com${href}"`));
+    }
+    for (const slug of LOCALIZED_GUIDES) {
+      assert.ok(asianGuide(slug, locale)?.answer);
+      assert.ok(urls.includes(`https://judgeip.com/${locale}/guides/${slug}`));
+    }
+    assert.ok(!urls.includes(`https://judgeip.com/${locale}/whois`));
+  }
+  for (const code of ['US', 'CN', 'JP', 'KR', 'DE', 'SG']) {
+    const country = countryProfile(code);
+    assert.ok(country.networks.length >= 3);
+    assert.ok(country.networks.every((network) => network.registeredCountry === code));
+    assert.ok(urls.includes(`https://judgeip.com/en/country/${code.toLowerCase()}`));
+  }
+  assert.equal(countryProfile('ZZ'), undefined);
+  assert.ok(GUIDES.every((guide) => guide.summaryZh && guide.summaryEn));
+});
+
 test('public API discovery assets are present, parseable and linked', () => {
   const read = (name) => fs.readFileSync(path.join(ROOT, 'public', name), 'utf8');
   const openapi = JSON.parse(read('openapi.json'));
@@ -33,6 +87,11 @@ test('public API discovery assets are present, parseable and linked', () => {
   assert.equal(openapi.openapi, '3.1.0');
   assert.deepEqual(openapi.security, []);
   assert.deepEqual(openapi.servers, [{ url: 'https://judgeip.com' }]);
+  for (const pathItem of Object.values(openapi.paths)) {
+    for (const operation of Object.values(pathItem)) {
+      assert.ok(operation.summary?.trim() && operation.description?.trim(), operation.operationId);
+    }
+  }
   const dir = path.join(ROOT, 'src/pages/api');
   const apiFiles = fs.readdirSync(dir, { recursive: true }).filter((file) => file.endsWith('.ts'));
   for (const file of apiFiles) {

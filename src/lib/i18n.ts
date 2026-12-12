@@ -6,16 +6,23 @@
 export type Lang = 'zh' | 'en';
 
 export const EN_PREFIX = '/en';
+export type SiteLang = Lang | 'ja' | 'ko';
+export const languageTags = { zh: 'zh-CN', en: 'en', ja: 'ja', ko: 'ko' } as const;
+export const languageNames = { zh: '中文', en: 'English', ja: '日本語', ko: '한국어' } as const;
+
+export function getSiteLang(locals: App.Locals | undefined): SiteLang {
+  return locals?.lang ?? 'zh';
+}
 
 export function getLang(locals: App.Locals | undefined): Lang {
-  return locals?.lang === 'en' ? 'en' : 'zh';
+  return getSiteLang(locals) === 'zh' ? 'zh' : 'en';
 }
 
 /** 站内路径加上当前语言的前缀：localePath('/ai', 'en') → '/en/ai'，localePath('/', 'en') → '/en' */
-export function localePath(path: string, lang: Lang): string {
-  if (lang !== 'en') return path;
-  if (path === '/' || path === '') return EN_PREFIX;
-  return EN_PREFIX + (path.startsWith('/') ? path : `/${path}`);
+export function localePath(path: string, lang: SiteLang): string {
+  if (lang === 'zh') return path;
+  if (path === '/' || path === '') return `/${lang}`;
+  return `/${lang}` + (path.startsWith('/') ? path : `/${path}`);
 }
 
 /** 按语言二选一，给页面里零散的短文案用 */
@@ -24,8 +31,8 @@ export function pick<T>(lang: Lang, zh: T, en: T): T {
 }
 
 /** /en/xxx → { lang: 'en', path: '/xxx' }；其余原样返回中文 */
-export function splitLocale(pathname: string): { lang: Lang; path: string } {
-  if (pathname === EN_PREFIX || pathname === `${EN_PREFIX}/`) return { lang: 'en', path: '/' };
-  if (pathname.startsWith(`${EN_PREFIX}/`)) return { lang: 'en', path: pathname.slice(EN_PREFIX.length) };
+export function splitLocale(pathname: string): { lang: SiteLang; path: string } {
+  const locale = /^\/(en|ja|ko)(?=\/|$)/.exec(pathname)?.[1] as Exclude<SiteLang, 'zh'> | undefined;
+  if (locale) return { lang: locale, path: pathname.slice(locale.length + 1) || '/' };
   return { lang: 'zh', path: pathname };
 }

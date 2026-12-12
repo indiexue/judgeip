@@ -1,0 +1,63 @@
+---
+import IpcxLayout from '../../layouts/IpcxLayout.astro';
+import { countryProfile } from '../../lib/countries';
+import { getLang, localePath, pick } from '../../lib/i18n';
+
+const lang = getLang(Astro.locals);
+const t = (zh: string, en: string) => pick(lang, zh, en);
+const href = (path: string) => localePath(path, lang);
+const code = Astro.params.code ?? Astro.url.pathname.match(/\/country\/([^/]+)\/?$/)?.[1] ?? '';
+const profile = countryProfile(code);
+if (!profile) return new Response('Country profile not found', { status: 404 });
+const path = '/country/' + profile.code.toLowerCase();
+if (code !== code.toLowerCase()) return Astro.redirect(href(path), 301);
+
+const name = t(profile.zh, profile.en);
+const title = t(`${name} IP 质量与 ASN 查询 · JudgeIP`, `${name} IP Quality and ASN Lookup · JudgeIP`);
+const description = t(
+  `核对登记在${name}的 ${profile.networks.length} 个精选自治系统，查看网络类别，并使用免费工具检测具体 IP 的定位和信誉。`,
+  `Browse ${profile.networks.length} curated networks registered in ${name}, then use free tools to check location and reputation for an individual IP.`,
+);
+const labels = {
+  residential: t('住宅宽带', 'Residential broadband'),
+  mobile: t('移动网络', 'Mobile'),
+  hosting: t('托管与云服务', 'Hosting and cloud'),
+  business: t('企业网络', 'Business'),
+  education: t('教育网络', 'Education'),
+  cdn: 'CDN',
+  reserved: t('保留地址', 'Reserved'),
+};
+const groups = Object.entries(labels).flatMap(([type, label]) => {
+  const networks = profile.networks.filter((network) => network.type === type);
+  return networks.length ? [{ label, networks }] : [];
+});
+---
+
+<IpcxLayout title={title} description={description} canonicalPath={path}
+  currentLabel={name} activeNav="/asn" bodyClass="page-guide" extraCss={['/assets/css/guides.css']}>
+  <section class="hero">
+    <h1 class="hero__title">{t(`${name} IP 质量与 ASN`, `${name} IP Quality and ASNs`)}</h1>
+    <p class="hero__lede">{description}</p>
+  </section>
+  <article class="prose prose--page">
+    <h2>{t('如何解读这些数据', 'How to read this sample')}</h2>
+    <p>{t(
+      '名单来自 JudgeIP 的精选 ASN 档案，按登记国和网络用途分组。它不代表当地网络的市场份额、地址数量或平均纯净度。',
+      'The sample comes from JudgeIP’s curated ASN catalog and is grouped by country of registration and network use. It does not measure market share, address volume or nationwide IP purity.',
+    )}</p>
+    <p>{t(
+      '登记国与实际出口可能不同。先核对地址的定位分歧和运营商，再查看信誉、代理及覆盖情况。',
+      'Registration and observed egress can differ. Check location disagreement and the operator before reading reputation, proxy and coverage evidence.',
+    )}</p>
+    <p><a href={href('/')}>{t('检测 IP 与定位', 'Check IP and geolocation')}</a> ·
+      <a href={href('/compare')}>{t('比较多个 IP', 'Compare IPs')}</a> ·
+      <a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a></p>
+    <h2>{t('精选 ASN', 'Curated ASNs')}</h2>
+    {groups.map(({ label, networks }) => (
+      <section>
+        <h3>{label} ({networks.length})</h3>
+        <ul>{networks.map(({ asn, name }) => <li><a href={href('/asn/' + asn)}>AS{asn} · {name}</a></li>)}</ul>
+      </section>
+    ))}
+  </article>
+</IpcxLayout>

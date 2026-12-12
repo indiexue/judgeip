@@ -18,6 +18,8 @@ export interface GuideMeta {
   descZh: string;
   descEn: string;
   readMin: number;
+  summaryZh?: string;
+  summaryEn?: string;
   keywordsZh?: string;
   keywordsEn?: string;
   faq?: { questionZh: string; questionEn: string; answerZh: string; answerEn: string }[];
@@ -37,7 +39,84 @@ export const GUIDE_CATEGORIES: Array<{ key: 'all' | GuideCategory; zh: string; e
 
 export const GUIDES: GuideMeta[] = [
   {
+    slug: 'judgeip-vs-ipinfo',
+    category: 'ip',
+    titleZh: "JudgeIP 与 IPinfo 对比", titleEn: "JudgeIP vs IPinfo",
+    shortLabelZh: "JudgeIP 与 IPinfo 对比", shortLabelEn: "JudgeIP vs IPinfo",
+    descZh: "按定位、免费用量、IP 纯净度及 MCP 选择工具。", descEn: "Compare geolocation, free access, explainable IP purity and MCP.",
+    summaryZh: "IPinfo 提供 IP 定位、ASN 和分套餐的数据。JudgeIP 汇总多个来源并展示评分证据。", summaryEn: "IPinfo offers geolocation, ASN and plan-dependent data. JudgeIP combines sources and exposes the evidence behind its score.",
+    readMin: 3, datePublished: '2026-12-12', dateModified: '2026-12-12',
+    tools: [
+      { path: '/', labelZh: '检测 IP', labelEn: 'Check an IP', descZh: '', descEn: '' },
+      { path: '/compare', labelZh: '对比报告', labelEn: 'Compare reports', descZh: '', descEn: '' },
+    ],
+    relatedSlugs: ['ip-purity', 'residential-ip-check'],
+    faq: [{ questionZh: "能直接比较两者的分数吗？", answerZh: "JudgeIP 的纯净度是本站规则分，请以各产品的指标定义为准。", questionEn: "Can I compare the scores directly?", answerEn: "JudgeIP purity is its own rule-based score. Compare metric definitions before comparing values." }],
+  },
+  {
+    slug: 'judgeip-vs-ipqualityscore',
+    category: 'ip',
+    titleZh: "JudgeIP 与 IPQualityScore 对比", titleEn: "JudgeIP vs IPQualityScore",
+    shortLabelZh: "JudgeIP 与 IPQualityScore 对比", shortLabelEn: "JudgeIP vs IPQualityScore",
+    descZh: "比较定位、免费用量、风险分含义和 MCP 接入。", descEn: "Compare location fields, free access, risk scores and MCP.",
+    summaryZh: "IPQualityScore 的 Proxy Detection API 面向风险筛查。JudgeIP 提供可逐项解释的 IP 纯净度规则分。", summaryEn: "IPQualityScore’s Proxy Detection API is designed for risk screening. JudgeIP provides an explainable IP purity score.",
+    readMin: 3, datePublished: '2026-12-12', dateModified: '2026-12-12',
+    tools: [
+      { path: '/', labelZh: '检测 IP', labelEn: 'Check an IP', descZh: '', descEn: '' },
+      { path: '/compare', labelZh: '对比报告', labelEn: 'Compare reports', descZh: '', descEn: '' },
+    ],
+    relatedSlugs: ['ip-purity', 'residential-ip-check'],
+    faq: [{ questionZh: "哪个适合排查结果分歧？", answerZh: "在 JudgeIP 展开评分证据和来源分歧，按字段核对不同服务的定义和数据时间。", questionEn: "What helps explain a disagreement?", answerEn: "Open JudgeIP’s evidence and compare field definitions and observation dates across providers." }],
+  },
+  {
+    slug: 'proxy-vpn-detection',
+    category: 'ip',
+    titleZh: "代理与 VPN IP 怎么检测？", titleEn: "How to Detect Proxy and VPN IPs",
+    shortLabelZh: "代理与 VPN IP 怎么检测？", shortLabelEn: "How to Detect Proxy and VPN IPs",
+    descZh: "了解代理归属、开放端口和独立来源的证据与局限。", descEn: "Understand proxy flags, port evidence and coverage limits.",
+    summaryZh: "JudgeIP 综合上游标记、已知网络范围和端口等信号。数据缺失时结果可能未知。", summaryEn: "JudgeIP combines upstream flags, known ranges and port evidence. Missing coverage can leave a result unknown.",
+    readMin: 3, datePublished: '2026-12-12', dateModified: '2026-12-12',
+    tools: [
+      { path: '/', labelZh: '检测 IP', labelEn: 'Check an IP', descZh: '', descEn: '' },
+      { path: '/compare', labelZh: '对比报告', labelEn: 'Compare reports', descZh: '', descEn: '' },
+    ],
+    relatedSlugs: ['ip-purity', 'residential-ip-check'],
+    faq: [{ questionZh: "没标记就一定没有代理吗？", answerZh: "仅代表可用来源没有给出足够证据。未知项要保留为未知。", questionEn: "Does a missing flag rule out a proxy?", answerEn: "Available sources may lack evidence or coverage. Keep unknown results separate from observed negatives." }],
+  },
+  {
+    slug: 'tor-exit-node-check',
+    category: 'ip',
+    titleZh: "Tor 出口节点怎么查询？", titleEn: "How to Check a Tor Exit IP",
+    shortLabelZh: "Tor 出口节点怎么查询？", shortLabelEn: "How to Check a Tor Exit IP",
+    descZh: "从报告的 Tor 标记和证据判断出口地址。", descEn: "Read Tor flags and supporting evidence for an exit IP.",
+    summaryZh: "JudgeIP 在报告中标注上游确认的 Tor 信号。结果取决于地址、时点和来源覆盖。", summaryEn: "JudgeIP displays Tor signals reported by its sources. The result depends on the address, time and coverage.",
+    readMin: 3, datePublished: '2026-12-12', dateModified: '2026-12-12',
+    tools: [
+      { path: '/', labelZh: '检测 IP', labelEn: 'Check an IP', descZh: '', descEn: '' },
+      { path: '/compare', labelZh: '对比报告', labelEn: 'Compare reports', descZh: '', descEn: '' },
+    ],
+    relatedSlugs: ['ip-purity', 'residential-ip-check'],
+    faq: [{ questionZh: "Tor 标记等于黑名单命中吗？", answerZh: "Tor 是代理维度的信号。信誉或黑名单命中看对应的独立分项。", questionEn: "Is a Tor flag a blocklist hit?", answerEn: "Tor is a proxy signal. Review the separate reputation factor for blocklist findings." }],
+  },
+  {
+    slug: 'ip-blacklist-check',
+    category: 'ip',
+    titleZh: "IP 黑名单查询与处理", titleEn: "How to Check IP Blocklists and Respond",
+    shortLabelZh: "IP 黑名单查询与处理", shortLabelEn: "How to Check IP Blocklists and Respond",
+    descZh: "读懂 DNSBL、IPsum、来源覆盖和移除流程。", descEn: "Read DNSBL and IPsum evidence and follow the listing operator’s remediation process.",
+    summaryZh: "JudgeIP 分开显示命中、未命中和未知。处理前先确认具体名单与它的列入理由。", summaryEn: "JudgeIP separates listed, not listed and unknown. Confirm the listing and its reason before taking action.",
+    readMin: 3, datePublished: '2026-12-12', dateModified: '2026-12-12',
+    tools: [
+      { path: '/', labelZh: '检测 IP', labelEn: 'Check an IP', descZh: '', descEn: '' },
+      { path: '/compare', labelZh: '对比报告', labelEn: 'Compare reports', descZh: '', descEn: '' },
+    ],
+    relatedSlugs: ['ip-purity', 'residential-ip-check'],
+    faq: [{ questionZh: "多份 IPsum 命中等于多个独立结论吗？", answerZh: "底层名单可能重叠。JudgeIP 按最重的适用等级处理信誉证据。", questionEn: "Are multiple IPsum hits independent findings?", answerEn: "Underlying lists can overlap. JudgeIP uses the strongest applicable reputation tier." }],
+  },
+  {
     slug: 'ip-purity',
+    summaryZh: "IP 纯净度是可核对的规则分。先看数据覆盖，再读网络、代理和信誉扣分。",
+    summaryEn: "IP purity is an evidence-based rule score. Read coverage alongside network, proxy and reputation adjustments.",
     category: 'ip',
     titleZh: "IP 纯净度是什么？看懂分数与扣分",
     titleEn: "What Is IP Purity? Read Scores and Deductions",
@@ -74,6 +153,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'residential-ip-check',
+    summaryZh: "核验住宅 IP 要测实际出口，并交叉检查 ASN、登记方和独立网络类型证据。",
+    summaryEn: "Verify the actual egress address against ASN, registry and independent network-type evidence.",
     category: 'ip',
     titleZh: "住宅 IP 验货：购买前怎么核验",
     titleEn: "How to Verify a Residential IP Before Buying",
@@ -110,6 +191,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'datacenter-vs-residential',
+    summaryZh: "住宅和机房描述网络用途。查看 ASN 与类型证据，并单独判断代理和黑名单。",
+    summaryEn: "Residential and datacenter labels describe network use. Check ASN evidence, then assess proxy and blocklist signals separately.",
     category: 'ip',
     titleZh: "机房 IP 和住宅 IP 有什么区别？",
     titleEn: "Datacenter vs Residential IPs: What Is the Difference?",
@@ -146,6 +229,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'claude-environment-check',
+    summaryZh: "用真实设备核对时区、语言、字体和出口 IP。官方政策决定服务资格。",
+    summaryEn: "Review device time zone, language, fonts and egress. Anthropic’s policies determine eligibility.",
     category: 'ai',
     titleZh: "Claude 环境自查：时区、语言、字体和出口 IP",
     titleEn: "Claude Environment Check: Time Zone, Language, Fonts and IP",
@@ -181,6 +266,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'residential-vs-hosting',
+    summaryZh: "用实际出口的 ASN、登记和多源类型证据区分住宅宽带与托管网络。",
+    summaryEn: "Distinguish broadband from hosting by checking ASN, registration and corroborating network-type evidence.",
     category: 'ip',
     titleZh: '住宅 IP 和机房 IP 到底差在哪：从技术原理到平台风控',
     titleEn: 'Residential vs Hosting IPs: What Actually Differs in Risk Engines',
@@ -199,6 +286,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'claude-ban-network-signals',
+    summaryZh: "网络与浏览器信号可用于诊断。账号状态和地区资格以 Anthropic 官方通知和政策为准。",
+    summaryEn: "Network and browser signals help diagnose discrepancies. Anthropic’s notices and policies determine account status and eligibility.",
     category: 'ai',
     titleZh: 'Claude 封号与风控排查：网络出口、IP 纯净度与浏览器信号全拆解',
     titleEn: 'Claude Account Bans & Risk Signals: Network Exit, IP & Browser Checklist',
@@ -218,6 +307,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'chatgpt-gemini-region-not-supported',
+    summaryZh: "遇到地区提示时，分别核对实际出口和官方服务地区政策。",
+    summaryEn: "For a region error, verify the observed egress separately from the provider’s availability policy.",
     category: 'ai',
     titleZh: 'ChatGPT / Gemini 提示地区不支持？出口、子域名与账号地区系统排查',
     titleEn: 'Fixing "Region Not Supported" on ChatGPT, Codex, Gemini & AI Studio',
@@ -237,6 +328,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'native-vs-broadcast-ip',
+    summaryZh: "登记国与定位国可能不同。报告会并列展示登记字段和定位来源。",
+    summaryEn: "Registry and geolocation countries can differ. Check registry fields alongside independent location sources.",
     category: 'ip',
     titleZh: '原生 IP 与广播 IP 怎么区分？RIR 注册地、BGP 宣告与流媒体/电商避坑',
     titleEn: 'Native vs Broadcast IPs: RIR Registration, BGP & Real-World Pitfalls',
@@ -256,6 +349,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'webrtc-dns-leak-guide',
+    summaryZh: "WebRTC 观察候选地址，DNS 检查观察递归解析器。两者与 HTTP 出口是不同信号。",
+    summaryEn: "WebRTC shows candidate addresses and DNS checks show recursive resolvers. They measure different paths from HTTP egress.",
     category: 'leak',
     titleZh: 'WebRTC 与 DNS 泄漏排查修复指南：挂了代理为什么仍暴露真实 IP',
     titleEn: 'WebRTC & DNS Leak Troubleshooting: Why Your Real IP Still Leaks',
@@ -275,6 +370,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'ip-timezone-language-mismatch',
+    summaryZh: "出口 IP、时区和语言来自不同信号。旅行、多语言偏好与企业网络都能解释差异。",
+    summaryEn: "Egress IP, time zone and language are independent signals. Travel, language preference and corporate networks can explain differences.",
     category: 'leak',
     titleZh: 'IP、浏览器时区与系统语言不一致：风控引擎怎么抓「伪装环境」',
     titleEn: 'IP, Time Zone & Language Mismatches: How Fraud Engines Spot Spoofed Browsers',
@@ -294,6 +391,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'proxy-split-routing-ai-cli',
+    summaryZh: "网页和终端可能走不同网络。分别检查客户端配置和实际出口。",
+    summaryEn: "Browsers and terminal clients may follow different routes. Verify each client’s settings and observed network path.",
     category: 'routing',
     titleZh: '代理分流与终端 AI CLI 排障：解决网页能开但 Claude Code / Codex / Gemini CLI 不通',
     titleEn: 'Proxy Split Routing & Terminal AI CLI Guide: Claude Code, Codex & Gemini CLI',
@@ -313,6 +412,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'geoip-database-divergence-measurement',
+    summaryZh: "定位库可能对同一 IP 给出不同国家。比较独立来源的一致性和登记证据。",
+    summaryEn: "Geolocation providers may disagree on a country. Compare independent source agreement and registration evidence.",
     category: 'ip',
     titleZh: '同一个 IP，三家数据库三个国家：GeoIP 分歧实测',
     titleEn: 'One IP, Three Databases, Three Countries: Measuring GeoIP Divergence',
@@ -332,6 +433,8 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     slug: 'how-risk-engines-read-ip-signals',
+    summaryZh: "多类信号共同影响纯净度。看逐项证据与覆盖范围，避免把结果当平台决定。",
+    summaryEn: "Multiple signals contribute to IP purity. Read deductions and coverage before interpreting the score.",
     category: 'ip',
     titleZh: '从 92 分到 5 分：像风控引擎一样读网络信号',
     titleEn: 'From 92 to 5: Reading Network Signals Like a Risk Engine',

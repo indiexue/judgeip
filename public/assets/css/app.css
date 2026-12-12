@@ -3833,6 +3833,18 @@ main:focus {
   line-height: 1.78;
 }
 
+.locale-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-block: 1.25rem;
+}
+
+.localized-intro,
+.guide-summary {
+  overflow-wrap: anywhere;
+}
+
 .prose--page {
   margin-block-start: 0;
   padding-block-start: 0;

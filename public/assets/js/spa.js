@@ -383,10 +383,10 @@
     var nextLangAttr = nextDoc.documentElement.getAttribute('lang') || 'zh-CN';
     var prevLangAttr = document.documentElement.getAttribute('lang') || 'zh-CN';
     document.documentElement.setAttribute('lang', nextLangAttr);
-    var lang = String(nextLangAttr).toLowerCase().indexOf('en') === 0 ? 'en' : 'zh';
+    var lang = String(nextLangAttr).toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
     if (window.I18N) {
       window.I18N.lang = lang;
-      window.I18N.locale = lang === 'en' ? 'en' : 'zh-CN';
+      window.I18N.locale = nextLangAttr;
       window.I18N.t = function (zh, en) { return lang === 'en' && en !== undefined ? en : zh; };
       window.I18N.path = function (p) {
         if (lang !== 'en') return p;

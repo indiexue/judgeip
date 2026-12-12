@@ -97,4 +97,5 @@ Disallow: /
 
 # Sitemaps & AI documentation index
 Sitemap: https://judgeip.com/sitemap.xml
+# IndexNow key: /1f6a24bc58374b2d8910e17c968a50fd.txt
 # LLMs & AI Assistants: https://judgeip.com/llms.txt

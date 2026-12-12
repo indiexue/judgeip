@@ -1,5 +1,9 @@
 ---
-import { getLang, localePath, splitLocale, type Lang } from '../lib/i18n';
+import { getLang, getSiteLang, languageNames, languageTags, localePath, splitLocale, type Lang } from '../lib/i18n';
+import { hasAsianLocales } from '../lib/seo-locales';
+import { asianPage } from '../lib/seo-translations';
+import { TOOL_FAQS } from '../lib/tool-faq';
+import { buildFaqLd } from '../lib/home-faq';
 import { withAssetVer } from '../lib/asset-version';
 import SiteStatsBar from '../components/SiteStatsBar.astro';
 
@@ -35,8 +39,8 @@ interface Props {
 }
 
 const {
-  title,
-  description,
+  title: pageTitle,
+  description: pageDescription,
   keywords,
   ogType = 'website',
   socialImage,
@@ -72,15 +76,22 @@ try {
 } catch { /* 非 Workers 环境不输出验证码 */ }
 
 const lang: Lang = getLang(Astro.locals);
+const siteLang = getSiteLang(Astro.locals);
+const localeTag = languageTags[siteLang];
 const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
-const href = (path: string) => localePath(path, lang);
+const href = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang : lang);
 
 /* canonicalPath 由各页按中文路径给出；英文页的 canonical 自动挂到 /en 下，两种语言互相用 hreflang 指向 */
 const basePath = splitLocale(canonicalPath).path;
+const localizedPage = asianPage(basePath, siteLang);
+const title = localizedPage ? localizedPage.title + ' · JudgeIP' : pageTitle;
+const description = localizedPage?.description ?? pageDescription;
+const toolFaq = localizedPage ? undefined : TOOL_FAQS[basePath];
 const zhUrl = `https://judgeip.com${basePath}`;
 const enUrl = `https://judgeip.com${localePath(basePath, 'en')}`;
-const canonicalUrl = en ? enUrl : zhUrl;
+const canonicalUrl = `https://judgeip.com${localePath(basePath, siteLang)}`;
+const asianLocales = hasAsianLocales(basePath) ? (['ja', 'ko'] as const) : [];
 const previewImage = socialImage ?? { path: '/og.png', width: 1200, height: 630, alt: 'JudgeIP' };
 const previewUrl = new URL(previewImage.path, canonicalUrl).href;
 /* 语言切换保留当前页与查询参数 */
@@ -178,7 +189,7 @@ const ldGraph: Record<string, unknown>[] = [
       '可验证的 IP 纯净度检测、原生与住宅 IP 识别、多库 GeoIP、AI 风控及网络泄漏诊断工具。',
       'Verifiable IP reputation lookup, native & residential IP checks, multi-source GeoIP, AI risk and network leak diagnostics.',
     ),
-    inLanguage: en ? 'en' : 'zh-CN',
+    inLanguage: localeTag,
     publisher: { '@id': orgId },
     potentialAction: {
       '@type': 'SearchAction',
@@ -195,7 +206,7 @@ const ldGraph: Record<string, unknown>[] = [
     url: canonicalUrl,
     name: title,
     description,
-    inLanguage: en ? 'en' : 'zh-CN',
+    inLanguage: localeTag,
     isPartOf: { '@id': siteId },
     publisher: { '@id': orgId },
     ...(crumbTrail.length > 0 ? { breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` } } : {}),
@@ -225,7 +236,7 @@ if (includeWebApp && !hideFromIndex) {
     operatingSystem: 'All',
     browserRequirements: 'Requires JavaScript',
     description,
-    inLanguage: en ? 'en' : 'zh-CN',
+    inLanguage: localeTag,
     publisher: { '@id': orgId },
     offers: {
       '@type': 'Offer',
@@ -241,6 +252,7 @@ if (extraLd.length > 0 && !hideFromIndex) {
     ldGraph.push(node);
   }
 }
+if (toolFaq && !hideFromIndex) ldGraph.push(buildFaqLd([toolFaq], lang, canonicalUrl));
 
 const structuredData = {
   '@context': 'https://schema.org',
@@ -249,7 +261,7 @@ const structuredData = {
 ---
 
 <!doctype html>
-<html lang={en ? 'en' : 'zh-CN'} data-theme="liquidglass">
+<html lang={localeTag} data-theme="liquidglass">
   <head>
     <!-- Google Tag Manager -->
     <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-KFHH2G6G"></script>
@@ -268,6 +280,7 @@ const structuredData = {
     <link rel="canonical" href={canonicalUrl} />
     <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
     <link rel="alternate" hreflang="en" href={enUrl} />
+    {asianLocales.map((language) => <link rel="alternate" hreflang={language} href={`https://judgeip.com${localePath(basePath, language)}`} />)}
     <link rel="alternate" hreflang="x-default" href={zhUrl} />
     {markdownAlternateUrl && <link rel="alternate" type="text/markdown" href={markdownAlternateUrl} />}
     {googleVerification && <meta name="google-site-verification" content={googleVerification} />}
@@ -497,7 +510,22 @@ const structuredData = {
 
     <div class={wideWrap ? 'wrap wrap--wide' : 'wrap'}>
       <main id="main" tabindex="-1">
-        <slot />
+        {localizedPage && basePath !== '/guides' && (
+          <section class="prose prose--page localized-intro"><h2>{localizedPage.title}</h2><p>{localizedPage.description}</p></section>
+        )}
+        {localizedPage && basePath !== '/guides' ? <div lang="en"><slot /></div> : <slot />}
+    {toolFaq && (
+      <section class="prose prose--page">
+        <h2>{t('常见问题', 'Frequently asked questions')}</h2>
+        <h3>{t(toolFaq.questionZh, toolFaq.questionEn)}</h3>
+        <p>{t(toolFaq.answerZh, toolFaq.answerEn)}</p>
+      </section>
+    )}
+        {asianLocales.length > 0 && (
+          <nav class="locale-links" aria-label={siteLang === 'ja' ? '言語' : siteLang === 'ko' ? '언어' : t('语言', 'Language')}>
+            {(['zh', 'en', ...asianLocales] as const).map((language) => <a href={localePath(basePath, language) + search} hreflang={languageTags[language]} lang={languageTags[language]} rel={hideFromIndex ? 'nofollow' : undefined} aria-current={language === siteLang ? 'page' : undefined}>{languageNames[language]}</a>)}
+          </nav>
+        )}
       </main>
     </div>
 
@@ -613,5 +641,5 @@ const structuredData = {
         }
       });
     </script>
-  </body>
+</body>
 </html>

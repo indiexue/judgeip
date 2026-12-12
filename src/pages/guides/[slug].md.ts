@@ -31,7 +31,23 @@ import enDatacenter from '../../snippets/en/guides/datacenter-vs-residential.htm
 import zhClaudeEnv from '../../snippets/guides/claude-environment-check.html?raw';
 import enClaudeEnv from '../../snippets/en/guides/claude-environment-check.html?raw';
 
+import zhPack0 from '../../snippets/guides/judgeip-vs-ipinfo.html?raw';
+import enPack0 from '../../snippets/en/guides/judgeip-vs-ipinfo.html?raw';
+import zhPack1 from '../../snippets/guides/judgeip-vs-ipqualityscore.html?raw';
+import enPack1 from '../../snippets/en/guides/judgeip-vs-ipqualityscore.html?raw';
+import zhPack2 from '../../snippets/guides/proxy-vpn-detection.html?raw';
+import enPack2 from '../../snippets/en/guides/proxy-vpn-detection.html?raw';
+import zhPack3 from '../../snippets/guides/tor-exit-node-check.html?raw';
+import enPack3 from '../../snippets/en/guides/tor-exit-node-check.html?raw';
+import zhPack4 from '../../snippets/guides/ip-blacklist-check.html?raw';
+import enPack4 from '../../snippets/en/guides/ip-blacklist-check.html?raw';
+
 const CONTENT: Record<string, { zh: string; en: string }> = {
+  'judgeip-vs-ipinfo': { zh: zhPack0, en: enPack0 },
+  'judgeip-vs-ipqualityscore': { zh: zhPack1, en: enPack1 },
+  'proxy-vpn-detection': { zh: zhPack2, en: enPack2 },
+  'tor-exit-node-check': { zh: zhPack3, en: enPack3 },
+  'ip-blacklist-check': { zh: zhPack4, en: enPack4 },
   'ip-purity': { zh: zhPurity, en: enPurity },
   'residential-ip-check': { zh: zhResidentialCheck, en: enResidentialCheck },
   'datacenter-vs-residential': { zh: zhDatacenter, en: enDatacenter },

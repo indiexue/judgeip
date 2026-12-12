@@ -16,6 +16,7 @@ import {
   REPORT_SOURCES,
 } from './data-sources';
 import { GUIDES, type GuideMeta } from './guides';
+import { hasAsianLocales } from './seo-locales';
 import { MCP_COMPARE_MAX, MCP_PROTOCOL_VERSIONS, MCP_TOOLS } from './mcp';
 import { RATE_LIMITS } from './rate-limit';
 import {
@@ -50,7 +51,7 @@ export function renderLlmsTxt(): string {
   const asnCount = Object.keys(KNOWN_ASN_PROFILES).length;
   const guideLines = GUIDES.map(
     (g) =>
-      `- [${g.titleEn}](${ORIGIN}/en/guides/${g.slug}) ([中文](${ORIGIN}/guides/${g.slug}), [EN Markdown](${ORIGIN}/en/guides/${g.slug}.md), [中文 Markdown](${ORIGIN}/guides/${g.slug}.md)): ${g.descEn}`,
+      `- [${g.titleEn}](${ORIGIN}/en/guides/${g.slug}) ([中文](${ORIGIN}/guides/${g.slug}), [EN Markdown](${ORIGIN}/en/guides/${g.slug}.md), [中文 Markdown](${ORIGIN}/guides/${g.slug}.md)${hasAsianLocales('/guides/' + g.slug) ? `, [日本語](${ORIGIN}/ja/guides/${g.slug}), [한국어](${ORIGIN}/ko/guides/${g.slug})` : ''}): ${g.summaryEn ?? g.descEn}`,
   ).join('\n');
 
   return `# JudgeIP
@@ -126,6 +127,8 @@ export function renderLlmsTxt(): string {
 ## Engineering Guides (${GUIDES.length} Bilingual Guides)
 
 - [Guide Index](${ORIGIN}/guides) ([EN](${ORIGIN}/en/guides))
+- Japanese: [IP tools](${ORIGIN}/ja) · [Claude](${ORIGIN}/ja/claude) · [Compare](${ORIGIN}/ja/compare) · [Guides](${ORIGIN}/ja/guides)
+- Korean: [IP tools](${ORIGIN}/ko) · [Claude](${ORIGIN}/ko/claude) · [Compare](${ORIGIN}/ko/compare) · [Guides](${ORIGIN}/ko/guides)
 
 ${guideLines}
 
@@ -420,6 +423,7 @@ export function renderGuideMd(meta: GuideMeta, html: string, lang: Lang): string
   ].join('\n');
 
   const body = htmlSnippetToMarkdown(html);
+  const summary = en ? meta.summaryEn : meta.summaryZh;
   const faq = meta.faq?.length
     ? ['\n', en ? '## Frequently asked questions' : '## 常见问题', '',
         ...meta.faq.flatMap((item) => [
@@ -437,5 +441,5 @@ export function renderGuideMd(meta: GuideMeta, html: string, lang: Lang): string
       ].join('\n')
     : '';
 
-  return `${header}${body}${faq}${tools}`;
+  return `${header}${summary ? `\n${en ? 'TL;DR' : '结论'}: ${summary}\n\n` : ''}${body}${faq}${tools}`;
 }

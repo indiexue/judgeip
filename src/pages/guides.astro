@@ -1,12 +1,17 @@
 ---
 import IpcxLayout from "../layouts/IpcxLayout.astro";
 import { GUIDES, GUIDE_CATEGORIES, type GuideCategory } from "../lib/guides";
-import { getLang, localePath, pick } from "../lib/i18n";
+import { getLang, getSiteLang, languageTags, localePath, pick } from "../lib/i18n";
+import { asianGuide, asianPage } from '../lib/seo-translations';
+import { hasAsianLocales } from '../lib/seo-locales';
 
 const lang = getLang(Astro.locals);
+const siteLang = getSiteLang(Astro.locals);
+const localized = asianPage('/guides', siteLang);
+const catalog = localized ? GUIDES.filter((guide) => asianGuide(guide.slug, siteLang)) : GUIDES;
 const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
-const href = (path: string) => localePath(path, lang);
+const href = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang : lang);
 
 const CAT_LABEL: Record<GuideCategory, { zh: string; en: string }> = {
   ai: { zh: 'AI 访问与风控', en: 'AI access & risk' },
@@ -16,13 +21,13 @@ const CAT_LABEL: Record<GuideCategory, { zh: string; en: string }> = {
 };
 
 const counts: Record<'all' | GuideCategory, number> = {
-  all: GUIDES.length,
+  all: catalog.length,
   ai: 0,
   ip: 0,
   leak: 0,
   routing: 0,
 };
-for (const g of GUIDES) {
+for (const g of catalog) {
   counts[g.category] += 1;
 }
 
@@ -36,23 +41,23 @@ const description = pick(
   '用 JudgeIP 核对 IP 纯净度与住宅网络、了解 Claude 环境自查，并排查 WebRTC、DNS 泄漏和代理分流。',
   'Practical guides to IP purity, residential IP verification, the Claude environment check, WebRTC and DNS leaks, and split routing.',
 );
-const guidesUrl = en ? 'https://judgeip.com/en/guides' : 'https://judgeip.com/guides';
+const guidesUrl = 'https://judgeip.com' + href('/guides');
 const guidesLd = [
   {
     '@type': 'CollectionPage',
     '@id': `${guidesUrl}#collection`,
-    name: title,
-    description,
+    name: localized?.title ?? title,
+    description: localized?.description ?? description,
     url: guidesUrl,
-    inLanguage: en ? 'en' : 'zh-CN',
-    numberOfItems: GUIDES.length,
+    inLanguage: languageTags[siteLang],
+    numberOfItems: catalog.length,
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: GUIDES.map((g, i) => ({
+      itemListElement: catalog.map((g, i) => ({
         '@type': 'ListItem',
         position: i + 1,
-        url: en ? `https://judgeip.com/en/guides/${g.slug}` : `https://judgeip.com/guides/${g.slug}`,
-        name: t(g.titleZh, g.titleEn),
+        url: 'https://judgeip.com' + href('/guides/' + g.slug),
+        name: asianGuide(g.slug, siteLang)?.title ?? t(g.titleZh, g.titleEn),
       })),
     },
   },
@@ -68,7 +73,7 @@ const guidesLd = [
     'IP troubleshooting guides,residential vs hosting IP,native vs broadcast IP,Claude ban signals,ChatGPT region lockout,WebRTC DNS leak fix,JudgeIP',
   )}
   canonicalPath="/guides"
-  markdownPath="/guides.md"
+  markdownPath={localized ? undefined : '/guides.md'}
   bodyClass="page-guides"
   currentLabel={pick(lang, '深度指南', 'Guides')}
   activeNav="/guides"
@@ -77,9 +82,9 @@ const guidesLd = [
   extraJs={["/assets/js/guides.js"]}
 >
   <section class="hero">
-    <h1 class="hero__title">{t('深度排障指南', 'Troubleshooting Guides')}</h1>
+    <h1 class="hero__title">{localized?.title ?? t('深度排障指南', 'Troubleshooting Guides')}</h1>
     <p class="hero__lede">
-      {t(
+      {localized?.description ?? t(
         '不讲玄学，只写能用工具亲自复现和验证的网络原理与排查清单——每篇都直接配套对应的在线检测页。',
         'No folklore — only network mechanics and checklists you can verify live, each paired with the matching JudgeIP diagnostic tool.',
       )}
@@ -101,11 +106,12 @@ const guidesLd = [
           </button>
         ))}
       </div>
-      <span class="guides-count mono" data-guide-count>{GUIDES.length} / {GUIDES.length}</span>
+      <span class="guides-count mono" data-guide-count>{catalog.length} / {catalog.length}</span>
     </div>
 
     <ul class="guide-grid">
-      {GUIDES.map((g) => {
+      {catalog.map((g) => {
+        const translation = asianGuide(g.slug, siteLang);
         const cat = CAT_LABEL[g.category];
         return (
           <li class="guide-card" data-guide-card data-cat={g.category}>
@@ -114,8 +120,8 @@ const guidesLd = [
                 <span class="tag tag--muted">{t(cat.zh, cat.en)}</span>
                 <span class="mono">{t(`约 ${g.readMin} 分钟`, `${g.readMin} min read`)}</span>
               </div>
-              <h2 class="guide-card__title">{t(g.titleZh, g.titleEn)}</h2>
-              <p class="guide-card__desc">{t(g.descZh, g.descEn)}</p>
+              <h2 class="guide-card__title">{translation?.title ?? t(g.titleZh, g.titleEn)}</h2>
+              <p class="guide-card__desc">{translation?.summary ?? t(g.descZh, g.descEn)}</p>
               <div class="guide-card__foot">
                 <span class="mono">{g.datePublished}</span>
                 <span class="guide-card__cta">{t('阅读指南 →', 'Read guide →')}</span>
