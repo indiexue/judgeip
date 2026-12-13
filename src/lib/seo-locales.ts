@@ -6,6 +6,6 @@ export const LOCALIZED_GUIDES = [
 ];
 
 export function hasAsianLocales(path: string) {
-  return CORE_LOCALIZED_PATHS.includes(path) ||
+  return /^\/ip\/[0-9a-fA-F:.]+$/.test(path) || CORE_LOCALIZED_PATHS.includes(path) ||
     (path.startsWith('/guides/') && LOCALIZED_GUIDES.includes(path.slice('/guides/'.length)));
 }

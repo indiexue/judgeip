@@ -148,7 +148,7 @@
   }
 
   /* 这些页面渲染时会向多个上游查询 IP，悬停预加载会白白消耗免费额度，只在点击时请求 */
-  var LOOKUP_ROUTE = /^(?:\/en)?(?:\/(?:ip\/.*|platforms|card|native-ip|residential-ip|tiktok-ip)?)?\/?$/;
+  var LOOKUP_ROUTE = /^(?:\/(?:en|ja|ko))?(?:\/(?:ip\/.*|platforms|card|native-ip|residential-ip|tiktok-ip)?)?\/?$/;
   var LIVE_STATUS_ROUTE = /^(?:\/en)?\/status\/?$/;
 
   function shouldInterceptLink(anchor) {
@@ -679,7 +679,7 @@
 
     /* 首页 ip-search.js 的同页 IP 查询历史由 ip-search.js 自行处理（仍在首页且目标是 / 或 /en） */
     var curPath = window.location.pathname;
-    var onHomePath = curPath === '/' || curPath === '/en' || curPath === '/en/';
+    var onHomePath = /^\/(?:(?:en|ja|ko)\/?)?$/.test(curPath);
     if (onHomePath && document.getElementById('ip-hero') && (st.ip !== undefined || st.spa)) {
       pendingBackRestore = isBack;
       return;

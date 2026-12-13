@@ -1110,6 +1110,8 @@
                               "type": "string",
                               "enum": ["residential","mobile","hosting","business","education","cdn","reserved","unknown"]
                             },
+                            "ipOrigin": {"type":["object","null"],"properties":{"status":{"enum":["native","broadcast"]},"rirCountry":{"type":"string"},"geoCountry":{"type":"string"}}},
+                            "ispClass": {"enum":["dual","single","hosting",null]},
                             "nativeStatus": {"type":"string","enum":["unknown","native","broadcast"]}
                           },
                           "required": ["asn","asnCode","isp","org","domain","rirCountryCode","usageType","nativeStatus"]
@@ -1794,6 +1796,8 @@
           "localTimeHm": {"type":"string"},
           "continentZh": {"type":"string"},
           "isBogon": {"type":"boolean"},
+          "ipOrigin": {"type":["object","null"],"properties":{"status":{"enum":["native","broadcast"]},"rirCountry":{"type":"string"},"geoCountry":{"type":"string"}}},
+          "ispClass": {"enum":["dual","single","hosting",null]},
           "isDualIsp": {"type":"boolean"},
           "portsKnown": {"type":"boolean"},
           "isNative": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
@@ -1921,6 +1925,8 @@
               "required": ["label","status","tone"]
             }
           },
+          "asnSample": {"type":["object","null"],"properties":{"count":{"type":"integer","minimum":1},"average":{"type":["number","null"],"description":"Withheld for fewer than three distinct scored IPs."}}},
+          "serviceEstimates": {"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"reason":{"type":"string"},"minScore":{"type":"number"},"risk":{"type":"boolean"}}}},
           "asnTraffic": {
             "anyOf": [
               {

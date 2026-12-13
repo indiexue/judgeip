@@ -296,8 +296,8 @@ const structuredData = {
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={previewUrl} />
-    <meta property="og:image:width" content={previewImage.width} />
-    <meta property="og:image:height" content={previewImage.height} />
+    <meta property="og:image:width" content={String(previewImage.width)} />
+    <meta property="og:image:height" content={String(previewImage.height)} />
     <meta property="og:image:alt" content={previewImage.alt} />
     <meta property="og:locale" content={en ? 'en_US' : 'zh_CN'} />
     <meta property="og:locale:alternate" content={en ? 'zh_CN' : 'en_US'} />

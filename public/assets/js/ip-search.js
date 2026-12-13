@@ -7,8 +7,17 @@
   'use strict';
 
   var T = window.T || function (zh) { return zh; };
-  var lp = function (p) { return window.I18N ? window.I18N.path(p) : p; };
+  var lp = function (p) {
+    var lang = document.documentElement.lang;
+    if ((lang === 'ja' || lang === 'ko') && (p === '/' || p.startsWith('/?'))) return '/' + lang + p.slice(1);
+    return window.I18N ? window.I18N.path(p) : p;
+  };
   var isEn = !!(window.I18N && window.I18N.lang === 'en');
+
+  function local(zh, en, ja, ko) {
+    var lang = document.documentElement.lang;
+    return lang === 'ja' ? ja : lang === 'ko' ? ko : T(zh, en);
+  }
 
   // 样本数未过门槛时服务端不下发排名（样本照常积累）：回退显示不依赖样本量的真实检测指标，
   // 排名出现后取而代之。两个区块同一位置互斥，避免左栏留白。
@@ -194,7 +203,7 @@
   }
 
   function buildSelfCacheKey(visitorIp) {
-    var langKey = isEn ? 'en' : 'zh';
+    var langKey = isEn ? 'en-v2' : 'zh-v2';
     var norm = normalizeIpKey(visitorIp);
     return norm ? (langKey + '|' + norm) : '';
   }
@@ -273,7 +282,7 @@
   }
 
   function buildBackCacheKey(rawTarget, isSelfMode) {
-    var langKey = isEn ? 'en' : 'zh';
+    var langKey = isEn ? 'en-v2' : 'zh-v2';
     var normalized = isSelfMode ? 'me' : String(rawTarget || '').trim().toLowerCase();
     return langKey + '|' + normalized;
   }
@@ -599,16 +608,26 @@
       var confTitle = isEn ? (info.asnConflict.summaryEn || info.asnConflict.summary) : info.asnConflict.summary;
       ipTypeHtml += '<span class="badge badge--solid badge--amber badge--conflict" tabindex="0" data-tip="' + esc(confTitle) + '"><span class="micro-badge micro-badge--conflict" aria-hidden="true">!</span>' + T('ASN 声明冲突', 'ASN Conflict') + '</span>';
     }
-    if (info.isDualIsp) {
-      ipTypeHtml += '<span class="badge badge--solid badge--green" tabindex="0" data-tip="' + esc(T('ASN 与地址段登记机构均为电信/宽带运营商', 'Both origin ASN and range registrant are consumer ISPs')) + '">' + T('双 ISP', 'Dual ISP') + '</span>';
+    var ispLabel = {
+      dual: local('双 ISP 住宅', 'Dual ISP residential', 'デュアル ISP 住宅回線', '듀얼 ISP 가정용'),
+      single: local('单 ISP', 'Single ISP', 'シングル ISP', '단일 ISP'),
+      hosting: local('机房', 'Datacenter', 'データセンター', '데이터센터')
+    }[info.ispClass];
+    if (ispLabel) {
+      ipTypeHtml += '<span class="badge badge--solid badge--' + (info.ispClass === 'hosting' ? 'amber' : 'green') + '">' + esc(ispLabel) + '</span>';
     }
     if (info.asnTrust && info.asnTrust.relief > 0) {
       var trustPct = Math.round(info.asnTrust.relief * 100);
       var trustTitle = isEn ? (info.asnTrust.basisEn || info.asnTrust.basis) : info.asnTrust.basis;
       ipTypeHtml += '<span class="badge badge--green" tabindex="0" data-tip="' + esc(trustTitle) + '">' + T('高信誉 ASN (-' + trustPct + '%)', 'Trusted ASN (-' + trustPct + '%)') + '</span>';
     }
-    if (!info.isBogon) {
-      ipTypeHtml += '<span class="badge badge--solid badge--' + (info.isNative === null ? 'gray' : info.isNative ? 'green' : 'amber') + '">' + (info.isNative === null ? T('原生未知', 'Origin unknown') : info.isNative ? T('原生 IP', 'Native IP') : T('广播 IP', 'Geo-announced')) + '</span>';
+    var origin = info.ipOrigin;
+    var originRow = document.querySelector('[data-origin-row]');
+    var native = origin ? origin.status === 'native' : info.ipOrigin === undefined ? info.isNative : null;
+    var originLabel = native ? local('原生 IP', 'Native IP', 'ネイティブ IP', '네이티브 IP') : local('广播 IP', 'Broadcast IP', '国外登録 IP', '해외 등록 IP');
+    if (originRow) {
+      originRow.hidden = !origin;
+      setFieldText('ipOrigin', origin ? originLabel + ' · RIR ' + origin.rirCountry + ' / GeoIP ' + origin.geoCountry : '');
     }
     if (info.isProxy) {
       ipTypeHtml += '<span class="badge badge--solid badge--danger">' + esc(info.proxyLabel) + '</span>';
@@ -702,13 +721,14 @@
 
     var gradeEl = document.querySelector('[data-field="gradeBadge"]');
     if (gradeEl) {
-      var confText = info.scoreConfidence === 'high' ? T('置信度 高', 'Confidence high')
-        : info.scoreConfidence === 'medium' ? T('置信度 中', 'Confidence medium')
-          : T('置信度 低', 'Confidence low');
-      gradeEl.className = 'badge badge--' + (info.scoreConfidence === 'high' ? 'green' : typeof info.score === 'number' ? 'amber' : 'gray');
+      var sources = info.sourceDetails || [];
+      var ok = sources.filter(function (s) { return s.status === 'ok'; }).length;
+      var coverage = sources.length ? local('置信度 ', 'Confidence ', '信頼度 ', '신뢰도 ') + Math.round(100 * ok / sources.length) + '% · ' + ok + '/' + sources.length + local(' 源', ' sources', ' 件', '개 출처') : '';
+      var letter = info.grade === 'A+' ? 'S' : info.grade === 'F' ? 'D' : info.grade;
+      gradeEl.className = 'badge badge--' + (typeof info.score === 'number' ? 'blue' : 'gray');
       gradeEl.textContent = typeof info.score === 'number'
-        ? T('等级 ', 'Grade ') + info.grade + ' · ' + confText
-        : info.isBogon ? T('内网保留', 'Reserved') : T('数据源不可达', 'Unavailable');
+        ? local('等级 ', 'Grade ', '評価 ', '등급 ') + letter + (coverage ? ' · ' + coverage : '')
+        : coverage || (info.isBogon ? T('内网保留', 'Reserved') : T('数据源不可达', 'Unavailable'));
     }
 
     var scoreSpectrum = document.querySelector('[data-field="scoreSpectrum"]');
@@ -771,8 +791,8 @@
           : (info.ipTypeTone === 'amber' || info.ipTypeTone === 'blue')
             ? 'warn'
             : 'muted';
-      var originTone = info.isNative === true ? 'ok' : info.isNative === false ? 'warn' : 'muted';
-      var originVal = info.isNative === true ? T('原生 IP', 'Native IP') : info.isNative === false ? T('广播 IP', 'Broadcast') : T('归属未知', 'Unknown');
+      var originTone = native === true ? 'ok' : native === false ? 'warn' : 'muted';
+      var originVal = native == null ? local('归属未知', 'Unknown', '不明', '알 수 없음') : originLabel;
       var proxyTone = info.isProxy === false ? 'ok' : info.isProxy === true ? 'risk' : 'muted';
       var proxyVal = info.isProxy === false ? T('无代理', 'No Proxy') : info.isProxy === true ? (info.proxyLabel || T('代理 / VPN', 'Proxy / VPN')) : T('未取得', 'Pending');
       var threatTone = info.hasThreat === false ? 'ok' : info.hasThreat === true ? 'risk' : 'muted';
@@ -801,7 +821,7 @@
 
       var items = [
         { key: 'network', label: T('网络类型', 'Network'), val: info.ipTypeLabel || '—', tone: netTone },
-        { key: 'origin', label: T('原生归属', 'Origin'), val: originVal, tone: originTone },
+        { key: 'origin', label: local('IP 来源', 'IP origin', 'IP の登録地域', 'IP 출처'), val: originVal, tone: originTone },
         { key: 'proxy', label: T('代理 / VPN', 'Proxy / VPN'), val: proxyVal, tone: proxyTone },
         { key: 'threat', label: T('威胁情报', 'Threat'), val: threatVal, tone: threatTone },
         { key: 'dnsbl', label: T('黑名单', 'Blocklists'), val: dnsblVal, tone: dnsblTone },
@@ -855,13 +875,23 @@
     );
     setFieldText('region', info.region);
     setFieldText('city', info.city);
+    var sampleRow = document.querySelector('[data-sample-row]');
+    if (sampleRow) {
+      var sample = info.asnSample;
+      sampleRow.hidden = !(info.asn && sample && sample.count > 0);
+      if (!sampleRow.hidden) {
+        var avg = sample.count >= 3 && typeof sample.average === 'number'
+          ? local('均分 ', 'Avg ', '平均 ', '평균 ') + sample.average + ' · ' : '';
+        setFieldText('asnSample', 'AS' + info.asn + ' · ' + avg + sample.count + local(' 测 · 30 天', ' checks · 30d', ' 件 · 30日', '건 · 30일'));
+      }
+    }
     var botRow = document.querySelector('[data-botshare-row]');
     if (botRow) {
       var share = info.asnTraffic;
       botRow.hidden = !share;
       setFieldHtml('botShare', share
-        ? '<span class="botshare"><span class="botshare__human" style="flex: ' + Number(share.human) + ' 1 0">' + T('人类', 'Human') + ' ' + esc(share.human) + '%</span>'
-          + '<span class="botshare__bot" style="flex: ' + Number(share.bot) + ' 1 0">' + T('机器', 'Bot') + ' ' + esc(share.bot) + '%</span></span>'
+        ? '<span class="botshare"><span class="botshare__human" style="flex: ' + Number(share.human) + ' 1 0">' + local('人类', 'Human', '人間', '사람') + ' ' + esc(share.human) + '%</span>'
+          + '<span class="botshare__bot" style="flex: ' + Number(share.bot) + ' 1 0">' + local('机器人', 'Bot', 'ボット', '봇') + ' ' + esc(share.bot) + '%</span></span>'
           + '<span class="geo__note botshare-note" title="' + esc(T('AS' + share.asn + ' 整体流量 · Cloudflare Radar 近 7 天', 'All AS' + share.asn + ' traffic · Cloudflare Radar, last 7 days')) + '">' + esc('AS' + share.asn + ' · Radar 7d') + '</span>'
         : '');
     }
@@ -1549,7 +1579,7 @@
     if (!heroBox.isConnected) return;
     /* 只有回到首页路径（/ 或 /en）才由 ip-search.js 就地更新；跨路由后退交给 spa.js */
     var path = window.location.pathname;
-    if (path !== '/' && path !== '/en' && path !== '/en/') return;
+    if (!/^\/(?:(?:en|ja|ko)\/?)?$/.test(path)) return;
     var params = new URLSearchParams(window.location.search);
     var q = (event.state && event.state.ip !== undefined)
       ? event.state.ip
@@ -1606,7 +1636,7 @@
   var initialParams = new URLSearchParams(window.location.search);
   var initialQuery = (initialParams.get('ip') || initialParams.get('q') || '').trim();
   if (!initialQuery) {
-    var pathMatch = window.location.pathname.match(/^\/(?:en\/)?ip\/([^/]+)\/?$/);
+    var pathMatch = window.location.pathname.match(/^\/(?:(?:en|ja|ko)\/)?ip\/([^/]+)\/?$/);
     if (pathMatch) {
       try { initialQuery = decodeURIComponent(pathMatch[1]); } catch (e) { initialQuery = pathMatch[1]; }
     }

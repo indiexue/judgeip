@@ -135,7 +135,52 @@
     return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
+  function networkLabel(entry) {
+    var labels = {
+      residential: ['家庭宽带', 'Residential', '住宅回線', '가정용'],
+      mobile: ['移动网络', 'Mobile', 'モバイル', '모바일'],
+      business: ['商业网络', 'Business', '法人回線', '기업용'],
+      hosting: ['机房', 'Datacenter', 'データセンター', '데이터센터'],
+      education: ['教育网', 'Education', '教育機関', '교육기관'],
+      cdn: ['CDN', 'CDN', 'CDN', 'CDN'],
+      unknown: ['未知', 'Unknown', '不明', '알 수 없음']
+    };
+    var index = ['zh', 'en', 'ja', 'ko'].indexOf(document.documentElement.lang.split('-')[0]);
+    return labels[entry.usageType]?.[index] || entry.ipTypeLabel;
+  }
+  window.JudgeNetworkLabel = networkLabel;
+
   var selectedIps = {};
+  var currentIp = '';
+  var boardMasked = true;
+
+  function renderBoard(panel, list) {
+    var body = panel.querySelector('[data-node-board]');
+    if (!body) return;
+    panel.querySelector('[data-board-mask]').setAttribute('aria-pressed', String(boardMasked));
+    body.replaceChildren();
+    list.forEach(function (entry) {
+      var row = body.insertRow();
+      var ip = boardMasked ? (window.JudgeMask ? window.JudgeMask.maskIp(entry.ip) : '***') : entry.ip;
+      if (entry.ip === currentIp) {
+        row.setAttribute('aria-current', 'true');
+        ip += ' · ' + body.dataset.current;
+      }
+      [ip, entry.asnCode, entry.countryCode, entry.score, networkLabel(entry), fmtTime(entry.t)].forEach(function (value) {
+        row.insertCell().textContent = value == null || value === '' ? '—' : String(value);
+      });
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'foot-act';
+      remove.textContent = body.dataset.delete;
+      remove.addEventListener('click', function () {
+        delete selectedIps[entry.ip];
+        writeHistory(readHistory().filter(function (item) { return item.ip !== entry.ip; }));
+        renderHistoryPanel();
+      });
+      row.insertCell().appendChild(remove);
+    });
+  }
 
   function extractSceneScores(info) {
     var map = {};
@@ -170,7 +215,7 @@
 
   function recordLookup(info) {
     if (!info || !info.ip || info.isBogon || info.lookupStatus === 'limited') return;
-    if (info.version === 4 && typeof info.score !== 'number') return;
+    if (!['complete', 'partial'].includes(info.lookupStatus)) return;
     var list = readHistory();
     var existingNote = '';
     var existingShield = null;
@@ -185,13 +230,14 @@
     filtered.unshift({
       ip: info.ip,
       score: typeof info.score === 'number' ? info.score : null,
-      grade: info.grade || '—',
+      grade: info.grade === 'A+' ? 'S' : info.grade === 'F' ? 'D' : info.grade || '—',
       scoreTone: info.scoreTone || 'muted',
+      usageType: info.usageType,
       ipTypeLabel: info.ipTypeLabel || '—',
       countryCode: info.countryCode || '',
       countryZh: info.countryZh || '',
       asnCode: info.asnCode || '—',
-      isNative: info.isNative === true ? true : info.isNative === false ? false : null,
+      isNative: info.ipOrigin ? info.ipOrigin.status === 'native' : null,
       subnetNeighbors: typeof info.subnetNeighbors === 'number' ? info.subnetNeighbors : null,
       sceneScores: extractSceneScores(info),
       shield: existingShield,
@@ -213,8 +259,13 @@
     if (!listEl) return;
 
     var list = readHistory();
+    renderBoard(panel, list);
     panel.hidden = list.length === 0;
-    if (!list.length) return;
+    if (!list.length) {
+      listEl.textContent = '';
+      if (topEl) topEl.textContent = '';
+      return;
+    }
 
     // 清理已不在列表中的选中状态
     var ipSet = {};
@@ -358,6 +409,11 @@
     var panel = document.getElementById('ip-history-panel');
     if (!panel || panel.dataset.bound) return;
     panel.dataset.bound = '1';
+    var toggle = panel.querySelector('[data-board-mask]');
+    if (toggle) toggle.addEventListener('click', function () {
+      boardMasked = !boardMasked;
+      renderBoard(panel, readHistory());
+    });
 
     panel.addEventListener('change', function (e) {
       var input = e.target;
@@ -428,42 +484,15 @@
   }
 
   function runWebRtcQuickCheck(exitIp, cb) {
-    var RTCPeer = window.RTCPeerConnection || window.webkitRTCPeerConnection || window.mozRTCPeerConnection;
-    if (!RTCPeer) {
-      cb({ status: 'unsupported', ips: [] });
-      return;
-    }
-    var found = {};
-    var done = false;
-    var pc;
-    try {
-      pc = new RTCPeer({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }] });
-      pc.createDataChannel('j');
-      pc.onicecandidate = function (ev) {
-        if (!ev || !ev.candidate || !ev.candidate.candidate) return;
-        var m = ev.candidate.candidate.match(/(\d{1,3}(?:\.\d{1,3}){3}|[a-f0-9:]{6,})/i);
-        if (m && m[1] && !/\.local$/i.test(m[1])) {
-          found[m[1]] = true;
-        }
-      };
-      pc.createOffer().then(function (offer) { return pc.setLocalDescription(offer); }).catch(function () {});
-    } catch (e) {
-      cb({ status: 'blocked', ips: [] });
-      return;
-    }
-    window.setTimeout(function () {
-      if (done) return;
-      done = true;
-      try { pc.close(); } catch (e) {}
-      var ips = Object.keys(found);
-      var publicIps = ips.filter(function (ip) {
-        return !/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fe80:|fc|fd|::1$)/i.test(ip);
-      });
-      var leaked = publicIps.filter(function (ip) { return exitIp && ip !== exitIp; });
-      if (leaked.length > 0) cb({ status: 'leak', ips: leaked });
-      else if (publicIps.length > 0) cb({ status: 'match', ips: publicIps });
-      else cb({ status: 'hidden', ips: ips });
-    }, 1800);
+    var probe = window.IpcxProbe;
+    if (!probe || !probe.collectIce) return cb({ status: 'unsupported', ips: [] });
+    probe.collectIce(['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'], 2500).then(function (result) {
+      var ips = result.publics || [];
+      var different = ips.filter(function (ip) { return probe.compareExit(ip, [exitIp]) === 'different'; });
+      var matched = ips.filter(function (ip) { return probe.compareExit(ip, [exitIp]) === 'match'; });
+      cb(different.length ? { status: 'leak', ips: different }
+        : matched.length ? { status: 'match', ips: matched } : { status: 'unknown', ips: [] });
+    });
   }
 
   /* ── 环境穿帮醒目提示：把体检面板里的不一致项提炼到评分区顶部。
@@ -502,6 +531,11 @@
   }
 
   function mdNative(info, en) {
+    if (info.ipOrigin !== undefined) {
+      if (!info.ipOrigin) return en ? 'Unknown' : '未知';
+      return (info.ipOrigin.status === 'native' ? (en ? 'Native' : '原生') : (en ? 'Broadcast' : '广播'))
+        + ' · RIR ' + info.ipOrigin.rirCountry + ' / GeoIP ' + info.ipOrigin.geoCountry;
+    }
     if (info.isNative === null || info.isNative === undefined) return en ? 'Unknown' : '未知';
     if (en) {
       return info.isNative
@@ -560,7 +594,8 @@
     lines.push('| --- | --- |');
 
     var typeParts = [info.ipTypeLabel];
-    if (info.isDualIsp) typeParts.push(t('双 ISP', 'Dual ISP'));
+    if (info.ispClass === 'dual') typeParts.push(t('双 ISP 住宅', 'Dual ISP residential'));
+    if (info.ispClass === 'single') typeParts.push(t('单 ISP', 'Single ISP'));
     lines.push('| ' + t('网络类型', 'Network type') + ' | ' + typeParts.join(' · ') + ' |');
     lines.push('| ' + t('运营商', 'Operator') + ' | ' + mdOperator(info, en) + ' |');
     lines.push('| ' + t('位置', 'Location') + ' | ' + mdLocation(info, en) + ' |');
@@ -614,6 +649,7 @@
 
   function renderWebRtcResult(rtcRow, info, flags, res) {
     if (!rtcRow || !rtcRow.isConnected) return;
+    rtcRow.dataset.status = res.status;
     if (res.status === 'leak') {
       rtcRow.innerHTML = '<span class="tag tag--leak">' + T('疑似泄露', 'Leak detected') + '</span> <span class="mono" data-mask-kind="text">' + esc((res.ips || []).join(', ')) + '</span>';
       compactEnvSummary.webrtc = { tone: 'leak', label: T('WebRTC 泄露', 'WebRTC leak') };
@@ -624,8 +660,8 @@
       rtcRow.innerHTML = '<span class="tag tag--ok">' + T('未暴露公网 IP', 'No public IP exposed') + '</span>';
       compactEnvSummary.webrtc = { tone: 'ok', label: T('WebRTC 安全', 'WebRTC safe') };
     } else {
-      rtcRow.innerHTML = '<span class="tag tag--muted">' + T('已禁用 / 不支持', 'Disabled / N/A') + '</span>';
-      compactEnvSummary.webrtc = { tone: 'muted', label: T('WebRTC 禁用', 'WebRTC off') };
+      rtcRow.innerHTML = '<span class="tag tag--muted">' + T('无法比较公网地址', 'No comparable public IP') + '</span>';
+      compactEnvSummary.webrtc = { tone: 'muted', label: T('WebRTC 未知', 'WebRTC unknown') };
     }
     applyMask(rtcRow);
     heroEnvState.webrtcLeak = res.status === 'leak';
@@ -713,7 +749,9 @@
     }
   }
 
+  var envRun = 0;
   function renderEnvCheck(info, isSelf, opts) {
+    var run = ++envRun;
     var panel = document.getElementById('env-consistency');
     if (!panel) return;
     if (!isSelf || !info || info.isBogon) {
@@ -779,15 +817,21 @@
 
     heroEnvState.langMismatch = langMismatch;
     renderHeroEnvAlert(info, isSelf);
+    panel.dataset.browserTz = browserTz;
+    panel.dataset.canCompareTz = String(!!(browserTz && ipTz));
+    panel.dataset.canCompareLang = String(match != null);
+    panel.dataset.tzMismatch = String(tzMismatch || !!(browserTz && ipTz && browserTz !== ipTz));
+    panel.dataset.langMismatch = String(langMismatch);
     var envFlags = { tzMismatch: tzMismatch, langMismatch: langMismatch };
     var rtcRow = panel.querySelector('[data-env-webrtc]');
     if (rtcRow) {
-      if (cachedEnv && cachedEnv.webrtc && cachedEnv.webrtc.status) {
+      rtcRow.dataset.status = 'pending';
+      if (cachedEnv && Date.now() - cachedEnv.savedAt < 60000 && ['match', 'leak'].includes(cachedEnv.webrtc?.status)) {
         renderWebRtcResult(rtcRow, info, envFlags, cachedEnv.webrtc);
       } else {
         rtcRow.innerHTML = '<span class="geo__note">' + T('STUN 探测中…', 'Probing STUN…') + '</span>';
         runWebRtcQuickCheck(info.ip, function (res) {
-          if (!rtcRow.isConnected) return;
+          if (run !== envRun || !rtcRow.isConnected) return;
           saveEnvCache(info.ip, { webrtc: res });
           renderWebRtcResult(rtcRow, info, envFlags, res);
         });
@@ -1228,9 +1272,10 @@
   var onReport = function (ev) {
     var detail = ev && ev.detail;
     if (!detail || !detail.info) return;
-    if (!detail.restored) {
+    currentIp = detail.info.ip;
+    if (!detail.restored && !detail.info.isBogon && ['complete', 'partial'].includes(detail.info.lookupStatus)) {
       recordLookup(detail.info);
-    }
+    } else renderHistoryPanel();
     updateCopyMarkdownButton(detail.info);
     renderEnvCheck(detail.info, !!detail.isSelf, { fresh: !!detail.fresh });
   };
@@ -1272,7 +1317,9 @@
   };
   window.addEventListener('judgeip:shield-result', onShieldResult);
 
-  var onMaskChange = function () {
+  var onMaskChange = function (event) {
+    boardMasked = !!event.detail.masked;
+    renderHistoryPanel();
     applyMask(document.getElementById('ip-history-panel'));
     applyMask(document.getElementById('env-consistency'));
   };
@@ -1303,6 +1350,8 @@
   /* 若 ip-search.js 在本脚本执行前已同步恢复了结果，立即补刷体检与修复建议（命中缓存时不重跑探测） */
   if (window.__judgeipLastReport && window.__judgeipLastReport.info &&
       window.__judgeipLastReport.url === (window.location.pathname + window.location.search)) {
+    currentIp = window.__judgeipLastReport.info.ip;
+    renderHistoryPanel();
     updateCopyMarkdownButton(window.__judgeipLastReport.info);
     renderEnvCheck(window.__judgeipLastReport.info, !!window.__judgeipLastReport.isSelf, {
       fresh: !!window.__judgeipLastReport.fresh

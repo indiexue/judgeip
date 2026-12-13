@@ -443,5 +443,132 @@
     return T('连接失败', 'Connection failed');
   };
 
+  P.collectIce = function (stunUrls, WEBRTC_TIMEOUT) {
+    return new Promise(function (resolve) {
+      var PeerConnection = window.RTCPeerConnection || window.webkitRTCPeerConnection || window.mozRTCPeerConnection;
+      if (!PeerConnection || !stunUrls.length) {
+        resolve({ error: 'unsupported' });
+        return;
+      }
+
+      var publics = [];
+      var locals = [];
+      var settled = false;
+      var pc;
+      var timer;
+
+      function finish() {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        try { pc.close(); } catch (e) { /* 已经关了就算了 */ }
+
+        resolve({ publics: publics, locals: locals });
+      }
+
+      try {
+        pc = new PeerConnection({ iceServers: [{ urls: stunUrls }] });
+      } catch (e) {
+        resolve({ error: 'blocked' });
+        return;
+      }
+
+      pc.onicecandidate = function (event) {
+        /* candidate 为 null 是收集结束的信号，不是一条地址 */
+        if (!event.candidate || !event.candidate.candidate) {
+          finish();
+          return;
+        }
+
+        var candidate = event.candidate;
+        var address = candidate.address || '';
+        var type = candidate.type || '';
+
+        if (!address || !type) {
+          var parts = (candidate.candidate || '').split(' ');
+          if (parts.length >= 8) {
+            if (!address) address = parts[4];
+            if (!type) type = parts[7];
+          }
+        }
+
+        if (!address || /\.local$/i.test(address)) return;
+
+        var bucket = (type === 'srflx' || type === 'prflx' || type === 'relay') ? publics : locals;
+        if (bucket.indexOf(address) === -1) bucket.push(address);
+      };
+
+      pc.onicegatheringstatechange = function () {
+        if (pc.iceGatheringState === 'complete') finish();
+      };
+
+      /* 没有数据通道就没有媒体需求，ICE 不会启动 */
+      try {
+        pc.createDataChannel('ipcx-claude');
+      } catch (e) {
+        try { pc.close(); } catch (ignored) {}
+        resolve({ error: 'blocked' });
+        return;
+      }
+
+      Promise.resolve().then(function () { return pc.createOffer(); })
+        .then(function (offer) { return pc.setLocalDescription(offer); })
+        .catch(function () { finish(); });
+
+      timer = window.setTimeout(finish, WEBRTC_TIMEOUT);
+    });
+  };
+
+  function randomSubdomain() {
+    var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    var out = '';
+    if (window.crypto && window.crypto.getRandomValues) {
+      var bytes = new Uint8Array(32);
+      window.crypto.getRandomValues(bytes);
+      for (var i = 0; i < 32; i++) out += chars.charAt(bytes[i] % chars.length);
+      return out;
+    }
+    for (var j = 0; j < 32; j++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+    return out;
+  }
+
+  P.ednsProbe = function () {
+    return new Promise(function (resolve) {
+      var controller = window.AbortController ? new AbortController() : null;
+      var timer = window.setTimeout(function () {
+        if (controller) controller.abort();
+        resolve(null);
+      }, 7000);
+
+      var sub = randomSubdomain();
+      var url = 'https://' + sub + '.edns.ip-api.com/json';
+      var opts = { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' };
+      if (controller) opts.signal = controller.signal;
+
+      window.fetch(url, opts)
+        .then(function (r) {
+          if (!r.ok) return window.fetch('https://edns.ip-api.com/json?t=' + sub, opts);
+          return r;
+        })
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (data) {
+          window.clearTimeout(timer);
+          if (data && data.dns && data.dns.ip) {
+            resolve({
+              ip: String(data.dns.ip).trim(),
+              geo: data.dns.geo ? String(data.dns.geo).trim() : '',
+              ecs: data.edns && data.edns.ip ? String(data.edns.ip).trim() : ''
+            });
+          } else {
+            resolve(null);
+          }
+        })
+        .catch(function () {
+          window.clearTimeout(timer);
+          resolve(null);
+        });
+    });
+  };
+
   window.IpcxProbe = P;
 })(window, document);

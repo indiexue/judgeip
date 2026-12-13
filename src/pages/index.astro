@@ -93,7 +93,7 @@ const homeExtraLd = isSelf && siteLang === lang ? [buildFaqLd(HOME_FAQS, lang, h
   includeWebApp={true}
   appFeatures={appFeatures}
   extraLd={homeExtraLd}
-  extraJs={isSelf ? ['/assets/js/probe.js', '/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/home-live.js', '/assets/js/homenet.js'] : ['/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/home-live.js']}
+  extraJs={isSelf ? ['/assets/js/probe.js', '/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/result-insights.js', '/assets/js/home-live.js', '/assets/js/homenet.js'] : ['/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/result-insights.js', '/assets/js/home-live.js']}
 >
   <IpcxHomeContent info={info} isSelf={isSelf} queryValue={rawQuery && !errorMsg ? info.ip : rawQuery} errorMsg={errorMsg} bootLoading={!info.isBogon || isSelf} resolvingIp={awaitingV4} />
   <section class="prose prose--page">

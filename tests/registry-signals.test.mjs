@@ -67,6 +67,9 @@ test('a foreign-registered leased range is not native, not residential and not D
   assert.equal(info.usageType, 'business');
   assert.equal(info.isDualIsp, false);
   assert.equal(info.isNative, false);
+  assert.deepEqual(info.ipOrigin, { status: 'native', rirCountry: 'US', geoCountry: 'US' });
+  assert.equal(info.ispClass, null);
+  assert.ok(native.evidence.some(e => e.field === 'RIR / GeoIP' && e.value === 'US / US · native'));
   assert.equal(network.status, '商业网络（租用地址段）');
   assert.equal(network.delta, -14);
   assert.ok(network.evidence.some((e) => e.field === 'registrant / ASN holder' && /2025-01-21/.test(e.value)));

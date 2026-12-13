@@ -53,10 +53,18 @@ export function locationText(info: HomeIpLookupResult, t: Tr): string {
 }
 
 export function nativeText(info: HomeIpLookupResult, t: Tr): string {
-  if (info.isNative === null) return t('未知', 'Unknown');
-  return info.isNative
+  const native = info.ipOrigin === undefined ? info.isNative : info.ipOrigin ? info.ipOrigin.status === 'native' : null;
+  if (native === null) return t('未知', 'Unknown');
+  return native
     ? t(`是（注册地 ${info.rirCountry}，定位 ${info.countryCode}）`, `Yes (registered ${info.rirCountry}, located ${info.countryCode})`)
     : t(`否（注册地 ${info.rirCountry}，定位 ${info.countryCode}）`, `No (registered ${info.rirCountry}, located ${info.countryCode})`);
+}
+
+export function ispText(info: HomeIpLookupResult, t: Tr): string {
+  if (info.ispClass === 'dual' || (info.ispClass === undefined && info.isDualIsp)) return t('双 ISP', 'Dual ISP');
+  if (info.ispClass === 'single') return t('单 ISP', 'Single ISP');
+  if (info.ispClass === 'hosting') return t('机房', 'Datacenter');
+  return '';
 }
 
 export function portsText(info: HomeIpLookupResult, t: Tr): string {
@@ -87,14 +95,18 @@ export function renderTextReport(info: HomeIpLookupResult, lang: Lang): string {
   } else {
     add(t('评分', 'Score'), scoreText(info, t));
     const typeParts = [info.ipTypeLabel];
-    if (info.isDualIsp) typeParts.push(t('双 ISP', 'Dual ISP'));
+    const badge = ispText(info, t);
+    if (badge) typeParts.push(badge);
     if (info.asnConflict) typeParts.push(t('! ASN 自声明冲突', '! ASN self-declaration conflict'));
     if (info.asnTrust && info.asnTrust.relief > 0) typeParts.push(t(`高信誉 ASN 减免 ${Math.round(info.asnTrust.relief * 100)}%`, `Trusted ASN relief ${Math.round(info.asnTrust.relief * 100)}%`));
     add(t('网络类型', 'Network type'), typeParts.join(' · '));
     add(t('运营商', 'Operator'), operatorText(info, t));
     add(t('位置', 'Location'), locationText(info, t));
     if (known(info.timezone)) add(t('时区', 'Time zone'), info.timezone);
-    add(t('原生 IP', 'Native IP'), nativeText(info, t));
+    if (info.ipOrigin) {
+      const { status, rirCountry, geoCountry } = info.ipOrigin;
+      add(t('IP 来源', 'IP origin'), (status === 'native' ? t('原生 IP', 'Native IP') : t('广播 IP', 'Broadcast IP')) + ' · RIR ' + rirCountry + ' / GeoIP ' + geoCountry);
+    } else if (info.ipOrigin === undefined) add(t('原生 IP', 'Native IP'), nativeText(info, t));
     add(t('代理', 'Proxy'), info.proxyLabel);
     if (info.deviceSharing) {
       add(t('共享活跃度', 'Device sharing'), `${info.deviceSharing.label} (${info.deviceSharing.note})`);
@@ -143,7 +155,7 @@ export function renderCompareText(infos: HomeIpLookupResult[], lang: Lang): stri
     return [
       info.ip,
       `  ${t('评分', 'Score')}${colon}${scoreText(info, t)}`,
-      `  ${t('网络', 'Network')}${colon}${[info.ipTypeLabel, operatorText(info, t), info.countryCode].filter(Boolean).join(' · ')}`,
+      `  ${t('网络', 'Network')}${colon}${[info.ipTypeLabel, ispText(info, t), operatorText(info, t), info.countryCode].filter(Boolean).join(' · ')}`,
       `  ${t('原生 IP', 'Native IP')}${colon}${nativeText(info, t)}`,
       `  ${t('代理', 'Proxy')}${colon}${info.proxyLabel}`,
       `  ${t('威胁记录', 'Threats')}${colon}${info.threatLabel}`,

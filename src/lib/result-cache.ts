@@ -1,6 +1,6 @@
 import type { HomeIpLookupResult } from './ipcx-lookup';
 
-export const RESULT_CACHE_VERSION = 'lookup-v1-2026-12-02';
+export const RESULT_CACHE_VERSION = 'lookup-v2-2026-12-13';
 export const RESULT_CACHE_TTL_SECONDS = 12 * 60 * 60;
 
 function key(ip: string): string {

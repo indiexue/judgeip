@@ -202,3 +202,18 @@ test('concurrent writes remain deduplicated and keep score buckets consistent', 
   assert.equal((await rows('SELECT * FROM ranked_ips')).length, 3);
   await assertBuckets();
 });
+
+test('same-ASN sample is independent of site ranking threshold and hides small averages', async () => {
+  const sample = async (ip, score) => {
+    const result = await lookupRankings(info(ip, score), true, db, now, 100, true);
+    assert.equal(result.siteRanking, null);
+    return result.asnSample;
+  };
+  assert.deepEqual(await sample('8.8.8.8', 81), { count: 1, average: null });
+  await record(info('1.1.1.1', 10, 13335));
+  assert.deepEqual(await sample('8.8.4.4', 92), { count: 2, average: null });
+  assert.deepEqual(await sample('8.8.8.8', 80), { count: 2, average: null });
+  assert.deepEqual(await sample('8.8.8.9', 90), { count: 3, average: 87.3 });
+  const expired = await lookupRankings(info('8.8.8.8', 80), true, db, now + RANKING_WINDOW_MS, 100, true);
+  assert.deepEqual(expired.asnSample, { count: 1, average: null });
+});

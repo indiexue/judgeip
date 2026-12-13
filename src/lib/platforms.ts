@@ -136,3 +136,48 @@ export function judgePlatforms(info: Facts, lang: Lang) {
     };
   });
 }
+
+// Country-level risk estimates only. Keep the AI baselines aligned with /ai.
+// Claude uses the published allowlist including dependencies (2026-11-12).
+// https://www.anthropic.com/legal/supported-regions
+const claudeCountries = new Set((
+  'AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BE BZ BJ BT BO BA BW BR BN BG BF BI CV KH CM CA CF TD CL CO KM CG CD CR CI HR CY CZ ' +
+  'DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HU IS IN ID IQ IE IL IT JM JP JO KZ KE KI KW KG ' +
+  'LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ NA NR NP NL NZ NI NE NG MK NO OM PK PW PS PA PG PY PE PH ' +
+  'PL PT QA RO RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SO SB ZA KR SS ES LK SD SR SE CH TW TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VA VN ZM ZW ' +
+  'AS GU MP PR UM VI AI BM IO VG KY FK GI GG IM JE MS PN SH GS TC AX FO GL BL GF GP MF MQ NC PF PM RE TF WF YT AW BQ CW SX BV SJ CC CX HM NF CK NU TK'
+).split(' '));
+const regionalRisks: Record<string, string[]> = {
+  chatgpt: ['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU', 'VE'],
+  gemini: ['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU'],
+  grok: ['CN', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU'],
+  netflix: ['CN', 'KP', 'RU', 'SY'],
+  tiktok: ['CN', 'HK', 'IN', 'AF', 'IR', 'KP'],
+};
+const serviceRules: Platform[] = [
+  ...['Claude', 'ChatGPT', 'Gemini', 'Grok', 'Netflix'].map((name): Platform => ({
+    name, id: name.toLowerCase(), category: 'social', traceHost: '',
+    minScore: name === 'Netflix' ? 60 : 68, requires: ['noProxy', 'clean'],
+  })),
+  PLATFORMS.find(platform => platform.id === 'tiktok')!,
+];
+
+export function assessServices(info: Facts & Pick<HomeIpLookupResult, 'countryCode' | 'ipOrigin' | 'regionEn'>) {
+  if (info.isBogon) return [];
+  const country = info.countryCode.toUpperCase();
+  const facts = { ...info, isNative: info.ipOrigin ? info.ipOrigin.status === 'native' : null };
+  return serviceRules.map(rule => {
+    const verdict = judgePlatform(rule, facts);
+    const restricted = rule.id === 'claude'
+      ? !claudeCountries.has(country) || (country === 'UA' && /Crimea|Donetsk|Kherson|Luhansk|Zaporizhzhia/i.test(info.regionEn || ''))
+      : regionalRisks[rule.id].includes(country);
+    const reason = !/^[A-Z]{2}$/.test(country) || ['EU', 'XX', 'ZZ'].includes(country) ? 'missing'
+      : restricted ? 'region'
+      : info.hasThreat ? 'threat' : info.isProxy ? 'proxy'
+      : ['hosting', 'cdn'].includes(info.usageType) ? 'hosting'
+      : info.score !== null && info.score < rule.minScore ? 'score'
+      : verdict.level === 'unknown' || info.usageType === 'unknown' || info.hasThreat == null ? 'missing'
+      : verdict.level !== 'pass' ? (facts.isNative === false ? 'origin' : 'type') : 'pass';
+    return { name: rule.name, reason, minScore: rule.minScore, risk: reason !== 'pass' };
+  });
+}

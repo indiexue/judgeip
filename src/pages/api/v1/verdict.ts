@@ -31,7 +31,7 @@ export const GET: APIRoute = async ({ request, url }) => {
       verdictTitleZh: titleZh, verdictTitleEn: titleEn, verdictSummaryZh: info.threatLabel, verdictSummaryEn: en.threatLabel,
       scoreConfidence: info.scoreConfidence, reputationCoverage: info.reputationCoverage, reputationChecks: info.reputationChecks,
       geo: { countryCode: info.countryCode, countryName: info.countryZh, region: info.region, city: info.city, latitude: info.latitude, longitude: info.longitude, timezone: info.timezone },
-      network: { asn: info.asn, asnCode: info.asnCode, isp: info.isp, org: info.org, domain: info.domain, usageType: info.usageType, rirCountryCode: info.rirCountry, nativeStatus: info.isNative === null ? 'unknown' : info.isNative ? 'native' : 'broadcast' },
+      network: { ipOrigin: info.ipOrigin ?? null, ispClass: info.ispClass ?? null, asn: info.asn, asnCode: info.asnCode, isp: info.isp, org: info.org, domain: info.domain, usageType: info.usageType, rirCountryCode: info.rirCountry, nativeStatus: info.ipOrigin?.status ?? 'unknown' },
       signals: { isDatacenter: info.isDatacenter, isProxyOrVpn: info.isProxy, isAbuserOrCrawler: info.hasThreat, hasExposedProxyPorts: info.portsKnown ? info.proxyPorts.length > 0 : null, openPorts: info.openPorts, vulnsCount: info.vulnsCount },
       scoreBase: info.scoreBase,
       factors: info.factors.map((f, i) => ({ id: f.key, delta: f.delta, severity: f.tone === 'leak' ? 'bad' : f.tone === 'ok' ? 'good' : f.tone === 'warn' ? 'warn' : 'info', titleZh: f.label, titleEn: en.factors[i].label, detailZh: f.status, detailEn: en.factors[i].status, evidence: f.evidence })),

@@ -18,7 +18,7 @@ const html = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
   currentLabel={pick(lang, 'DNS 泄露检测', 'DNS leak test')}
   activeNav="/dnsleak"
   extraCss={[]}
-  extraJs={["/assets/js/dnsleak.js"]}
+  extraJs={["/assets/js/probe.js", "/assets/js/dnsleak.js"]}
 >
   <Fragment set:html={html} />
 </IpcxLayout>

@@ -8,7 +8,7 @@
 import type { HomeIpLookupResult } from './ipcx-lookup';
 import type { Lang } from './i18n';
 import { SCORE_MAX, formatDelta } from './score-rules';
-import { scoreText, operatorText, locationText, nativeText, portsText, blocklistText, type Tr } from './text-report';
+import { scoreText, operatorText, locationText, nativeText, portsText, blocklistText, ispText, type Tr } from './text-report';
 
 const SITE = 'https://judgeip.com';
 
@@ -72,7 +72,7 @@ export function renderAnsiReport(info: HomeIpLookupResult, lang: Lang): string {
   } else {
     add(t('评分', 'Score'), scoreText(info, t), ansi.bold + scoreTone(info.score));
     const typeParts = [info.ipTypeLabel];
-    if (info.isDualIsp) typeParts.push(t('双 ISP', 'Dual ISP'));
+    if (ispText(info, t)) typeParts.push(ispText(info, t));
     if (info.asnConflict) typeParts.push(t('! ASN 自声明冲突', '! ASN self-declaration conflict'));
     if (info.asnTrust && info.asnTrust.relief > 0) typeParts.push(t(`高信誉 ASN 减免 ${Math.round(info.asnTrust.relief * 100)}%`, `Trusted ASN relief ${Math.round(info.asnTrust.relief * 100)}%`));
     const typeColor = /机房|hosting|data center/i.test(info.ipTypeLabel) ? ansi.yellow : /住宅|移动|residential|mobile/i.test(info.ipTypeLabel) ? ansi.green : '';
@@ -162,7 +162,7 @@ export function renderMarkdownReport(info: HomeIpLookupResult, lang: Lang): stri
   lines.push('| --- | --- |');
 
   const typeParts = [info.ipTypeLabel];
-  if (info.isDualIsp) typeParts.push(t('双 ISP', 'Dual ISP'));
+  if (ispText(info, t)) typeParts.push(ispText(info, t));
   lines.push(`| ${t('网络类型', 'Network type')} | ${typeParts.join(' · ')} |`);
   lines.push(`| ${t('运营商', 'Operator')} | ${operatorText(info, t)} |`);
   lines.push(`| ${t('位置', 'Location')} | ${locationText(info, t)} |`);

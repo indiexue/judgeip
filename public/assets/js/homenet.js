@@ -181,6 +181,8 @@
   }
 
   function renderFamily(v4, v6) {
+    root.setAttribute('data-stack-v4', v4 || (V4.test(visibleIp) ? visibleIp : ''));
+    root.setAttribute('data-stack-v6', v6 || (V6.test(visibleIp) ? visibleIp : ''));
     var target = cell('family');
     var wrap = target && target.querySelector('.tags');
     if (!wrap) return;

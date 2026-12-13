@@ -11,6 +11,9 @@
   var fmt = function (n) { return Number(n).toLocaleString('en-US'); };
 
   function t(zh, en) {
+    var locale = document.documentElement.lang;
+    if (locale === 'ja') return { Checked: '累計', times: '回', Today: '本日', 'Online since': '開始日' }[en] || en;
+    if (locale === 'ko') return { Checked: '누적 검사', times: '회', Today: '오늘', 'Online since': '시작일' }[en] || en;
     if (typeof window.T === 'function') return window.T(zh, en);
     var lang = (document.documentElement.lang || '').toLowerCase();
     return lang.indexOf('en') === 0 ? en : zh;
@@ -26,15 +29,15 @@
         '<span class="site-stats__dot" aria-hidden="true"></span>' +
         t('今日', 'Today') + ' <strong class="mono" data-stats-today>' + fmt(stats.todayChecks) + '</strong> ' + t('次', 'times') +
       '</span>' +
-      '<span class="site-stats__item">' +
+      (stats.onlineSince ? '<span class="site-stats__item">' +
         '<svg class="site-stats__icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M13 2h-9a1 1 0 0 0-1 1v10a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zM5 4h6v2H5V4zm0 4h6v2H5V8z"/></svg>' +
         t('上线于', 'Online since') + ' <strong class="mono" data-stats-since>' + (stats.onlineSince || '') + '</strong>' +
-      '</span>';
+      '</span>' : '');
     wrap.hidden = false;
   }
 
   function renderAll(stats) {
-    if (!stats || typeof stats.totalChecks !== 'number') return;
+    if (!stats || !Number.isSafeInteger(stats.totalChecks) || stats.totalChecks < 1 || !Number.isSafeInteger(stats.todayChecks) || stats.todayChecks < 0) return;
     var wraps = document.querySelectorAll('[data-site-stats]');
     for (var i = 0; i < wraps.length; i++) {
       build(wraps[i], stats);

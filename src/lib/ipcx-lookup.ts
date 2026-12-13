@@ -1,7 +1,8 @@
 import { cachedUpstream } from './edge-cache';
 import { readResultCache, writeResultCache } from './result-cache';
-import { EMPTY_RANKINGS, lookupRankings, type IpRankings } from './ip-rankings';
+import { EMPTY_RANKINGS, lookupWithSample, type IpRankings } from './ip-rankings';
 import { getAsnShieldStats, type AsnShieldSummary } from './asn-shield-stats';
+import { assessServices } from './platforms';
 import { AI_UNSUPPORTED_REGIONS } from './scenario-profiles';
 import { recordLookupStat } from './site-stats';
 import { recordSourceStats, type SourceObservation } from './source-stats';
@@ -133,7 +134,27 @@ export interface GeoConsensusSummary {
   familyVotes: Array<{ family: string; country: string; source: string }>;
 }
 
+// Country agreement is independent of the stricter scoring rule for CDNs and registrants.
+export function classifyOrigin(rir: string, geo: string) {
+  const rirCountry = rir.trim().toUpperCase();
+  const geoCountry = geo.trim().toUpperCase();
+  if (![rirCountry, geoCountry].every(cc => isRegionCode(cc) && !['ZZ', 'UN', 'QO'].includes(cc))) return null;
+  return { status: rirCountry === geoCountry ? 'native' as const : 'broadcast' as const, rirCountry, geoCountry };
+}
+
+export function classifyIsp(asnType: string, companyType: string, datacenter: boolean | null) {
+  const types = [asnType, companyType].map(value => value.trim().toLowerCase());
+  if (types.some(type => !type || type === 'unknown' || type === 'n/a')) return null;
+  const count = types.filter(type => type === 'isp').length;
+  if (count === 2) return 'dual';
+  if (count === 1) return 'single';
+  return datacenter || types.includes('hosting') ? 'hosting' : null;
+}
+
 export interface HomeIpLookupResult extends IpRankings {
+  ispClass?: ReturnType<typeof classifyIsp>;
+  serviceEstimates?: ReturnType<typeof assessServices>;
+  ipOrigin?: ReturnType<typeof classifyOrigin>;
   ip: string;
   version: 4 | 6;
   isBogon: boolean;
@@ -596,9 +617,39 @@ async function fetchShodan<T>(ipv4: string): Promise<T | null> {
 export interface AsnTrafficShare { asn: number; human: number; bot: number; dateRange: string }
 const radarCache = new Map<number, { exp: number; share: AsnTrafficShare | null }>();
 
-async function fetchRadarBotShare(asn: number, tokens: string): Promise<AsnTrafficShare | null> {
+const pendingRadar = new Map<number, Promise<AsnTrafficShare | null>>();
+
+function fetchRadarBotShare(asn: number, tokens: string): Promise<AsnTrafficShare | null> {
+  const pending = pendingRadar.get(asn);
+  if (pending) return pending;
+  const task = readRadarShare(asn, tokens).finally(() => pendingRadar.delete(asn));
+  pendingRadar.set(asn, task);
+  return task;
+}
+
+async function readRadarShare(asn: number, tokens: string): Promise<AsnTrafficShare | null> {
   const hit = radarCache.get(asn);
   if (hit && hit.exp > Date.now()) return hit.share;
+  const key = 'radar:bot-class:7d:' + asn;
+  let kv;
+  try {
+    const { getEdgeEnv } = await import('./edge-env');
+    kv = getEdgeEnv().IP_CACHE;
+    const cached = await kv?.get<{ share: AsnTrafficShare | null }>(key, 'json');
+    if (cached && (cached.share === null || cached.share?.asn === asn)) return cached.share;
+  } catch { /* KV unavailable, still use the upstream circuit breaker. */ }
+  const share = await requestRadarShare(asn, tokens);
+  const ttl = share ? 12 * 3600 : 300;
+  if (radarCache.size >= 600) {
+    const first = radarCache.keys().next().value;
+    if (first !== undefined) radarCache.delete(first);
+  }
+  radarCache.set(asn, { exp: Date.now() + ttl * 1000, share });
+  try { await kv?.put(key, JSON.stringify({ share }), { expirationTtl: ttl }); } catch { /* best effort */ }
+  return share;
+}
+
+async function requestRadarShare(asn: number, tokens: string): Promise<AsnTrafficShare | null> {
   type RadarResp = { success?: boolean; result?: { summary_0?: { human?: string | number; bot?: string | number } } };
   const { value: resp } = await withKeys('api.cloudflare.com', tokens, (token, id) => fetchJson<RadarResp>(
     `https://api.cloudflare.com/client/v4/radar/http/summary/bot_class?asn=${asn}&dateRange=7d&format=json`,
@@ -606,16 +657,13 @@ async function fetchRadarBotShare(asn: number, tokens: string): Promise<AsnTraff
     { Authorization: `Bearer ${token}` },
     id,
   ));
-  const human = Number(resp?.result?.summary_0?.human);
-  const bot = Number(resp?.result?.summary_0?.bot);
-  if (!resp?.success || !Number.isFinite(human) || !Number.isFinite(bot) || human < 0 || bot < 0 || Math.abs(human + bot - 100) > 1) return null;
-  const share = { asn, human: Math.round(human * 10) / 10, bot: Math.round(bot * 10) / 10, dateRange: '7d' };
-  if (radarCache.size > 600) {
-    const first = radarCache.keys().next().value;
-    if (first !== undefined) radarCache.delete(first);
-  }
-  radarCache.set(asn, { exp: Date.now() + 12 * 3600 * 1000, share });
-  return share;
+  const summary = resp?.result?.summary_0;
+  if (!resp?.success || !summary || ![summary.human, summary.bot].every(value =>
+    typeof value === 'number' || (typeof value === 'string' && value.trim().length > 0))) return null;
+  const human = Number(summary.human);
+  const bot = Number(summary.bot);
+  if (![human, bot].every(value => value >= 0 && value <= 100) || Math.abs(human + bot - 100) > 1) return null;
+  return { asn, human: Math.round(human * 10) / 10, bot: Math.round(bot * 10) / 10, dateRange: '7d' };
 }
 
 /* PeeringDB 按 ASN 缓存（节点内 6 小时有效，避免重复请求） */
@@ -1581,7 +1629,8 @@ async function runLookup(
   const cacheKey = parsed.normalized;
   const edgeCached = await readResultCache(cacheKey);
   if (edgeCached && edgeCached.lookupStatus === 'complete' && !isSelf && !streamOpts?.bypassCache) {
-    return { ...edgeCached, sourceDetails: edgeCached.sourceDetails?.map((source) => ({ ...source, cached: true, ms: 0 })) };
+    const rankings = await lookupWithSample(edgeCached, false);
+    return { ...edgeCached, asnSample: null, ...rankings, sourceDetails: edgeCached.sourceDetails?.map((source) => ({ ...source, cached: true, ms: 0 })) };
   }
   const cached = memCache.get(cacheKey);
   if (cached && cached.exp > Date.now() && !isSelf && !streamOpts?.bypassCache) {
@@ -1596,7 +1645,7 @@ async function runLookup(
       for (const ev of cachedSources) streamOpts.onSource(ev);
     }
     const [cachedRankings, cachedAsnShield] = await Promise.all([
-      lookupRankings(cached.data, false),
+      lookupWithSample(cached.data, false),
       getAsnShieldStats(cached.data.asn),
     ]);
     return {
@@ -2216,6 +2265,7 @@ async function runLookup(
   }
 
   const rirName = routing.rirName || '—';
+  const ipOrigin = classifyOrigin(routing.rirCountry || '', countryCode);
   const rirCountry = (routing.rirCountry || ipapiIs?.asn?.country || '').toUpperCase();
   // 广播 IP：地址段的国家字段写成了定位国家，但登记机构在别国（如拉脱维亚公司登记、标成美国的段）。
   // 内置 ASN 表里的家宽和移动运营商不做这项判断，跨国运营商的子公司段常由总部登记。
@@ -2467,6 +2517,7 @@ async function runLookup(
       delta: nativeDelta,
       tone: isNative === null || usage === 'cdn' ? 'muted' : isNative ? 'ok' : 'warn',
       evidence: [
+        ...(ipOrigin ? ev('JudgeIP', 'RIR / GeoIP', ipOrigin.rirCountry + ' / ' + ipOrigin.geoCountry + ' · ' + ipOrigin.status) : []),
         ...routing.whoisLines,
         ...ev('Cloudflare', 'request.cf.country', cf?.country),
         ...ev('ipapi.is', 'location.country_code', ipapiIs?.location?.country_code),
@@ -2675,6 +2726,7 @@ async function runLookup(
     ipTypeTone,
     usageType: networkKnown ? usage : 'unknown',
     isDualIsp,
+    ispClass: classifyIsp(ipapiAsnType, ipapiCompanyType, isDatacenter),
     asnConflict,
     asnTrust: asnTrust.relief > 0 ? asnTrust : null,
     typeMix,
@@ -2692,6 +2744,7 @@ async function runLookup(
     domain: domain || '—',
     rirName,
     rirCountry,
+    ipOrigin,
     registrantCountry: registrant?.country || undefined,
     isNative,
     isDatacenter,
@@ -2743,6 +2796,8 @@ async function runLookup(
     continentZh: CONTINENT_ZH[continentCode] || '未知',
   };
 
+  result.serviceEstimates = assessServices(result);
+
   if (memCache.size > CACHE_MAX_ENTRIES) {
     const first = memCache.keys().next().value;
     if (first) memCache.delete(first);
@@ -2776,7 +2831,7 @@ async function runLookup(
   };
 
   const [rankings, asnShield] = await Promise.all([
-    lookupRankings(result, true),
+    lookupWithSample(result, true),
     getAsnShieldStats(result.asn),
     recordLookupStat(result),
     recordSourceStats(result, sourceObs),

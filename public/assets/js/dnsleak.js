@@ -9,7 +9,6 @@
   var root = document.getElementById('dnsleak');
   if (!root) return;
 
-  var PROBE_TIMEOUT = 7000;
 
   var probeCount = parseInt(root.getAttribute('data-probes'), 10) || 8;
   var visibleIp = (root.getAttribute('data-visible-ip') || '').trim();
@@ -48,55 +47,8 @@
     );
   }
 
-  function randomSubdomain() {
-    var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    var out = '';
-    if (window.crypto && window.crypto.getRandomValues) {
-      var bytes = new Uint8Array(32);
-      window.crypto.getRandomValues(bytes);
-      for (var i = 0; i < 32; i++) out += chars.charAt(bytes[i] % chars.length);
-      return out;
-    }
-    for (var j = 0; j < 32; j++) out += chars.charAt(Math.floor(Math.random() * chars.length));
-    return out;
-  }
-
   function singleEdnsProbe() {
-    return new Promise(function (resolve) {
-      var controller = window.AbortController ? new AbortController() : null;
-      var timer = window.setTimeout(function () {
-        if (controller) controller.abort();
-        resolve(null);
-      }, PROBE_TIMEOUT);
-
-      var sub = randomSubdomain();
-      var url = 'https://' + sub + '.edns.ip-api.com/json';
-      var opts = { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' };
-      if (controller) opts.signal = controller.signal;
-
-      window.fetch(url, opts)
-        .then(function (r) {
-          if (!r.ok) return window.fetch('https://edns.ip-api.com/json?t=' + sub, opts);
-          return r;
-        })
-        .then(function (r) { return r && r.ok ? r.json() : null; })
-        .then(function (data) {
-          window.clearTimeout(timer);
-          if (data && data.dns && data.dns.ip) {
-            resolve({
-              ip: String(data.dns.ip).trim(),
-              geo: data.dns.geo ? String(data.dns.geo).trim() : '',
-              ecs: data.edns && data.edns.ip ? String(data.edns.ip).trim() : ''
-            });
-          } else {
-            resolve(null);
-          }
-        })
-        .catch(function () {
-          window.clearTimeout(timer);
-          resolve(null);
-        });
-    });
+    return window.IpcxProbe.ednsProbe();
   }
 
   var ISP_TYPES = ['isp', 'mobile', 'business', 'dia', 'residential'];

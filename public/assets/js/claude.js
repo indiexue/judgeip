@@ -346,88 +346,25 @@
      地址一致或只探到内网地址，是「这条旁路通着」（原项目的口径，记一半）；
      .local 结尾的是 mDNS 混淆，那是浏览器的保护生效了，不算地址。 */
   function detectWebrtc() {
-    return new Promise(function (resolve) {
-      var PeerConnection = window.RTCPeerConnection || window.webkitRTCPeerConnection || window.mozRTCPeerConnection;
-      if (!PeerConnection || !stunUrls.length) {
-        resolve(outcome(T('浏览器不支持 WebRTC', 'WebRTC not supported by this browser'), 0));
-        return;
+    if (!probe || !probe.collectIce) return Promise.resolve(outcome(T('探测不可用', 'Probe unavailable'), 0));
+    return probe.collectIce(stunUrls, WEBRTC_TIMEOUT).then(function (result) {
+      if (result.error) return outcome(result.error === 'unsupported'
+        ? T('浏览器不支持 WebRTC', 'WebRTC not supported by this browser')
+        : T('无法建立探测连接', 'Could not open a probe connection'), 0);
+      var publics = result.publics;
+      var locals = result.locals;
+      var comparable = publics.filter(function (a) { return visibleIp !== '' && sameFamily(a, visibleIp); });
+      var leaked = comparable.filter(function (a) { return a !== visibleIp; });
+
+      if (leaked.length) {
+        return outcome(T('公网地址 ', 'Public address ') + leaked.join(T('、', ', ')) + T(' 与本站看到的 ', ' does not match ') + visibleIp + T(' 不一致', ' seen by this site'), 1);
+      } else if (publics.length) {
+        return outcome(T('探到公网地址 ', 'Found public address ') + publics.join(T('、', ', ')) + (comparable.length ? T('，与本站看到的一致', ', same as this site sees') : ''), 0.5);
+      } else if (locals.length) {
+        return outcome(T('探到内网地址 ', 'Found local address ') + locals.join(T('、', ', ')), 0.5);
+      } else {
+        return outcome(T('未探到任何地址', 'No address found'), 0);
       }
-
-      var publics = [];
-      var locals = [];
-      var settled = false;
-      var pc;
-      var timer;
-
-      function finish() {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        try { pc.close(); } catch (e) { /* 已经关了就算了 */ }
-
-        var comparable = publics.filter(function (a) { return visibleIp !== '' && sameFamily(a, visibleIp); });
-        var leaked = comparable.filter(function (a) { return a !== visibleIp; });
-
-        if (leaked.length) {
-          resolve(outcome(T('公网地址 ', 'Public address ') + leaked.join(T('、', ', ')) + T(' 与本站看到的 ', ' does not match ') + visibleIp + T(' 不一致', ' seen by this site'), 1));
-        } else if (publics.length) {
-          resolve(outcome(T('探到公网地址 ', 'Found public address ') + publics.join(T('、', ', ')) + (comparable.length ? T('，与本站看到的一致', ', same as this site sees') : ''), 0.5));
-        } else if (locals.length) {
-          resolve(outcome(T('探到内网地址 ', 'Found local address ') + locals.join(T('、', ', ')), 0.5));
-        } else {
-          resolve(outcome(T('未探到任何地址', 'No address found'), 0));
-        }
-      }
-
-      try {
-        pc = new PeerConnection({ iceServers: [{ urls: stunUrls }] });
-      } catch (e) {
-        resolve(outcome(T('无法建立探测连接', 'Could not open a probe connection'), 0));
-        return;
-      }
-
-      pc.onicecandidate = function (event) {
-        /* candidate 为 null 是收集结束的信号，不是一条地址 */
-        if (!event.candidate || !event.candidate.candidate) {
-          finish();
-          return;
-        }
-
-        var candidate = event.candidate;
-        var address = candidate.address || '';
-        var type = candidate.type || '';
-
-        if (!address || !type) {
-          var parts = (candidate.candidate || '').split(' ');
-          if (parts.length >= 8) {
-            if (!address) address = parts[4];
-            if (!type) type = parts[7];
-          }
-        }
-
-        if (!address || /\.local$/i.test(address)) return;
-
-        var bucket = (type === 'srflx' || type === 'prflx' || type === 'relay') ? publics : locals;
-        if (bucket.indexOf(address) === -1) bucket.push(address);
-      };
-
-      pc.onicegatheringstatechange = function () {
-        if (pc.iceGatheringState === 'complete') finish();
-      };
-
-      /* 没有数据通道就没有媒体需求，ICE 不会启动 */
-      try {
-        pc.createDataChannel('ipcx-claude');
-      } catch (e) {
-        finish();
-        return;
-      }
-
-      pc.createOffer()
-        .then(function (offer) { return pc.setLocalDescription(offer); })
-        .catch(function () { finish(); });
-
-      timer = window.setTimeout(finish, WEBRTC_TIMEOUT);
     });
   }
 

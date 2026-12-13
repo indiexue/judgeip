@@ -7,7 +7,7 @@ import type { HomeIpLookupResult } from './ipcx-lookup';
 import type { Lang } from './i18n';
 import { parseIp } from './ip-utils';
 import { MANY_PORTS_THRESHOLD, SCORE_MAX, formatDelta, type ScoreFactorKey } from './score-rules';
-import { blocklistText, portsText, scoreText, type Tr } from './text-report';
+import { blocklistText, portsText, scoreText, ispText, type Tr } from './text-report';
 
 /* 一次最多并排几个 IP */
 export const COMPARE_MAX = 6;
@@ -112,6 +112,8 @@ export function compareColumn(info: HomeIpLookupResult, lang: Lang): CompareColu
     };
   }
 
+  const native = info.ipOrigin === undefined ? info.isNative : info.ipOrigin ? info.ipOrigin.status === 'native' : null;
+  const badge = ispText(info, t);
   const place = [info.region, info.city].filter(known).join(' · ');
   const cells: Record<CompareField, CompareCell> = {
     score:
@@ -127,14 +129,14 @@ export function compareColumn(info: HomeIpLookupResult, lang: Lang): CompareColu
     type: {
       text: info.ipTypeLabel,
       tone: TYPE_TONE[info.ipTypeTone],
-      ...(info.isDualIsp ? { sub: t('双 ISP', 'Dual ISP') } : {}),
+      ...(badge ? { sub: badge } : {}),
     },
     native:
-      info.isNative === null
+      native === null
         ? { text: t('未知', 'Unknown'), tone: 'muted' }
         : {
-            text: info.isNative ? t('是', 'Yes') : t('否', 'No'),
-            tone: info.isNative ? 'ok' : 'warn',
+            text: native ? t('是', 'Yes') : t('否', 'No'),
+            tone: native ? 'ok' : 'warn',
             sub: t(`注册 ${info.rirCountry} · 定位 ${info.countryCode}`, `Registered ${info.rirCountry} · located ${info.countryCode}`),
           },
     proxy: { text: info.proxyLabel, tone: flagTone(info.isProxy) },

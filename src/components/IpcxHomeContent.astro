@@ -1,14 +1,17 @@
 ---
 import { STREAM_SOURCES, type HomeIpLookupResult } from '../lib/ipcx-lookup';
-import { getLang, localePath } from '../lib/i18n';
+import { getLang, getSiteLang, localePath } from '../lib/i18n';
 import { formatDelta } from '../lib/score-rules';
 import { limitedNotice } from '../lib/lookup-en';
 import { HOME_FAQS } from '../lib/home-faq';
 import { HOME_SCENARIOS, MULTI_SOURCE_COMPARE } from '../lib/home-scenarios';
+import { recommendations } from '../config/recommendations';
 import { TURNSTILE_WIDGETS } from '../lib/turnstile';
 
 const lang = getLang(Astro.locals);
 const t = (zh: string, en: string) => (lang === 'en' ? en : zh);
+const siteLang = getSiteLang(Astro.locals);
+const local = (zh: string, en: string, ja: string, ko: string) => ({ zh, en, ja, ko })[siteLang];
 const lp = (path: string) => localePath(path, lang);
 
 interface Props {
@@ -233,6 +236,7 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
         name="ip"
         value={queryValue}
         data-mask-query
+        aria-keyshortcuts="/"
         data-ip-search-input
         placeholder={t('查任意 IPv4 / IPv6…', 'Check any IPv4 / IPv6…')}
         inputmode="text"
@@ -252,6 +256,13 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
     </form>
   </div>
 </div>
+
+<nav class="quick-ips" aria-label={local('热门快查', 'Quick checks', 'クイック検索', '빠른 조회')}>
+  <span>{local('热门快查', 'Quick checks', 'クイック検索', '빠른 조회')}</span>
+  {['1.1.1.1', '8.8.8.8', '9.9.9.9', '208.67.222.222'].map(ip =>
+    <a class="mono" rel="nofollow" href={localePath('/', siteLang) + '?ip=' + ip}>{ip}</a>
+  )}
+</nav>
 
 <!-- 切节点连拍实时雷达面板（默认收起，点击「连拍选节点」展开；边切代理边自动抓包评分排榜） -->
 <section class="radar-dock" id="live-radar-dock" data-radar-dock hidden aria-live="polite">
@@ -298,7 +309,7 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
     <div class="hero-box__identity">
       <span class="proto-pill mono" data-field="protoVersion">IPv{info.version}</span>
 
-      <button class="mask" type="button" data-mask-toggle aria-pressed="false" aria-label={t('隐藏 IP 地址', 'Hide IP address')} title={t('隐藏 IP 地址', 'Hide IP address')}>
+      <button class="mask" type="button" aria-keyshortcuts="M" data-mask-toggle aria-pressed="false" aria-label={t('隐藏 IP 地址', 'Hide IP address')} title={t('隐藏 IP 地址', 'Hide IP address')}>
         <svg class="mask__icon mask__icon--show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M2.6 12S6.4 5.8 12 5.8 21.4 12 21.4 12 17.6 18.2 12 18.2 2.6 12 2.6 12z"></path>
           <circle cx="12" cy="12" r="2.9"></circle>
@@ -357,15 +368,6 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
             {t('ASN 声明冲突', 'ASN Conflict')}
           </span>
         )}
-        {info.isDualIsp && (
-          <span
-            class="badge badge--solid badge--green"
-            tabindex="0"
-            data-tip={t('ASN 与地址段登记机构均为电信/宽带运营商', 'Both origin ASN and range registrant are consumer ISPs')}
-          >
-            {t('双 ISP', 'Dual ISP')}
-          </span>
-        )}
         {info.asnTrust && info.asnTrust.relief > 0 && (
           <span
             class="badge badge--green"
@@ -373,11 +375,6 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
             data-tip={lang === 'en' ? info.asnTrust.basisEn : info.asnTrust.basis}
           >
             {t(`高信誉 ASN (-${Math.round(info.asnTrust.relief * 100)}%)`, `Trusted ASN (-${Math.round(info.asnTrust.relief * 100)}%)`)}
-          </span>
-        )}
-        {!info.isBogon && (
-          <span class={`badge badge--solid badge--${info.isNative === null ? 'gray' : info.isNative ? 'green' : 'amber'}`}>
-            {info.isNative === null ? t('原生未知', 'Origin unknown') : info.isNative ? t('原生 IP', 'Native IP') : t('广播 IP', 'Geo-announced')}
           </span>
         )}
         {info.isProxy && <span class="badge badge--solid badge--danger">{info.proxyLabel}</span>}
@@ -389,6 +386,13 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
   </div>
 
   <!-- Split Dashboard Body -->
+  <div class="insight verdict-issues" data-conclusion hidden>
+    <strong aria-live="polite" data-outcome></strong>
+    <details hidden data-issues>
+      <summary>{local('问题清单与修复建议', 'Issues and fixes', '問題と対処法', '문제 및 해결 방법')}</summary>
+      <ul></ul>
+    </details>
+  </div>
   <div class="hero-box__body">
     <!-- Left Column: Purity Score Gauge & Summary Reasons -->
     <div class="hero-score" data-field="heroScorePanel">
@@ -802,14 +806,22 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
         </span>
       </div>
 
+      <div class="hero-meta__row" data-origin-row hidden>
+        <span class="hero-meta__label">{local('IP 来源', 'IP origin', 'IP の登録地域', 'IP 출처')}</span>
+        <span class="hero-meta__val" data-field="ipOrigin"></span>
+      </div>
+      <div class="hero-meta__row" data-sample-row hidden>
+        <span class="hero-meta__label">{local('同段画像', 'ASN sample', '同一 ASN', '동일 ASN')}</span>
+        <span class="hero-meta__val" data-field="asnSample"></span>
+      </div>
       <div class="hero-meta__row" data-botshare-row hidden={!info.asnTraffic}>
-        <span class="hero-meta__label">{t('人机比例', 'Human / bot')}</span>
+        <span class="hero-meta__label">{local('人机比例', 'Human / bot', 'トラフィック', '트래픽 비율')}</span>
         <span class="hero-meta__val hero-meta__val--bot" data-field="botShare">
           {info.asnTraffic && (
             <>
               <span class="botshare">
-                <span class="botshare__human" style={`flex: ${info.asnTraffic.human} 1 0`}>{t('人类', 'Human')} {info.asnTraffic.human}%</span>
-                <span class="botshare__bot" style={`flex: ${info.asnTraffic.bot} 1 0`}>{t('机器', 'Bot')} {info.asnTraffic.bot}%</span>
+                <span class="botshare__human" style={`flex: ${info.asnTraffic.human} 1 0`}>{local('人类', 'Human', '人間', '사람')} {info.asnTraffic.human}%</span>
+                <span class="botshare__bot" style={`flex: ${info.asnTraffic.bot} 1 0`}>{local('机器人', 'Bot', 'ボット', '봇')} {info.asnTraffic.bot}%</span>
               </span>
               <span
                 class="geo__note botshare-note"
@@ -934,9 +946,11 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1.6"></rect><path d="M5 6h6M5 9h4M10.5 11.2l1-1.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         <span>{t('验货单', 'Audit Receipt')}</span>
       </a>
+      <button class="foot-act" type="button" data-copy-image>{local('复制图', 'Copy image', '画像をコピー', '이미지 복사')}</button>
+      <button class="foot-act" type="button" data-copy-summary aria-keyshortcuts="C">{local('复制摘要', 'Copy summary', '要約をコピー', '요약 복사')}</button>
       <button class="foot-act copy" id="copy-share-link" type="button" data-copy={`https://judgeip.com${lp(`/?ip=${encodedIp}`)}`} data-copy-done={t('已复制链接', 'Link Copied')} title={t('复制可分享的报告直达链接', 'Copy canonical shareable report URL')}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l1.8-1.8a3 3 0 1 0-4.2-4.2L7.5 4.3M9.2 6.8a3 3 0 0 0-4.2 0L3.2 8.6a3 3 0 1 0 4.2 4.2l1.1-1.1" stroke-linecap="round"></path></svg>
-        <span class="copy__label">{t('复制链接', 'Copy Link')}</span>
+        <span class="copy__label">{local('复制链接', 'Copy Link', 'リンクをコピー', '링크 복사')}</span>
       </button>
       <button class="foot-act" type="button" data-ip-refresh title={t('绕过缓存重新聚合全部数据源', 'Bypass cache and re-query all sources')}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.5-3.8M13.5 2.8v3h-3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
@@ -1009,6 +1023,28 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
 
 <!-- Main Stacked & Bento Sections -->
 <div class="groups groups--bento">
+  <section class="panel group--span2 insight" data-leak-summary hidden>
+    <h2>{local('本机泄露自检', 'Browser leak checks', '漏えいセルフチェック', '내 기기 유출 점검')}</h2>
+    <div class="insight-grid" data-leak-grid aria-live="polite"></div>
+  </section>
+  <section class="panel group--span2 insight" data-estimates hidden>
+    <h2>{local('场景评估 · 推测', 'Service estimates', 'サービス別の推測', '서비스별 추정')}</h2>
+    <p>{local('根据地区、网络类型及风险记录推测，未实际连接这些服务。', 'Estimated from region, network type and risk signals. No live connection tests.', '地域、回線種別、リスク情報による推測です。接続テストは行いません。', '지역, 회선 유형과 위험 신호를 바탕으로 추정합니다. 실제 연결 테스트는 하지 않습니다.')}</p>
+    <div class="insight-grid" data-services></div>
+  </section>
+  <aside class="panel group--span2 insight" data-recommendations hidden>
+    <h2>{local('推广', 'Promotion', '広告', '광고')}</h2>
+    <div class="insight-grid">
+      <article>
+        <a rel="sponsored nofollow" href={recommendations.vps}>{local('低风控 VPS', 'Lower-risk VPS', '低リスク VPS', '저위험 VPS')}</a>
+        <p>{local('对比网络归属、历史信誉和服务条款。', 'Compare network ownership, reputation history and terms.', '回線の所有者、評価履歴、規約を比較してください。', '회선 소유자, 평판 이력과 약관을 비교하세요.')}</p>
+      </article>
+      <article>
+        <a rel="sponsored nofollow" href={recommendations.residential}>{local('静态住宅代理', 'Static residential proxy', '固定住宅プロキシ', '고정 가정용 프록시')}</a>
+        <p>{local('核实地址来源、用户授权和隐私政策。', 'Verify sourcing, user consent and privacy terms.', '提供元、利用者の同意、プライバシー条件を確認してください。', '출처, 사용자 동의와 개인정보 정책을 확인하세요.')}</p>
+      </article>
+    </div>
+  </aside>
   <!-- 本机环境一致性与分流摘要（默认收起为单行状态条，点开查看 WebRTC / 时区 / 语言与 7 站分流明细） -->
   <section class="panel group--span2" id="env-consistency" hidden>
     <details class="env-fold">
@@ -1077,16 +1113,32 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
     <div class="panel__head">
       <h2 class="panel__title">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.8V8l2.2 1.6" stroke-linecap="round"></path></svg>
-        {t('本机已测节点与选优', 'Local Tested Nodes & Picker')}
+        {local('节点对比 · 仅本机保存', 'Node comparison · Local only', '回線比較 · この端末のみ', '노드 비교 · 이 기기에만 저장')}
       </h2>
       <div class="ip-hist__actions">
+        <button type="button" class="foot-act" data-board-mask aria-pressed="true">{local('打码', 'Mask IPs', 'IP を隠す', 'IP 가리기')}</button>
         <button type="button" class="foot-act" data-ip-history-top-compare hidden>{t('一键对比最优节点', 'Compare top nodes')}</button>
         <button type="button" class="foot-act is-accent" data-ip-history-compare disabled>{t('勾选 2~6 条对比', 'Select 2–6 to compare')}</button>
-        <button type="button" class="foot-act" data-ip-history-clear>{t('清空记录', 'Clear')}</button>
+        <button type="button" class="foot-act" data-ip-history-clear>{local('清空记录', 'Clear', 'すべて削除', '전체 삭제')}</button>
       </div>
     </div>
+    <div class="node-board" tabindex="0">
+      <table>
+        <thead><tr>
+          <th>IP</th><th>ASN</th>
+          <th>{local('国家', 'Country', '国', '국가')}</th>
+          <th>{local('分数', 'Score', 'スコア', '점수')}</th>
+          <th>{local('类型', 'Type', '種類', '유형')}</th>
+          <th>{local('时间', 'Time', '時刻', '시간')}</th><th></th>
+        </tr></thead>
+        <tbody data-node-board data-delete={local('删除', 'Delete', '削除', '삭제')} data-current={local('当前', 'Current', '現在', '현재')}></tbody>
+      </table>
+    </div>
+    <details class="history-details">
+      <summary>{local('展开完整记录和备注（含 IP）', 'Full history and notes (includes IPs)', 'IP を含む履歴とメモを表示', 'IP가 포함된 기록과 메모 보기')}</summary>
     <div class="ip-top-picker" data-ip-history-top hidden></div>
     <div class="ip-hist__list" data-ip-history-list></div>
+    </details>
   </section>
 
   <!-- Full-Width Box: 场景适配 (quantified 0-100 gradient gauges) -->

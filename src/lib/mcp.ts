@@ -128,7 +128,11 @@ async function callTool(name: string, args: Record<string, unknown>, ctx: McpCon
     const infos = (await Promise.all(ips.map((ip) => ctx.lookup(ip)))).map((info) => localizeLookup(info, lang));
     const limited = infos.find((info) => info.lookupStatus === 'limited');
     if (limited) return textResult(`Rate limit reached (${RATE_LIMITS.lookup} fresh lookups per minute across judgeip.com). Try again in ${limited.retryAfter || 60} seconds.`, true);
-    return textResult(name === 'check_ip' ? renderTextReport(infos[0], lang) : renderCompareText(infos, lang));
+    const reports = infos.map(info => ({ ip: info.ip, ipOrigin: info.ipOrigin ?? null, ispClass: info.ispClass ?? null }));
+    return {
+      ...textResult(name === 'check_ip' ? renderTextReport(infos[0], lang) : renderCompareText(infos, lang)),
+      structuredContent: name === 'check_ip' ? reports[0] : { reports },
+    };
   } catch {
     return textResult('Lookup failed. Try again later.', true);
   }
