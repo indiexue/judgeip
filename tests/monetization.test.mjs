@@ -74,3 +74,26 @@ test('no sponsor markup ships anywhere while disabled', () => {
   scan(path.join(ROOT, 'src'));
   assert.deepEqual(offenders, [], `sponsor references outside the framework: ${offenders.join(', ')}`);
 });
+
+test('the residential recommendation discloses Niva commissions in all four languages', async () => {
+  const { recommendations } = await loadModule('src/config/recommendations.ts');
+  assert.equal(recommendations.residential, 'https://niva.sh/r/9jk7');
+  const home = fs.readFileSync(path.join(ROOT, 'src/components/IpcxHomeContent.astro'), 'utf8');
+  const slot = home.match(/<aside [^>]*data-recommendations hidden>[\s\S]*?<\/aside>/)?.[0];
+  assert.ok(slot);
+  assert.match(slot, /href=\{recommendations\.residential\} rel="sponsored nofollow noopener" target="_blank"/);
+  for (const [badge, price, source, disclosure] of [
+    ['推广', '¥8.8/月起', '价格以官网为准', '通过此链接购买，站长可能获得返佣，不影响你的价格。'],
+    ['Promotion', '¥8.8/month', 'website for current prices', 'commission at no extra cost to you'],
+    ['広告', '月額 8.8 元から', '公式サイト', '紹介料'],
+    ['광고', '월 8.8위안부터', '공식 사이트', '수수료'],
+  ]) {
+    for (const phrase of [badge, price, source, disclosure]) assert.ok(slot.includes(phrase), phrase);
+  }
+  for (const file of ['about.html', 'en/about.html', 'terms.html', 'en/terms.html']) {
+    const text = fs.readFileSync(path.join(ROOT, 'src/snippets', file), 'utf8');
+    assert.match(text, /Niva/);
+    assert.match(text, /返佣|commission/);
+    assert.doesNotMatch(text, /目前不赚钱|It does not, currently/);
+  }
+});

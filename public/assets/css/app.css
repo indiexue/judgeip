@@ -7031,8 +7031,8 @@ main:focus {
 .quick-ips { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 12px; font-size: 13px; color: var(--text-dim); }
 .quick-ips a { color: var(--accent-text); padding-block: 4px; }
 .hero-box__tools { flex-wrap: wrap; }
-[data-recommendations] .insight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-[data-recommendations] a { font-weight: 700; color: var(--accent-text); }
+[data-recommendations] strong { color: var(--text); font-size: 15px; }
+[data-recommendations] a { display: inline-block; padding-block: 8px; font-weight: 700; color: var(--accent-text); }
 [data-leak-grid] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
 @media (max-width: 480px) {
   [data-leak-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

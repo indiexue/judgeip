@@ -1034,16 +1034,27 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
   </section>
   <aside class="panel group--span2 insight" data-recommendations hidden>
     <h2>{local('推广', 'Promotion', '広告', '광고')}</h2>
-    <div class="insight-grid">
-      <article>
-        <a rel="sponsored nofollow" href={recommendations.vps}>{local('低风控 VPS', 'Lower-risk VPS', '低リスク VPS', '저위험 VPS')}</a>
-        <p>{local('对比网络归属、历史信誉和服务条款。', 'Compare network ownership, reputation history and terms.', '回線の所有者、評価履歴、規約を比較してください。', '회선 소유자, 평판 이력과 약관을 비교하세요.')}</p>
-      </article>
-      <article>
-        <a rel="sponsored nofollow" href={recommendations.residential}>{local('静态住宅代理', 'Static residential proxy', '固定住宅プロキシ', '고정 가정용 프록시')}</a>
-        <p>{local('核实地址来源、用户授权和隐私政策。', 'Verify sourcing, user consent and privacy terms.', '提供元、利用者の同意、プライバシー条件を確認してください。', '출처, 사용자 동의와 개인정보 정책을 확인하세요.')}</p>
-      </article>
-    </div>
+    <p><strong>{local(
+      '需要海外住宅 IP？Niva 多地区家宽 ¥8.8/月起',
+      'Need a residential IP abroad? Niva offers residential IPs in multiple regions from ¥8.8/month (CNY).',
+      '海外の住宅用 IP が必要ですか？Niva は複数地域の家庭用回線を月額 8.8 元から提供しています。',
+      '해외 가정용 IP가 필요하신가요? Niva는 여러 지역의 가정용 회선을 월 8.8위안부터 제공합니다.'
+    )}</strong></p>
+    <p>{local(
+      '提供多个地区的家宽节点，可选不限时流量包，价格以官网为准。',
+      'Data packs with no expiration date are also available. Check Niva’s website for current prices.',
+      '有効期限のないデータパックも選べます。最新の料金は Niva 公式サイトでご確認ください。',
+      '사용 기한이 없는 데이터 팩도 선택할 수 있습니다. 최신 요금은 Niva 공식 사이트에서 확인하세요.'
+    )}</p>
+    <a href={recommendations.residential} rel="sponsored nofollow noopener" target="_blank">
+      {local('查看 Niva 套餐', 'View Niva plans', 'Niva のプランを見る', 'Niva 요금제 보기')}
+    </a>
+    <p><small>{local(
+      '通过此链接购买，站长可能获得返佣，不影响你的价格。',
+      'If you buy through this link, the site owner may earn a commission at no extra cost to you.',
+      'このリンクから購入すると、サイト運営者に紹介料が支払われる場合があります。購入価格は変わりません。',
+      '이 링크를 통해 구매하면 사이트 운영자가 수수료를 받을 수 있습니다. 구매 가격은 달라지지 않습니다.'
+    )}</small></p>
   </aside>
   <!-- 本机环境一致性与分流摘要（默认收起为单行状态条，点开查看 WebRTC / 时区 / 语言与 7 站分流明细） -->
   <section class="panel group--span2" id="env-consistency" hidden>

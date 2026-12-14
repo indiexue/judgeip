@@ -1,5 +1,3 @@
-// Replace the placeholders when partners are selected.
 export const recommendations = {
-  vps: '#',
-  residential: '#',
+  residential: 'https://niva.sh/r/9jk7',
 };
