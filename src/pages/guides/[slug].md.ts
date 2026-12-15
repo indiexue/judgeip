@@ -7,6 +7,12 @@ import zhResidential from '../../snippets/guides/residential-vs-hosting.html?raw
 import enResidential from '../../snippets/en/guides/residential-vs-hosting.html?raw';
 import zhClaudeBan from '../../snippets/guides/claude-ban-network-signals.html?raw';
 import enClaudeBan from '../../snippets/en/guides/claude-ban-network-signals.html?raw';
+import zhClaudeIp from '../../snippets/guides/claude-ban-ip.html?raw';
+import enClaudeIp from '../../snippets/en/guides/claude-ban-ip.html?raw';
+import zhWebrtcCheck from '../../snippets/guides/webrtc-leak-check.html?raw';
+import enWebrtcCheck from '../../snippets/en/guides/webrtc-leak-check.html?raw';
+import zhDnsCheck from '../../snippets/guides/dns-leak-check.html?raw';
+import enDnsCheck from '../../snippets/en/guides/dns-leak-check.html?raw';
 import zhRegion from '../../snippets/guides/chatgpt-gemini-region-not-supported.html?raw';
 import enRegion from '../../snippets/en/guides/chatgpt-gemini-region-not-supported.html?raw';
 import zhNative from '../../snippets/guides/native-vs-broadcast-ip.html?raw';
@@ -54,6 +60,9 @@ const CONTENT: Record<string, { zh: string; en: string }> = {
   'claude-environment-check': { zh: zhClaudeEnv, en: enClaudeEnv },
   'residential-vs-hosting': { zh: zhResidential, en: enResidential },
   'claude-ban-network-signals': { zh: zhClaudeBan, en: enClaudeBan },
+  'claude-ban-ip': { zh: zhClaudeIp, en: enClaudeIp },
+  'webrtc-leak-check': { zh: zhWebrtcCheck, en: enWebrtcCheck },
+  'dns-leak-check': { zh: zhDnsCheck, en: enDnsCheck },
   'chatgpt-gemini-region-not-supported': { zh: zhRegion, en: enRegion },
   'native-vs-broadcast-ip': { zh: zhNative, en: enNative },
   'webrtc-dns-leak-guide': { zh: zhLeak, en: enLeak },

@@ -13,6 +13,7 @@ const { HOME_FAQS, buildFaqLd } = await loadTs('../src/lib/home-faq.ts');
 
 const {
   renderLlmsTxt,
+  renderLlmsFullTxt,
   renderScoringMd,
   renderDataMd,
   renderApiDocsMd,
@@ -104,6 +105,8 @@ test('public API discovery assets are present, parseable and linked', () => {
   assert.ok(apis.apis[0].properties.some(({ type, url }) => type === 'OpenAPI' && url === 'https://judgeip.com/openapi.json'));
   assert.ok(apis.apis[0].properties.some(({ type, url }) => type === 'Documentation' && url === 'https://judgeip.com/api-docs'));
   assert.equal(llms, renderLlmsTxt());
+  assert.ok(llms.includes('https://judgeip.com/llms-full.txt'));
+  assert.ok(renderLlmsFullTxt().includes('https://judgeip.com/llms.txt'));
   const worker = fs.readFileSync(path.join(ROOT, 'src/worker.ts'), 'utf8');
   const config = fs.readFileSync(path.join(ROOT, 'wrangler.toml'), 'utf8');
   const privateAsset = /^const PRIVATE_ASSET = \/(.*)\/;/m.exec(worker);
@@ -111,7 +114,7 @@ test('public API discovery assets are present, parseable and linked', () => {
   const privatePath = new RegExp(privateAsset[1]);
   const workerFirst = /^run_worker_first\s*=\s*(\[.*\])/m.exec(config);
   assert.ok(workerFirst);
-  for (const name of ['openapi.json', 'apis.json', 'llms.txt']) {
+  for (const name of ['openapi.json', 'apis.json', 'llms.txt', 'llms-full.txt']) {
     assert.equal(privatePath.test('/' + name), false);
     assert.ok(JSON.parse(workerFirst[1]).every((route) => route.startsWith('/assets/data/')));
   }
@@ -132,7 +135,10 @@ test('new guides have localized keywords, linked tools and visible FAQ data', ()
   const template = fs.readFileSync(path.join(ROOT, 'src/pages/guides/[slug].astro'), 'utf8');
   assert.match(template, /'@type': 'FAQPage'/);
   assert.match(template, /<h3>\{question\}<\/h3>\s*<p>\{answer\}<\/p>/);
-  for (const slug of ['ip-purity', 'residential-ip-check', 'datacenter-vs-residential', 'claude-environment-check']) {
+  for (const slug of [
+    'ip-purity', 'residential-ip-check', 'datacenter-vs-residential', 'claude-environment-check',
+    'claude-ban-ip', 'webrtc-leak-check', 'dns-leak-check', 'native-vs-broadcast-ip',
+  ]) {
     const guide = GUIDES.find((item) => item.slug === slug);
     assert.ok(guide?.keywordsZh && guide.keywordsEn);
     assert.ok(guide.faq?.length >= 2);
@@ -177,20 +183,22 @@ test('robots.txt: Content-Signal, ordered Allow before Disallow /api/, SEO scrap
   }
 });
 
-test('llms.txt & markdown GEO generators: bilingual clean output and full guide coverage', () => {
+test('llms.txt & markdown GEO generators: concise index and full bilingual guide coverage', () => {
   const llms = renderLlmsTxt();
+  const fullLlms = renderLlmsFullTxt();
   assert.ok(llms.startsWith('# JudgeIP'));
-  assert.ok(llms.includes('https://judgeip.com/scoring.md'));
-  assert.ok(llms.includes('https://judgeip.com/data.md'));
-  assert.ok(llms.includes('https://judgeip.com/api-docs.md'));
-  assert.ok(llms.includes('https://judgeip.com/guides.md'));
+  assert.ok(llms.includes('https://judgeip.com/llms-full.txt'));
+  assert.ok(fullLlms.includes('https://judgeip.com/scoring.md'));
+  assert.ok(fullLlms.includes('https://judgeip.com/data.md'));
+  assert.ok(fullLlms.includes('https://judgeip.com/api-docs.md'));
+  assert.ok(fullLlms.includes('https://judgeip.com/guides.md'));
   assert.ok(llms.includes('https://judgeip.com/mcp'));
   for (const g of GUIDES) {
-    assert.ok(llms.includes(`/guides/${g.slug}.md`), `llms.txt missing guide markdown link for ${g.slug}`);
+    assert.ok(fullLlms.includes(`/guides/${g.slug}.md`), `llms-full.txt missing guide markdown link for ${g.slug}`);
     /* 英文 llms 的指南行必须并列英文 Markdown 入口，不能让读英文描述的消费者只跳到中文正文 */
     assert.ok(
-      llms.includes(`/en/guides/${g.slug}.md`),
-      `llms.txt missing English markdown entry /en/guides/${g.slug}.md`,
+      fullLlms.includes(`/en/guides/${g.slug}.md`),
+      `llms-full.txt missing English markdown entry /en/guides/${g.slug}.md`,
     );
   }
 
@@ -252,6 +260,7 @@ test('htmlSnippetToMarkdown preserves entity-encoded placeholders like <port> in
 test('GEO markdown route endpoints exist', () => {
   for (const rel of [
     'src/pages/llms.txt.ts',
+    'src/pages/llms-full.txt.ts',
     'src/pages/scoring.md.ts',
     'src/pages/data.md.ts',
     'src/pages/api-docs.md.ts',

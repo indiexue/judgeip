@@ -1,0 +1,28 @@
+<section class="hero">
+  <h1 class="hero__title">DNS Leak Check: Resolver Region Mismatches and How to Fix Them</h1>
+  <p class="hero__lede">A DNS test reports network details about recursive resolvers, not a list of browser web-request exits. A regional mismatch deserves a check, but does not by itself prove that your IP was exposed.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>How a DNS query travels</h2>
+  <p>A browser or operating system usually sends a domain query to a recursive resolver. That resolver queries other DNS servers and returns an answer. With a proxy or VPN, system DNS, browser-encrypted DNS such as DoH and the tunnel may follow different paths.</p>
+  <p>A DNS leak usually means queries expected to use the tunnel still reach a resolver on the local network or internet provider. A resolver operator or region that differs from expectations can point to a configuration mismatch. Anycast, enterprise DNS, remote resolvers and GeoIP errors can also explain differences.</p>
+
+  <h2>Check whether the resolvers are expected</h2>
+  <ol>
+    <li>Open the <a href="/en/dnsleak">JudgeIP DNS Leak Test</a> and review the resolver addresses, network operators and estimated regions found by the test.</li>
+    <li>Check whether those resolvers belong to the VPN, proxy, enterprise network or encrypted-DNS service you configured. If the operator is unfamiliar, review the device’s DNS settings.</li>
+    <li>Repeat the test and compare results after switching the tunnel or configuration. One regional difference does not prove that every domain uses the same resolver.</li>
+    <li>Use the <a href="/en/dns-tools">DNS Tools</a> to inspect specific records. Different answers and a recursive-query path leak are related but separate issues.</li>
+  </ol>
+
+  <h2>Fix DNS bypass</h2>
+  <ul>
+    <li>Check whether the VPN or proxy client handles DNS, then follow its documentation for remote or tunnel-routed resolution.</li>
+    <li>Check whether browser Secure DNS (DoH) overrides system settings. Choose a resolver that matches the tunnel policy so the browser and operating system do not use unexpected services.</li>
+    <li>Review split-routing rules, local-network exceptions and IPv6 DNS. Some applications can bypass browser settings. Reconnect the tunnel and test again.</li>
+    <li>If you use an enterprise network or custom resolver, confirm its expected behavior before deciding that it is a privacy issue.</li>
+  </ul>
+
+  <p>An estimated resolver region is not a precise physical location and does not alone identify the client IP a website sees. Consult official system, browser and tunnel-client documentation before changing settings. WebRTC candidates are a separate check. See the <a href="/en/guides/webrtc-leak-check">WebRTC leak check guide</a>.</p>
+</article>

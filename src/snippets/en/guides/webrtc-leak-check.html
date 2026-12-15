@@ -1,0 +1,28 @@
+<section class="hero">
+  <h1 class="hero__title">WebRTC Leak Check: How It Works, What to Look For and How to Fix It</h1>
+  <p class="hero__lede">WebRTC negotiates the network paths used for real-time media. Interpret discovered addresses by candidate type and expected egress. A different address alone is not a conclusion.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>Why a WebRTC test can show addresses</h2>
+  <p>Browsers use ICE (Interactive Connectivity Establishment) to find a working connection path. They may collect local candidates, use a STUN service to discover a public address mapped through NAT, or use a TURN relay. Results depend on browser privacy controls, the operating system network and tunnel configuration.</p>
+  <p>A local candidate may appear as an mDNS hostname, while a public candidate may be the proxy or VPN node itself. Whether a result is a leak depends on whether it exposes a public egress you did not intend a site or peer to see.</p>
+
+  <h2>How to read the result</h2>
+  <ol>
+    <li>Run the <a href="/en/webrtc">JudgeIP WebRTC test</a> and note the candidate address and type. Distinguish host, server-reflexive (srflx) and relay candidates.</li>
+    <li>Use the <a href="/en">IP Check</a> to confirm the public egress used by the page request.</li>
+    <li>Compare public candidates with your expected egress. If a candidate shows your own public network while web requests use a proxy exit, WebRTC media may be taking a different route.</li>
+    <li>Treat country or ASN differences as clues. GeoIP estimates, mobile networks and multi-egress connections can produce legitimate differences. Repeat the test and verify the address when needed.</li>
+  </ol>
+
+  <h2>Common fixes</h2>
+  <ul>
+    <li>Check whether the proxy or VPN routes UDP. A setup that proxies only browser HTTP traffic may not cover the UDP media connections used by WebRTC.</li>
+    <li>If the client supports TUN or full-tunnel mode, configure it according to the client’s documentation and test again. Check that both IPv4 and IPv6 follow the expected routes.</li>
+    <li>Review the browser’s WebRTC privacy controls or organization policy. Restricting non-proxied UDP can affect voice and video calls, so test the features you need after changing a setting.</li>
+    <li>Avoid stacking conflicting privacy extensions. Change one setting at a time and rerun the test to confirm the result.</li>
+  </ul>
+
+  <p>Setting names vary by browser version, operating system and management policy. Prefer official browser and tunnel-client documentation. DNS follows a separate path. See the <a href="/en/guides/dns-leak-check">DNS leak check guide</a> or the combined <a href="/en/guides/webrtc-dns-leak-guide">WebRTC and DNS troubleshooting guide</a>.</p>
+</article>

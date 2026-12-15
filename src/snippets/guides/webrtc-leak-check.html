@@ -1,0 +1,28 @@
+<section class="hero">
+  <h1 class="hero__title">WebRTC 泄露检测：原理、判断方法与浏览器修复</h1>
+  <p class="hero__lede">WebRTC 会协商音视频连接所需的网络路径。检测到的候选地址要结合类型和预期出口解读，单看地址不同不能直接下结论。</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>WebRTC 检测为什么会显示地址</h2>
+  <p>浏览器使用 ICE（Interactive Connectivity Establishment）寻找可用连接路径。它可能收集本地候选地址，通过 STUN 服务发现 NAT 映射后的公网地址，也可能使用 TURN 中继。候选结果受浏览器隐私策略、系统网络和隧道配置影响。</p>
+  <p>本地候选地址可能以 mDNS 主机名显示，公网候选也可能是代理或 VPN 节点自己的地址。是否构成泄露，取决于检测结果是否包含了你不希望目标网站或对端看到的真实公网出口。</p>
+
+  <h2>如何判断检测结果</h2>
+  <ol>
+    <li>先用 <a href="/webrtc">JudgeIP WebRTC 检测</a>读取候选地址和候选类型。区分 host、server-reflexive（srflx）和 relay 候选。</li>
+    <li>再用 <a href="/">IP 检测</a>确认当前网页请求使用的公网出口。</li>
+    <li>比较公网候选与预期出口。若出现自己网络的公网地址，而网页请求走代理出口，说明 WebRTC 媒体流可能使用了另一条路径。</li>
+    <li>把国家或 ASN 差异视作线索。GeoIP 估算、移动网络和多出口连接会造成合理差异，必要时重复检测并确认实际地址。</li>
+  </ol>
+
+  <h2>常见修复方法</h2>
+  <ul>
+    <li>检查代理或 VPN 是否接管 UDP。仅代理浏览器 HTTP 流量的配置，可能没有覆盖 WebRTC 使用的 UDP 媒体连接。</li>
+    <li>如果客户端支持 TUN 或全局隧道模式，按其官方说明配置并重新检测。确认 IPv4 和 IPv6 都有符合预期的路由。</li>
+    <li>查看浏览器提供的 WebRTC 隐私控制或组织策略。限制非代理 UDP 可能影响语音和视频通话，调整后应测试需要的功能。</li>
+    <li>不要安装多个相互冲突的隐私扩展。一次只改变一个设置，然后重新运行检测以确认结果。</li>
+  </ul>
+
+  <p>浏览器设置名称会随版本、操作系统和管理策略变化。优先参考浏览器与隧道客户端的官方文档。DNS 是另一条独立路径，可继续阅读 <a href="/guides/dns-leak-check">DNS 泄露检测指南</a>或查看 <a href="/guides/webrtc-dns-leak-guide">WebRTC 与 DNS 综合排查</a>。</p>
+</article>

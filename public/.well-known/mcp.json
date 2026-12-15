@@ -1,0 +1,9 @@
+{
+  "name": "JudgeIP",
+  "endpoint": "https://judgeip.com/mcp",
+  "tools": [
+    "check_ip",
+    "compare_ips",
+    "scoring_rules"
+  ]
+}

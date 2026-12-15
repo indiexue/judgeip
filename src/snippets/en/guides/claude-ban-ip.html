@@ -1,0 +1,29 @@
+<section class="hero">
+  <h1 class="hero__title">Claude Account Bans and IP Addresses: Network Signals and Self-Checks</h1>
+  <p class="hero__lede">An IP address is one network signal a service may observe. Hosting, shared egress or an environment change cannot by itself explain an account action, and no IP can guarantee an account will remain available.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>What an IP address can indicate</h2>
+  <p>A service can see the public address used for a connection and may evaluate it alongside the network operator, address registration, request patterns and account activity. Cloud hosts, proxy exits and shared networks can serve many users, and their reputation can change. These are possible context signals, not proof of why a particular account was restricted.</p>
+  <p>A residential label does not guarantee safety or eligibility either. An IP lookup describes available network records and current source coverage. It does not read Anthropic’s internal risk systems or predict an account outcome.</p>
+
+  <h2>Use JudgeIP to review network signals</h2>
+  <ol>
+    <li>Open the <a href="/en/claude">Claude Environment Check</a> and confirm that the browser’s observed egress matches the connection you expect to use.</li>
+    <li>Use the <a href="/en">IP Check</a> to review network type, ASN, registration, multi-source geolocation and reputation evidence. Hosting or shared-network labels describe evidence, not an account decision.</li>
+    <li>Use the <a href="/en/webrtc">WebRTC test</a> and <a href="/en/dnsleak">DNS test</a> to check whether browser candidates and resolver paths match your expectations.</li>
+    <li>Review the device time zone, browser language and your actual region. Travel, language preferences and corporate networks can explain ordinary differences. There is no need to falsify settings to imitate a location.</li>
+  </ol>
+
+  <h2>Check what changed instead of guessing</h2>
+  <p>If a problem began after changing networks, note the old and new egress, network type and time, then investigate the error shown by the service. Do not treat a score or location mismatch as an account-status explanation, and do not try to evade service restrictions by falsifying identity.</p>
+  <p>Account eligibility, regional availability, suspension and appeal procedures are governed by Anthropic’s current policies and account notices. JudgeIP checks public network signals and does not promise ban prevention.</p>
+
+  <h2>Related guides</h2>
+  <ul>
+    <li><a href="/en/guides/claude-ban-network-signals">Claude network and browser risk signals</a></li>
+    <li><a href="/en/guides/claude-environment-check">Claude environment self-check</a></li>
+    <li><a href="/en/guides/native-vs-broadcast-ip">How to distinguish native and broadcast IPs</a></li>
+  </ul>
+</article>

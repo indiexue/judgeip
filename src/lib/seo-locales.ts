@@ -2,7 +2,8 @@ export const CORE_LOCALIZED_PATHS = ['/', '/claude', '/compare', '/platforms', '
 export const LOCALIZED_GUIDES = [
   'ip-purity', 'residential-ip-check', 'datacenter-vs-residential', 'claude-environment-check',
   'judgeip-vs-ipinfo', 'judgeip-vs-ipqualityscore', 'proxy-vpn-detection',
-  'tor-exit-node-check', 'ip-blacklist-check',
+  'tor-exit-node-check', 'ip-blacklist-check', 'claude-ban-ip',
+  'webrtc-leak-check', 'dns-leak-check', 'native-vs-broadcast-ip',
 ];
 
 export function hasAsianLocales(path: string) {

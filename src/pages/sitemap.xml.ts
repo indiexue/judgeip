@@ -16,7 +16,7 @@ const GUIDE_ENTRIES: SitemapEntry[] = GUIDES.map((g) => ({
   path: `/guides/${g.slug}`,
   changefreq: 'monthly',
   priority: '0.8',
-  lastmod: g.summaryEn ? '2026-12-12' : g.dateModified || g.datePublished,
+  lastmod: g.summaryEn && g.dateModified < '2026-12-12' ? '2026-12-12' : g.dateModified || g.datePublished,
 }));
 
 // 所有精选高置信度 ASN 档案页（按 ASN 号升序），均具备静态档案 + BGP/RDAP 实时分析
@@ -46,7 +46,7 @@ const CORE_ENTRIES: SitemapEntry[] = [
   { path: '/residential-ip', changefreq: 'weekly', priority: '0.9' },
   { path: '/tiktok-ip', changefreq: 'weekly', priority: '0.9' },
   { path: '/t', changefreq: 'weekly', priority: '0.9' },
-  { path: '/guides', changefreq: 'weekly', priority: '0.9', lastmod: '2026-12-12' },
+  { path: '/guides', changefreq: 'weekly', priority: '0.9', lastmod: '2026-12-15' },
 
   // 平台场景检测落地页 /t/*
   { path: '/t/chatgpt-ip', changefreq: 'weekly', priority: '0.8' },

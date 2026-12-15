@@ -44,10 +44,9 @@ function urlOf(path: string, lang: Lang): string {
 }
 
 /**
- * Render `/llms.txt` (English + Chinese bilingual AI summary, citeable definitions,
- * caveats, CLI/API/MCP usage and full categorized route index).
+ * Render `/llms-full.txt` with the complete site, guide, API and MCP reference.
  */
-export function renderLlmsTxt(): string {
+export function renderLlmsFullTxt(): string {
   const asnCount = Object.keys(KNOWN_ASN_PROFILES).length;
   const guideLines = GUIDES.map(
     (g) =>
@@ -58,6 +57,7 @@ export function renderLlmsTxt(): string {
 
 > JudgeIP (https://judgeip.com) is an evidence-backed IP purity, geolocation, ASN, proxy/VPN/Tor, DNS/WebRTC leak, split-routing and AI access diagnostic platform. Every score deduction exposes the raw upstream fields that triggered it — no login, no API key required for CLI or MCP.
 > 中文简介：JudgeIP 是基于可核验原始证据的 IP 纯净度检测、多库定位、原生/住宅 IP 识别、AI 平台风控（Claude / ChatGPT / Gemini）、DNS/WebRTC 泄漏与分流诊断平台，支持免密钥 CLI、JSON API 与 MCP 协议。
+> Short index: [llms.txt](${ORIGIN}/llms.txt)
 
 ## Key Facts & Citeable Definitions
 
@@ -139,6 +139,35 @@ ${guideLines}
 - [API, CLI & MCP Docs](${ORIGIN}/api-docs) ([EN](${ORIGIN}/en/api-docs))
 - [About](${ORIGIN}/about) · [Contact (hi@judgeip.com)](${ORIGIN}/contact) · [Privacy](${ORIGIN}/privacy) · [Terms](${ORIGIN}/terms)
 - [XML Sitemap](${ORIGIN}/sitemap.xml)
+`;
+}
+
+/** Render the short discovery index and link to the complete reference. */
+export function renderLlmsTxt(): string {
+  return `# JudgeIP
+
+> JudgeIP provides evidence-backed IP lookup, geolocation, ASN, proxy, DNS/WebRTC leak and network diagnostics in Chinese and English.
+
+## Full reference
+
+- [Complete site, guide, API and MCP reference](${ORIGIN}/llms-full.txt)
+
+## Main pages
+
+- [IP Check](${ORIGIN}/) · [English](${ORIGIN}/en)
+- [Guides](${ORIGIN}/guides) · [English](${ORIGIN}/en/guides)
+- [Scoring rules](${ORIGIN}/scoring) · [Data sources](${ORIGIN}/data) · [API documentation](${ORIGIN}/api-docs)
+
+## API and MCP
+
+- JSON IP lookup: \`GET ${ORIGIN}/api/ipinfo?ip=8.8.8.8&lang=en\`
+- MCP endpoint: \`POST ${ORIGIN}/mcp\` · Tools: ${MCP_TOOLS.map((tool) => `\`${tool.name}\``).join(', ')}
+- [OpenAPI](${ORIGIN}/openapi.json) · [XML sitemap](${ORIGIN}/sitemap.xml)
+
+## Japanese and Korean
+
+- [日本語トップ](${ORIGIN}/ja) · [日本語ガイド](${ORIGIN}/ja/guides)
+- [한국어 홈](${ORIGIN}/ko) · [한국어 가이드](${ORIGIN}/ko/guides)
 `;
 }
 
