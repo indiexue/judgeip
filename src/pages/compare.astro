@@ -41,8 +41,8 @@ const pending = t('待查询', 'Pending');
         `Up to ${COMPARE_MAX} IPs at a time, side by side: score, properties and the points added or deducted for each item.`,
       )}
     </p>
-    <p><a href={href('/guides/datacenter-vs-residential')}>{t('机房与住宅 IP 的区别', 'Datacenter vs residential IPs')}</a></p>
-    <p><a href={href('/guides/judgeip-vs-ipinfo')}>JudgeIP vs IPinfo</a> · <a href={href('/guides/judgeip-vs-ipqualityscore')}>JudgeIP vs IPQualityScore</a></p>
+    <p class="guide-links"><a href={href('/guides/datacenter-vs-residential')}>{t('机房与住宅 IP 的区别', 'Datacenter vs residential IPs')}</a></p>
+    <p class="guide-links"><a href={href('/guides/judgeip-vs-ipinfo')}>JudgeIP vs IPinfo</a> · <a href={href('/guides/judgeip-vs-ipqualityscore')}>JudgeIP vs IPQualityScore</a></p>
   </section>
 
   <form class="query" method="get" action={href('/compare')} role="search">

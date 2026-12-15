@@ -749,7 +749,7 @@
 [data-theme="liquidglass"] .scene-card,
 [data-theme="liquidglass"] .egress-card,
 [data-theme="liquidglass"] .tool-card,
-[data-theme="liquidglass"] .guide-card,
+[data-theme="liquidglass"] .guide-card__link,
 [data-theme="liquidglass"] .platform-card,
 [data-theme="liquidglass"] .hero-kpi,
 [data-theme="liquidglass"] .env-item,
@@ -779,7 +779,7 @@
 [data-theme="liquidglass"] .ip-top-card:hover,
 [data-theme="liquidglass"] .radar-card:hover,
 [data-theme="liquidglass"] .tool-card:hover,
-[data-theme="liquidglass"] .guide-card:hover,
+[data-theme="liquidglass"] .guide-card__link:hover,
 [data-theme="liquidglass"] .quick-card:hover,
 [data-theme="liquidglass"] .pricing-card:hover,
 [data-theme="liquidglass"] .asn-sibling:hover {

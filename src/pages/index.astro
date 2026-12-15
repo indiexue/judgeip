@@ -93,16 +93,17 @@ const homeExtraLd = isSelf && siteLang === lang ? [buildFaqLd(HOME_FAQS, lang, h
   includeWebApp={true}
   appFeatures={appFeatures}
   extraLd={homeExtraLd}
+  extraCss={["/assets/css/guides.css"]}
   extraJs={isSelf ? ['/assets/js/probe.js', '/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/result-insights.js', '/assets/js/home-live.js', '/assets/js/homenet.js'] : ['/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/result-insights.js', '/assets/js/home-live.js']}
 >
   <IpcxHomeContent info={info} isSelf={isSelf} queryValue={rawQuery && !errorMsg ? info.ip : rawQuery} errorMsg={errorMsg} bootLoading={!info.isBogon || isSelf} resolvingIp={awaitingV4} />
-  <section class="prose prose--page">
-    <h2>{pick(lang, 'IP 检测指南', 'IP lookup guides')}</h2>
-    <ul>
-      <li><a href={localePath('/guides', siteLang)}>{pick(lang, '浏览全部指南', 'Browse guides')}</a></li>
-      <li><a href={localePath('/guides/ip-purity', siteLang)}>{pick(lang, '了解 IP 纯净度与扣分', 'Understand IP purity and deductions')}</a></li>
-      <li><a href={localePath('/guides/proxy-vpn-detection', siteLang)}>{pick(lang, '如何判断代理和 VPN', 'How to identify proxies and VPNs')}</a></li>
-      <li><a href={localePath('/guides/ip-blacklist-check', siteLang)}>{pick(lang, '如何核对 IP 黑名单', 'How to check IP blocklists')}</a></li>
+  <section class="guide-box">
+    <h2 class="guide-box__title">{pick(lang, 'IP 检测指南', 'IP lookup guides')}</h2>
+    <ul class="guide-tools">
+      <li><a class="guide-tool" href={localePath('/guides', siteLang)}>{pick(lang, '浏览全部指南', 'Browse guides')}</a></li>
+      <li><a class="guide-tool" href={localePath('/guides/ip-purity', siteLang)}>{pick(lang, '了解 IP 纯净度与扣分', 'Understand IP purity and deductions')}</a></li>
+      <li><a class="guide-tool" href={localePath('/guides/proxy-vpn-detection', siteLang)}>{pick(lang, '如何判断代理和 VPN', 'How to identify proxies and VPNs')}</a></li>
+      <li><a class="guide-tool" href={localePath('/guides/ip-blacklist-check', siteLang)}>{pick(lang, '如何核对 IP 黑名单', 'How to check IP blocklists')}</a></li>
     </ul>
   </section>
 </IpcxLayout>

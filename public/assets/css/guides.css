@@ -17,10 +17,10 @@
 
 .guides-tab {
   appearance: none;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
-  color: var(--ink-soft);
+  color: var(--text-dim);
   padding: 6px 13px;
   font-size: 13px;
   cursor: pointer;
@@ -31,14 +31,14 @@
 }
 
 .guides-tab:hover {
-  border-color: var(--line-strong);
-  color: var(--ink);
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 .guides-tab.is-active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: var(--accent-text);
+  background: var(--halo);
+  color: var(--accent-text);
   font-weight: 500;
 }
 
@@ -49,7 +49,7 @@
 
 .guides-count {
   font-size: 12.5px;
-  color: var(--ink-muted);
+  color: var(--text-mute);
 }
 
 .guide-grid {
@@ -71,17 +71,17 @@
   gap: 8px;
   height: 100%;
   padding: 18px 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
   background: var(--surface);
   text-decoration: none;
-  color: var(--ink);
+  color: var(--text);
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .guide-card__link:hover {
-  border-color: var(--accent);
-  background: var(--surface-alt);
+  border-color: var(--accent-text);
+  background: var(--box-head);
 }
 
 .guide-card__meta {
@@ -90,20 +90,20 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
-  color: var(--ink-muted);
+  color: var(--text-mute);
 }
 
 .guide-card__title {
   font-size: 16.5px;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--ink);
+  color: var(--text);
   margin: 0;
 }
 
 .guide-card__desc {
   font-size: 13.5px;
-  color: var(--ink-soft);
+  color: var(--text-dim);
   line-height: 1.65;
   margin: 0;
   flex: 1 1 auto;
@@ -115,13 +115,13 @@
   justify-content: space-between;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   font-size: 12px;
-  color: var(--ink-muted);
+  color: var(--text-mute);
 }
 
 .guide-card__cta {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 500;
 }
 
@@ -133,11 +133,11 @@
   gap: 8px;
   margin-bottom: 14px;
   font-size: 13px;
-  color: var(--ink-muted);
+  color: var(--text-mute);
 }
 
 .guide-crumb a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
 }
 
@@ -148,8 +148,8 @@
 .guide-box {
   margin-top: 28px;
   padding: 18px 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
   background: var(--surface);
 }
 
@@ -157,7 +157,13 @@
   margin: 0 0 12px;
   font-size: 15px;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--text);
+}
+
+ul.guide-tools {
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
 
 .guide-tools {
@@ -166,31 +172,42 @@
   gap: 10px;
 }
 
+.guide-tools > li { margin: 0; }
+
 .guide-tool {
   display: flex;
+  height: 100%;
+  justify-content: center;
+  overflow-wrap: anywhere;
   flex-direction: column;
   gap: 3px;
   padding: 11px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--box-head);
   text-decoration: none;
-  color: var(--ink);
+  color: var(--text);
   transition: border-color 0.14s ease;
 }
 
-.guide-tool:hover {
-  border-color: var(--accent);
+.guide-tools > li > .guide-tool {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent-text);
+}
+
+.guide-tool:is(:hover, :focus-visible) {
+  border-color: var(--accent-text);
 }
 
 .guide-tool strong {
   font-size: 14px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .guide-tool span {
   font-size: 12.5px;
-  color: var(--ink-muted);
+  color: var(--text-mute);
   line-height: 1.5;
 }
 
@@ -203,27 +220,27 @@
 }
 
 .guide-related a {
-  color: var(--ink);
+  color: var(--text);
   text-decoration: none;
   font-size: 14px;
 }
 
 .guide-related a:hover {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 
 .guide-code {
   margin: 12px 0;
   padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface-alt);
-  font-family: var(--mono);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--box-head);
+  font-family: var(--font-code);
   font-size: 12.5px;
   line-height: 1.6;
   overflow-x: auto;
-  color: var(--ink);
+  color: var(--text);
 }
 
 @media (max-width: 720px) {
@@ -236,6 +253,6 @@
 
   .guide-grid,
   .guide-tools {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

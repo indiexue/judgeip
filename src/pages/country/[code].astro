@@ -56,7 +56,7 @@ const groups = Object.entries(labels).flatMap(([type, label]) => {
     {groups.map(({ label, networks }) => (
       <section>
         <h3>{label} ({networks.length})</h3>
-        <ul>{networks.map(({ asn, name }) => <li><a href={href('/asn/' + asn)}>AS{asn} · {name}</a></li>)}</ul>
+        <ul class="guide-tools">{networks.map(({ asn, name }) => <li><a class="guide-tool" href={href('/asn/' + asn)}>AS{asn} · {name}</a></li>)}</ul>
       </section>
     ))}
   </article>

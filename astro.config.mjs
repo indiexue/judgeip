@@ -10,6 +10,7 @@ function computeAssetVersion() {
     'public/assets/css/liquid-glass.css',
     'public/assets/css/pixel.css',
     'public/assets/css/claude.css',
+    'public/assets/css/guides.css',
     'public/assets/js/boot.js',
     'public/assets/js/claude.js',
     'public/assets/js/app.js',

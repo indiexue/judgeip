@@ -2221,7 +2221,8 @@ main:focus {
 }
 
 .hero-box__cli.copy {
-  height: 28px;
+  min-height: 28px;
+  height: auto;
   max-width: 100%;
   padding: 0 4px 0 9px;
   gap: 6px;
@@ -2239,25 +2240,9 @@ main:focus {
 
 .hero-box__cli-cmd {
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 225px;
-}
-
-@media (min-width: 960px) {
-  .hero-box__foot {
-    flex-wrap: nowrap;
-  }
-
-  .hero-box__tools {
-    flex-wrap: nowrap;
-  }
-
-  .hero-box__cli.copy {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 
 .hero-box__cli-action {
@@ -2299,9 +2284,7 @@ main:focus {
     justify-content: space-between;
   }
   .hero-box__cli-cmd {
-    max-width: none;
     flex: 1 1 auto;
-    text-align: start;
   }
 }
 
@@ -3832,6 +3815,26 @@ main:focus {
   font-size: 14px;
   line-height: 1.78;
 }
+
+.guide-links {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-mute);
+}
+
+.guide-links a {
+  display: inline-block;
+  max-inline-size: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+}
+
+.guide-links a:is(:hover, :focus-visible) { border-color: currentColor; }
 
 .locale-links {
   display: flex;
@@ -7003,6 +7006,8 @@ main:focus {
 
 /* Report overview and local comparisons */
 .insight { min-width: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; }
+/* Only standalone panels need an inset. The inline verdict supplies its own. */
+.panel.insight { padding: clamp(14px, 2vw, 20px); }
 .insight[hidden], .insight [hidden], .hero-box.is-loading .verdict-issues { display: none; }
 .insight h2 { margin: 0; font-size: 17px; }
 .insight p, .insight small { color: var(--text-dim); margin: 4px 0 0; font-size: 13px; }
@@ -7014,7 +7019,8 @@ main:focus {
 .insight-grid article { border: 1px solid var(--border); border-radius: var(--card-radius); padding: 12px; min-width: 0; }
 .insight-grid .tag { margin-inline-start: 6px; white-space: normal; }
 .hero-score__head { flex-wrap: wrap; }
-.hero-score__head [data-field="gradeBadge"] { white-space: normal; height: auto; overflow-wrap: anywhere; }
+.hero-score__pill.badge,
+.hero-score__head [data-field="gradeBadge"] { max-width: 100%; white-space: normal; height: auto; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .insight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .insight-grid article { padding: 8px; }
@@ -7030,7 +7036,6 @@ main:focus {
 .history-details summary { cursor: pointer; font-size: 13px; margin: 12px 0; color: var(--text-dim); }
 .quick-ips { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 12px; font-size: 13px; color: var(--text-dim); }
 .quick-ips a { color: var(--accent-text); padding-block: 4px; }
-.hero-box__tools { flex-wrap: wrap; }
 [data-recommendations] strong { color: var(--text); font-size: 15px; }
 [data-recommendations] a { display: inline-block; padding-block: 8px; font-weight: 700; color: var(--accent-text); }
 [data-leak-grid] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
@@ -7039,11 +7044,11 @@ main:focus {
   [data-leak-grid] article:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 410px) {
-  :root.has-js .page-home .navbar__current { display: none; }
-  :root.has-js .page-home .navbar__inner { gap: 4px; padding-inline: 8px; }
-  .page-home .navbar__actions { gap: 3px; }
-  .page-home .navbar .brand { gap: 4px; }
-  .page-home .navbar .theme-switcher__btn { padding-inline: 3px; }
+  :root.has-js .navbar__current { display: none; }
+  :root.has-js .navbar__inner { gap: 4px; padding-inline: 8px; }
+  .navbar__actions { gap: 3px; }
+  .navbar .brand { gap: 4px; }
+  .navbar .theme-switcher__btn { padding-inline: 3px; }
 }
 @media (max-width: 430px) {
   :root[data-theme="liquidglass"] .navbar__inner { padding-inline: 6px; gap: 3px; }
