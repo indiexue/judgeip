@@ -299,6 +299,8 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
 </p>
 
 <!-- Unified Hero Inspection Box (ipfinal style) -->
+<div class="report-layout" data-report-layout>
+  <div class="report-layout__content">
 <section class:list={['hero-box', 'current', { 'is-boot-loading': bootLoading, 'is-resolving-ip': resolvingIp }]} id="ip-hero" data-current-card data-is-self={isSelf ? '1' : '0'} data-initial-version={String(info.version)} data-awaiting-v4={resolvingIp ? '1' : '0'} data-verdict={heroVerdict}>
   <!-- Top IP Strip -->
   <div class="hero-box__top">
@@ -1032,24 +1034,7 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
     <p>{local('根据地区、网络类型及风险记录推测，未实际连接这些服务。', 'Estimated from region, network type and risk signals. No live connection tests.', '地域、回線種別、リスク情報による推測です。接続テストは行いません。', '지역, 회선 유형과 위험 신호를 바탕으로 추정합니다. 실제 연결 테스트는 하지 않습니다.')}</p>
     <div class="insight-grid" data-services></div>
   </section>
-  <aside class="panel group--span2 insight" data-recommendations hidden>
-    <h2>{local('推广', 'Promotion', '広告', '광고')}</h2>
-    <p><strong>{local(
-      '需要海外住宅 IP？Niva 多地区家宽 ¥8.8/月起',
-      'Need a residential IP abroad? Niva offers residential IPs in multiple regions from ¥8.8/month (CNY).',
-      '海外の住宅用 IP が必要ですか？Niva は複数地域の家庭用回線を月額 8.8 元から提供しています。',
-      '해외 가정용 IP가 필요하신가요? Niva는 여러 지역의 가정용 회선을 월 8.8위안부터 제공합니다.'
-    )}</strong></p>
-    <p>{local(
-      '提供多个地区的家宽节点，可选不限时流量包，价格以官网为准。',
-      'Data packs with no expiration date are also available. Check Niva’s website for current prices.',
-      '有効期限のないデータパックも選べます。最新の料金は Niva 公式サイトでご確認ください。',
-      '사용 기한이 없는 데이터 팩도 선택할 수 있습니다. 최신 요금은 Niva 공식 사이트에서 확인하세요.'
-    )}</p>
-    <a href={recommendations.residential} rel="sponsored nofollow noopener" target="_blank">
-      {local('查看 Niva 套餐', 'View Niva plans', 'Niva のプランを見る', 'Niva 요금제 보기')}
-    </a>
-  </aside>
+  <div class="promo-mobile-slot" data-promo-mobile-slot></div>
   <!-- 本机环境一致性与分流摘要（默认收起为单行状态条，点开查看 WebRTC / 时区 / 语言与 7 站分流明细） -->
   <section class="panel group--span2" id="env-consistency" hidden>
     <details class="env-fold">
@@ -1592,4 +1577,30 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
       </details>
     </section>
   )}
+</div>
+  </div>
+  <aside class="promo-rail promo-rail--left" data-promo-rail="left" aria-label={local('左侧推广', 'Left promotions', '左側の広告', '왼쪽 광고')} hidden>
+    {recommendations.filter((recommendation) => recommendation.side === 'left').map((recommendation) => (
+      <section class="panel insight promo-card" data-recommendations data-recommendation-id={recommendation.id} hidden>
+        <span class="promo-card__badge">{local('推广', 'Promotion', '広告', '광고')}</span>
+        <p class="promo-card__headline"><strong>{local(recommendation.headline.zh, recommendation.headline.en, recommendation.headline.ja, recommendation.headline.ko)}</strong></p>
+        <p>{local(recommendation.detail.zh, recommendation.detail.en, recommendation.detail.ja, recommendation.detail.ko)}</p>
+        <a href={recommendation.href} rel="sponsored nofollow noopener" target="_blank">
+          {local(recommendation.action.zh, recommendation.action.en, recommendation.action.ja, recommendation.action.ko)}
+        </a>
+      </section>
+    ))}
+  </aside>
+  <aside class="promo-rail promo-rail--right" data-promo-rail="right" aria-label={local('右侧推广', 'Right promotions', '右側の広告', '오른쪽 광고')} hidden>
+    {recommendations.filter((recommendation) => recommendation.side === 'right').map((recommendation) => (
+      <section class="panel insight promo-card" data-recommendations data-recommendation-id={recommendation.id} hidden>
+        <span class="promo-card__badge">{local('推广', 'Promotion', '広告', '광고')}</span>
+        <p class="promo-card__headline"><strong>{local(recommendation.headline.zh, recommendation.headline.en, recommendation.headline.ja, recommendation.headline.ko)}</strong></p>
+        <p>{local(recommendation.detail.zh, recommendation.detail.en, recommendation.detail.ja, recommendation.detail.ko)}</p>
+        <a href={recommendation.href} rel="sponsored nofollow noopener" target="_blank">
+          {local(recommendation.action.zh, recommendation.action.en, recommendation.action.ja, recommendation.action.ko)}
+        </a>
+      </section>
+    ))}
+  </aside>
 </div>

@@ -75,21 +75,37 @@ test('no sponsor markup ships anywhere while disabled', () => {
   assert.deepEqual(offenders, [], `sponsor references outside the framework: ${offenders.join(', ')}`);
 });
 
-test('the Niva card keeps the promotion label and price notice in all four languages', async () => {
+test('recommendation config places the Niva promotion in the right rail in all four languages', async () => {
   const { recommendations } = await loadModule('src/config/recommendations.ts');
-  assert.equal(recommendations.residential, 'https://niva.sh/r/9jk7');
+  const niva = recommendations.find(item => item.id === 'niva-residential');
+  assert.ok(niva);
+  assert.equal(niva.side, 'right');
+  assert.equal(niva.href, 'https://niva.sh/r/9jk7');
   const home = fs.readFileSync(path.join(ROOT, 'src/components/IpcxHomeContent.astro'), 'utf8');
-  const slot = home.match(/<aside [^>]*data-recommendations hidden>[\s\S]*?<\/aside>/)?.[0];
+  assert.match(home, /recommendations\.filter\(\(recommendation\) => recommendation\.side === 'left'\)/);
+  assert.match(home, /<div class="promo-mobile-slot" data-promo-mobile-slot><\/div>/);
+  assert.ok(home.indexOf('data-promo-mobile-slot') < home.indexOf('id="home-faq"'));
+  assert.match(home, /class="promo-rail promo-rail--right"/);
+  const slot = home.match(/<section class="panel insight promo-card" data-recommendations[\s\S]*?<\/section>/)?.[0];
   assert.ok(slot);
-  assert.match(slot, /href=\{recommendations\.residential\} rel="sponsored nofollow noopener" target="_blank"/);
+  assert.match(slot, /href=\{recommendation\.href\} rel="sponsored nofollow noopener" target="_blank"/);
+  assert.match(slot, /promo-card__badge/);
   assert.doesNotMatch(slot, /返佣|commission|紹介料|수수료/i);
+  const layoutScript = fs.readFileSync(path.join(ROOT, 'public/assets/js/result-insights.js'), 'utf8');
+  assert.match(layoutScript, /matchMedia\('\(min-width: 1280px\)'\)/);
+  assert.match(layoutScript, /window\.addEventListener\('resize', syncPromotionLayout/);
+  assert.match(layoutScript, /info\.score >= 80/);
+  const css = fs.readFileSync(path.join(ROOT, 'public/assets/css/app.css'), 'utf8');
+  assert.match(css, /\.promo-mobile-slot\.is-active[\s\S]*?grid-column:\s*1 \/ -1/);
+  assert.match(css, /grid-template-columns:\s*minmax\(120px, 1fr\) minmax\(0, min\(960px, 68vw\)\) minmax\(120px, 1fr\)/);
   for (const [badge, price, source] of [
     ['推广', '¥8.8/月起', '价格以官网为准'],
     ['Promotion', '¥8.8/month', 'website for current prices'],
     ['広告', '月額 8.8 元から', '最新の料金は Niva 公式サイトでご確認ください'],
     ['광고', '월 8.8위안부터', '최신 요금은 Niva 공식 사이트에서 확인하세요'],
   ]) {
-    for (const phrase of [badge, price, source]) assert.ok(slot.includes(phrase), phrase);
+    assert.ok(home.includes(badge), badge);
+    for (const phrase of [price, source]) assert.ok(JSON.stringify(niva).includes(phrase), phrase);
   }
   for (const file of ['about.html', 'en/about.html', 'terms.html', 'en/terms.html']) {
     const text = fs.readFileSync(path.join(ROOT, 'src/snippets', file), 'utf8');

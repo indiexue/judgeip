@@ -75,6 +75,27 @@
         : t('已查项目未见明显风险', 'No obvious risks in the checks performed', '確認項目に目立ったリスクはありません', '검사한 항목에서 뚜렷한 위험이 없습니다');
   }
 
+  function syncPromotionLayout() {
+    const layout = find('[data-report-layout]');
+    const mobileSlot = find('[data-promo-mobile-slot]');
+    const desktopLayout = window.matchMedia('(min-width: 1280px)').matches;
+    const target = desktopLayout ? layout : mobileSlot;
+    let hasPromotions = false;
+    for (const side of ['left', 'right']) {
+      const rail = find(`[data-promo-rail="${side}"]`);
+      const hasVisibleCard = Boolean(rail?.querySelector('[data-recommendations]:not([hidden])'));
+      if (rail) rail.hidden = !hasVisibleCard;
+      if (rail && target && rail.parentElement !== target) target.append(rail);
+      layout?.classList.toggle(`has-promo-${side}`, hasVisibleCard);
+      hasPromotions = hasPromotions || hasVisibleCard;
+    }
+    mobileSlot?.classList.toggle('is-active', hasPromotions && !desktopLayout);
+    find('.wrap--wide')?.classList.toggle('report-has-promos', hasPromotions);
+  }
+
+  syncPromotionLayout();
+  window.addEventListener('resize', syncPromotionLayout, options);
+
   // Reuse the self-check's ICE, locale and dual-stack observations. Only enrich
   // the resolver and the other address family, never addresses from local history.
   let observer;
@@ -236,13 +257,20 @@
     showEstimates(items);
     selfChecks(info, detail.isSelf);
     const highRisk = info.hasThreat || info.isProxy || (info.score != null && info.score < 68);
-    find('[data-recommendations]').hidden = conclusion.hidden || info.score >= 80 || !(highRisk || info.isDatacenter || info.usageType === 'hosting');
+    const showRecommendations = !conclusion.hidden && !(info.score >= 80) && (highRisk || info.isDatacenter || info.usageType === 'hosting');
+    document.querySelectorAll('[data-recommendations]').forEach(card => { card.hidden = !showRecommendations; });
+    syncPromotionLayout();
     if (!conclusion.hidden) showIssues(info, detail.isSelf, items);
     else find('[data-outcome]').textContent = '';
   }
 
   window.addEventListener('judgeip:report', event => render(event.detail), options);
-  document.addEventListener('judgeip:before-swap', () => { run++; observer?.disconnect(); lifecycle.abort(); }, { once: true });
+  document.addEventListener('judgeip:before-swap', () => {
+    run++;
+    observer?.disconnect();
+    lifecycle.abort();
+    find('.wrap--wide')?.classList.remove('report-has-promos');
+  }, { once: true });
   const last = window.__judgeipLastReport;
   if (last?.url === location.pathname + location.search) render(last);
 })();

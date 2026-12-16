@@ -7038,6 +7038,64 @@ main:focus {
 .quick-ips a { color: var(--accent-text); padding-block: 4px; }
 [data-recommendations] strong { color: var(--text); font-size: 15px; }
 [data-recommendations] a { display: inline-block; padding-block: 8px; font-weight: 700; color: var(--accent-text); }
+.report-layout {
+  display: block;
+  min-width: 0;
+}
+.report-layout__content { grid-area: content; min-width: 0; }
+.promo-mobile-slot { display: none; }
+.promo-mobile-slot.is-active {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: 12px;
+}
+.promo-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.promo-rail[hidden] { display: none; }
+.promo-rail--left { grid-area: left; }
+.promo-rail--right { grid-area: right; }
+.promo-card { min-width: 0; }
+.promo-card__badge {
+  display: inline-flex;
+  width: fit-content;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.promo-card__headline { margin-block-start: 10px !important; }
+@media (min-width: 1280px) {
+  .page-home .wrap--wide.report-has-promos { max-width: 1320px; }
+  .report-layout.has-promo-right,
+  .report-layout.has-promo-left {
+    display: grid;
+    max-width: 1320px;
+    grid-template-columns: minmax(0, 960px) minmax(180px, 210px);
+    grid-template-areas: "content right";
+    justify-content: center;
+    align-items: start;
+    column-gap: 24px;
+  }
+  .report-layout.has-promo-left:not(.has-promo-right) {
+    grid-template-columns: minmax(180px, 210px) minmax(0, 960px);
+    grid-template-areas: "left content";
+  }
+  .report-layout.has-promo-left.has-promo-right {
+    grid-template-columns: minmax(120px, 1fr) minmax(0, min(960px, 68vw)) minmax(120px, 1fr);
+    grid-template-areas: "left content right";
+    column-gap: 20px;
+  }
+  .promo-rail { position: sticky; top: 84px; align-self: start; }
+}
 [data-leak-grid] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
 @media (max-width: 480px) {
   [data-leak-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
