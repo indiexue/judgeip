@@ -97,6 +97,7 @@ test('recommendation config places the Niva promotion in the right rail in all f
   assert.match(layoutScript, /wideViewport && hasPromotions && Boolean\(content && wrap\)/);
   assert.match(layoutScript, /sidebarLayoutWidth = viewportWidth - leftPadding - rightPadding/);
   assert.match(layoutScript, /hasPromotions && !useSidebar/);
+  assert.match(layoutScript, /!conclusion\.hidden && info\.score < 80 && \(highRisk \|\| info\.isDatacenter \|\| info\.usageType === 'hosting'\)/);
   const css = fs.readFileSync(path.join(ROOT, 'public/assets/css/app.css'), 'utf8');
   assert.match(css, /\.promo-mobile-slot\.is-active[\s\S]*?grid-column:\s*1 \/ -1/);
   assert.match(css, /left:\s*50%;[\s\S]*?transform:\s*translateX\(-50%\)/);
