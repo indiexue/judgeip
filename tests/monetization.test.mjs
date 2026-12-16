@@ -75,7 +75,7 @@ test('no sponsor markup ships anywhere while disabled', () => {
   assert.deepEqual(offenders, [], `sponsor references outside the framework: ${offenders.join(', ')}`);
 });
 
-test('recommendation config places the Niva promotion in the right rail in all four languages', async () => {
+test('recommendation config places the Niva promotion in the right rail and shows after any result', async () => {
   const { recommendations } = await loadModule('src/config/recommendations.ts');
   const niva = recommendations.find(item => item.id === 'niva-residential');
   assert.ok(niva);
@@ -92,13 +92,15 @@ test('recommendation config places the Niva promotion in the right rail in all f
   assert.match(slot, /promo-card__badge/);
   assert.doesNotMatch(slot, /返佣|commission|紹介料|수수료/i);
   const layoutScript = fs.readFileSync(path.join(ROOT, 'public/assets/js/result-insights.js'), 'utf8');
+  assert.match(slot, /data-recommendations[^>]* hidden/);
+  assert.match(layoutScript, /document\.querySelectorAll\('\[data-recommendations\]'\)\.forEach\(card => \{ card\.hidden = false; \}\)/);
+  assert.doesNotMatch(layoutScript, /info\.score >= 80|highRisk \|\| info\.isDatacenter|conclusion\.hidden.*recommendations/);
   assert.match(layoutScript, /matchMedia\('\(min-width: 1280px\)'\)/);
   assert.match(layoutScript, /window\.addEventListener\('resize', syncPromotionLayout/);
   assert.match(layoutScript, /minimumRailWidth = 180/);
   assert.match(layoutScript, /Math\.min\(availableLeft, availableRight\) >= minimumRailWidth/);
   assert.match(layoutScript, /sidebarLayoutWidth = viewportWidth - leftPadding - rightPadding/);
   assert.match(layoutScript, /hasPromotions && !useSidebar/);
-  assert.match(layoutScript, /info\.score >= 80/);
   const css = fs.readFileSync(path.join(ROOT, 'public/assets/css/app.css'), 'utf8');
   assert.match(css, /\.promo-mobile-slot\.is-active[\s\S]*?grid-column:\s*1 \/ -1/);
   assert.match(css, /left:\s*50%;[\s\S]*?transform:\s*translateX\(-50%\)/);
