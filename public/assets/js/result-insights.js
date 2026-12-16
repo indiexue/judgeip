@@ -78,19 +78,45 @@
   function syncPromotionLayout() {
     const layout = find('[data-report-layout]');
     const mobileSlot = find('[data-promo-mobile-slot]');
-    const desktopLayout = window.matchMedia('(min-width: 1280px)').matches;
-    const target = desktopLayout ? layout : mobileSlot;
-    let hasPromotions = false;
+    const wrap = find('.wrap--wide');
+    const content = layout?.querySelector('.report-layout__content');
+    const wideViewport = window.matchMedia('(min-width: 1280px)').matches;
+    const visibleSides = { left: false, right: false };
     for (const side of ['left', 'right']) {
       const rail = find(`[data-promo-rail="${side}"]`);
       const hasVisibleCard = Boolean(rail?.querySelector('[data-recommendations]:not([hidden])'));
       if (rail) rail.hidden = !hasVisibleCard;
-      if (rail && target && rail.parentElement !== target) target.append(rail);
-      layout?.classList.toggle(`has-promo-${side}`, hasVisibleCard);
-      hasPromotions = hasPromotions || hasVisibleCard;
+      visibleSides[side] = hasVisibleCard;
     }
-    mobileSlot?.classList.toggle('is-active', hasPromotions && !desktopLayout);
-    find('.wrap--wide')?.classList.toggle('report-has-promos', hasPromotions);
+
+    const hasPromotions = visibleSides.left || visibleSides.right;
+    const viewportWidth = document.documentElement.clientWidth;
+    let useSidebar = false;
+    let sidebarLayoutWidth = 0;
+    if (wideViewport && hasPromotions && content && wrap) {
+      const contentBox = content.getBoundingClientRect();
+      const wrapStyle = getComputedStyle(wrap);
+      const leftPadding = Number.parseFloat(wrapStyle.paddingLeft) || 0;
+      const rightPadding = Number.parseFloat(wrapStyle.paddingRight) || 0;
+      const gap = 24;
+      const minimumRailWidth = 180;
+      const availableLeft = contentBox.left - leftPadding - gap;
+      const availableRight = viewportWidth - contentBox.right - rightPadding - gap;
+      useSidebar = Math.min(availableLeft, availableRight) >= minimumRailWidth;
+      sidebarLayoutWidth = viewportWidth - leftPadding - rightPadding;
+    }
+
+    const target = useSidebar ? layout : mobileSlot;
+    for (const side of ['left', 'right']) {
+      const rail = find(`[data-promo-rail="${side}"]`);
+      if (rail && target && rail.parentElement !== target) target.append(rail);
+      layout?.classList.toggle(`has-promo-${side}`, useSidebar && visibleSides[side]);
+    }
+    if (layout) {
+      if (useSidebar) layout.style.width = `${sidebarLayoutWidth}px`;
+      else layout.style.removeProperty('width');
+    }
+    mobileSlot?.classList.toggle('is-active', hasPromotions && !useSidebar);
   }
 
   syncPromotionLayout();
@@ -269,7 +295,6 @@
     run++;
     observer?.disconnect();
     lifecycle.abort();
-    find('.wrap--wide')?.classList.remove('report-has-promos');
   }, { once: true });
   const last = window.__judgeipLastReport;
   if (last?.url === location.pathname + location.search) render(last);

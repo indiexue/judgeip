@@ -7074,27 +7074,27 @@ main:focus {
 }
 .promo-card__headline { margin-block-start: 10px !important; }
 @media (min-width: 1280px) {
-  .page-home .wrap--wide.report-has-promos { max-width: 1320px; }
   .report-layout.has-promo-right,
   .report-layout.has-promo-left {
+    position: relative;
+    left: 50%;
+    width: calc(100vw - 48px);
+    transform: translateX(-50%);
     display: grid;
-    max-width: 1320px;
-    grid-template-columns: minmax(0, 960px) minmax(180px, 210px);
-    grid-template-areas: "content right";
-    justify-content: center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--wrap-width) - 48px)) minmax(0, 1fr);
+    grid-template-areas: "left content right";
     align-items: start;
     column-gap: 24px;
   }
-  .report-layout.has-promo-left:not(.has-promo-right) {
-    grid-template-columns: minmax(180px, 210px) minmax(0, 960px);
-    grid-template-areas: "left content";
+  .report-layout.has-promo-left .promo-rail--left,
+  .report-layout.has-promo-right .promo-rail--right {
+    max-width: 210px;
+    position: sticky;
+    top: 84px;
+    align-self: start;
   }
-  .report-layout.has-promo-left.has-promo-right {
-    grid-template-columns: minmax(120px, 1fr) minmax(0, min(960px, 68vw)) minmax(120px, 1fr);
-    grid-template-areas: "left content right";
-    column-gap: 20px;
-  }
-  .promo-rail { position: sticky; top: 84px; align-self: start; }
+  .report-layout.has-promo-left .promo-rail--left { justify-self: end; }
+  .report-layout.has-promo-right .promo-rail--right { justify-self: start; }
 }
 [data-leak-grid] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
 @media (max-width: 480px) {

@@ -94,10 +94,17 @@ test('recommendation config places the Niva promotion in the right rail in all f
   const layoutScript = fs.readFileSync(path.join(ROOT, 'public/assets/js/result-insights.js'), 'utf8');
   assert.match(layoutScript, /matchMedia\('\(min-width: 1280px\)'\)/);
   assert.match(layoutScript, /window\.addEventListener\('resize', syncPromotionLayout/);
+  assert.match(layoutScript, /minimumRailWidth = 180/);
+  assert.match(layoutScript, /Math\.min\(availableLeft, availableRight\) >= minimumRailWidth/);
+  assert.match(layoutScript, /sidebarLayoutWidth = viewportWidth - leftPadding - rightPadding/);
+  assert.match(layoutScript, /hasPromotions && !useSidebar/);
   assert.match(layoutScript, /info\.score >= 80/);
   const css = fs.readFileSync(path.join(ROOT, 'public/assets/css/app.css'), 'utf8');
   assert.match(css, /\.promo-mobile-slot\.is-active[\s\S]*?grid-column:\s*1 \/ -1/);
-  assert.match(css, /grid-template-columns:\s*minmax\(120px, 1fr\) minmax\(0, min\(960px, 68vw\)\) minmax\(120px, 1fr\)/);
+  assert.match(css, /left:\s*50%;[\s\S]*?transform:\s*translateX\(-50%\)/);
+  assert.match(css, /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, calc\(var\(--wrap-width\) - 48px\)\) minmax\(0, 1fr\)/);
+  assert.match(css, /\.report-layout\.has-promo-right \.promo-rail--right[\s\S]*?position:\s*sticky/);
+  assert.match(css, /\.report-layout\.has-promo-right \.promo-rail--right\s*\{\s*justify-self:\s*start/);
   for (const [badge, price, source] of [
     ['推广', '¥8.8/月起', '价格以官网为准'],
     ['Promotion', '¥8.8/month', 'website for current prices'],
