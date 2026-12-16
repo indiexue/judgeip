@@ -75,7 +75,7 @@ test('no sponsor markup ships anywhere while disabled', () => {
   assert.deepEqual(offenders, [], `sponsor references outside the framework: ${offenders.join(', ')}`);
 });
 
-test('recommendation config places the Niva promotion in the right rail and shows after any result', async () => {
+test('recommendation config places the Niva promotion in the right rail in all four languages', async () => {
   const { recommendations } = await loadModule('src/config/recommendations.ts');
   const niva = recommendations.find(item => item.id === 'niva-residential');
   assert.ok(niva);
@@ -92,19 +92,17 @@ test('recommendation config places the Niva promotion in the right rail and show
   assert.match(slot, /promo-card__badge/);
   assert.doesNotMatch(slot, /返佣|commission|紹介料|수수료/i);
   const layoutScript = fs.readFileSync(path.join(ROOT, 'public/assets/js/result-insights.js'), 'utf8');
-  assert.match(slot, /data-recommendations[^>]* hidden/);
-  assert.match(layoutScript, /document\.querySelectorAll\('\[data-recommendations\]'\)\.forEach\(card => \{ card\.hidden = false; \}\)/);
-  assert.doesNotMatch(layoutScript, /info\.score >= 80|highRisk \|\| info\.isDatacenter|conclusion\.hidden.*recommendations/);
-  assert.match(layoutScript, /matchMedia\('\(min-width: 1280px\)'\)/);
+  assert.match(layoutScript, /matchMedia\('\(min-width: 1200px\)'\)/);
   assert.match(layoutScript, /window\.addEventListener\('resize', syncPromotionLayout/);
-  assert.match(layoutScript, /minimumRailWidth = 180/);
-  assert.match(layoutScript, /Math\.min\(availableLeft, availableRight\) >= minimumRailWidth/);
+  assert.match(layoutScript, /wideViewport && hasPromotions && Boolean\(content && wrap\)/);
   assert.match(layoutScript, /sidebarLayoutWidth = viewportWidth - leftPadding - rightPadding/);
   assert.match(layoutScript, /hasPromotions && !useSidebar/);
   const css = fs.readFileSync(path.join(ROOT, 'public/assets/css/app.css'), 'utf8');
   assert.match(css, /\.promo-mobile-slot\.is-active[\s\S]*?grid-column:\s*1 \/ -1/);
   assert.match(css, /left:\s*50%;[\s\S]*?transform:\s*translateX\(-50%\)/);
-  assert.match(css, /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, calc\(var\(--wrap-width\) - 48px\)\) minmax\(0, 1fr\)/);
+  assert.match(css, /@media \(min-width: 1200px\)/);
+  assert.match(css, /\.report-layout\.has-promo-left:not\(\.has-promo-right\)[\s\S]*?grid-template-areas:\s*"left content"/);
+  assert.match(css, /\.report-layout\.has-promo-left\.has-promo-right[\s\S]*?grid-template-areas:\s*"left content right"/);
   assert.match(css, /\.report-layout\.has-promo-right \.promo-rail--right[\s\S]*?position:\s*sticky/);
   assert.match(css, /\.report-layout\.has-promo-right \.promo-rail--right\s*\{\s*justify-self:\s*start/);
   for (const [badge, price, source] of [

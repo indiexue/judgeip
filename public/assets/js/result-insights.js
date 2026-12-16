@@ -80,7 +80,7 @@
     const mobileSlot = find('[data-promo-mobile-slot]');
     const wrap = find('.wrap--wide');
     const content = layout?.querySelector('.report-layout__content');
-    const wideViewport = window.matchMedia('(min-width: 1280px)').matches;
+    const wideViewport = window.matchMedia('(min-width: 1200px)').matches;
     const visibleSides = { left: false, right: false };
     for (const side of ['left', 'right']) {
       const rail = find(`[data-promo-rail="${side}"]`);
@@ -91,18 +91,12 @@
 
     const hasPromotions = visibleSides.left || visibleSides.right;
     const viewportWidth = document.documentElement.clientWidth;
-    let useSidebar = false;
+    const useSidebar = wideViewport && hasPromotions && Boolean(content && wrap);
     let sidebarLayoutWidth = 0;
-    if (wideViewport && hasPromotions && content && wrap) {
-      const contentBox = content.getBoundingClientRect();
+    if (useSidebar) {
       const wrapStyle = getComputedStyle(wrap);
       const leftPadding = Number.parseFloat(wrapStyle.paddingLeft) || 0;
       const rightPadding = Number.parseFloat(wrapStyle.paddingRight) || 0;
-      const gap = 24;
-      const minimumRailWidth = 180;
-      const availableLeft = contentBox.left - leftPadding - gap;
-      const availableRight = viewportWidth - contentBox.right - rightPadding - gap;
-      useSidebar = Math.min(availableLeft, availableRight) >= minimumRailWidth;
       sidebarLayoutWidth = viewportWidth - leftPadding - rightPadding;
     }
 
@@ -282,7 +276,9 @@
     conclusion.hidden = info.isBogon || info.lookupStatus === 'limited';
     showEstimates(items);
     selfChecks(info, detail.isSelf);
-    document.querySelectorAll('[data-recommendations]').forEach(card => { card.hidden = false; });
+    const highRisk = info.hasThreat || info.isProxy || (info.score != null && info.score < 68);
+    const showRecommendations = !conclusion.hidden && !(info.score >= 80) && (highRisk || info.isDatacenter || info.usageType === 'hosting');
+    document.querySelectorAll('[data-recommendations]').forEach(card => { card.hidden = !showRecommendations; });
     syncPromotionLayout();
     if (!conclusion.hidden) showIssues(info, detail.isSelf, items);
     else find('[data-outcome]').textContent = '';

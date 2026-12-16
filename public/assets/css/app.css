@@ -7073,7 +7073,7 @@ main:focus {
   line-height: 1.5;
 }
 .promo-card__headline { margin-block-start: 10px !important; }
-@media (min-width: 1280px) {
+@media (min-width: 1200px) {
   .report-layout.has-promo-right,
   .report-layout.has-promo-left {
     position: relative;
@@ -7081,10 +7081,19 @@ main:focus {
     width: calc(100vw - 48px);
     transform: translateX(-50%);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--wrap-width) - 48px)) minmax(0, 1fr);
-    grid-template-areas: "left content right";
+    grid-template-columns: minmax(0, calc(var(--wrap-width) - 48px)) minmax(180px, 210px);
+    grid-template-areas: "content right";
     align-items: start;
     column-gap: 24px;
+  }
+  .report-layout.has-promo-left:not(.has-promo-right) {
+    grid-template-columns: minmax(180px, 210px) minmax(0, calc(var(--wrap-width) - 48px));
+    grid-template-areas: "left content";
+  }
+  .report-layout.has-promo-left.has-promo-right {
+    grid-template-columns: minmax(120px, 1fr) minmax(0, min(calc(var(--wrap-width) - 48px), 68vw)) minmax(120px, 1fr);
+    grid-template-areas: "left content right";
+    column-gap: 20px;
   }
   .report-layout.has-promo-left .promo-rail--left,
   .report-layout.has-promo-right .promo-rail--right {
