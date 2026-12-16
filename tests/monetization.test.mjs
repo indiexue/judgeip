@@ -75,7 +75,7 @@ test('no sponsor markup ships anywhere while disabled', () => {
   assert.deepEqual(offenders, [], `sponsor references outside the framework: ${offenders.join(', ')}`);
 });
 
-test('recommendation config places the Niva promotion in the right rail in all four languages', async () => {
+test('recommendation config shows promotions after every report without risk or score gating', async () => {
   const { recommendations } = await loadModule('src/config/recommendations.ts');
   const niva = recommendations.find(item => item.id === 'niva-residential');
   assert.ok(niva);
@@ -92,12 +92,15 @@ test('recommendation config places the Niva promotion in the right rail in all f
   assert.match(slot, /promo-card__badge/);
   assert.doesNotMatch(slot, /返佣|commission|紹介料|수수료/i);
   const layoutScript = fs.readFileSync(path.join(ROOT, 'public/assets/js/result-insights.js'), 'utf8');
+  const renderBody = layoutScript.match(/function render\(detail\) \{([\s\S]*?)\n  \}/)?.[1];
+  assert.ok(renderBody, 'report renderer must exist');
+  assert.match(renderBody, /document\.querySelectorAll\('\[data-recommendations\]'\)\.forEach\(card => \{ card\.hidden = false; \}\)/);
+  assert.doesNotMatch(renderBody, /showRecommendations|highRisk|info\.score|info\.hasThreat|info\.isProxy|info\.isDatacenter|info\.usageType/);
   assert.match(layoutScript, /matchMedia\('\(min-width: 1200px\)'\)/);
   assert.match(layoutScript, /window\.addEventListener\('resize', syncPromotionLayout/);
   assert.match(layoutScript, /wideViewport && hasPromotions && Boolean\(content && wrap\)/);
   assert.match(layoutScript, /sidebarLayoutWidth = viewportWidth - leftPadding - rightPadding/);
   assert.match(layoutScript, /hasPromotions && !useSidebar/);
-  assert.match(layoutScript, /!conclusion\.hidden && info\.score < 80 && \(highRisk \|\| info\.isDatacenter \|\| info\.usageType === 'hosting'\)/);
   const css = fs.readFileSync(path.join(ROOT, 'public/assets/css/app.css'), 'utf8');
   assert.match(css, /\.promo-mobile-slot\.is-active[\s\S]*?grid-column:\s*1 \/ -1/);
   assert.match(css, /left:\s*50%;[\s\S]*?transform:\s*translateX\(-50%\)/);

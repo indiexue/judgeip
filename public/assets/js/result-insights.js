@@ -276,9 +276,7 @@
     conclusion.hidden = info.isBogon || info.lookupStatus === 'limited';
     showEstimates(items);
     selfChecks(info, detail.isSelf);
-    const highRisk = info.hasThreat || info.isProxy || (info.score != null && info.score < 68);
-    const showRecommendations = !conclusion.hidden && info.score < 80 && (highRisk || info.isDatacenter || info.usageType === 'hosting');
-    document.querySelectorAll('[data-recommendations]').forEach(card => { card.hidden = !showRecommendations; });
+    document.querySelectorAll('[data-recommendations]').forEach(card => { card.hidden = false; });
     syncPromotionLayout();
     if (!conclusion.hidden) showIssues(info, detail.isSelf, items);
     else find('[data-outcome]').textContent = '';
