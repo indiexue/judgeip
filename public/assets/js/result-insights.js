@@ -2,8 +2,7 @@
 (function () {
   'use strict';
   const find = selector => document.querySelector(selector);
-  const conclusion = find('[data-conclusion]');
-  if (!conclusion) return;
+  if (!find('[data-report-layout]')) return;
   const locale = document.documentElement.lang.split('-')[0];
   const t = (zh, en, ja, ko) => ({ zh, en, ja, ko }[locale] || en);
   const lifecycle = new AbortController();
@@ -35,44 +34,6 @@
         node('p', reasons[item.reason] + (item.reason === 'score' ? item.minScore : '')));
       return card;
     }));
-  }
-
-  function showIssues(info, isSelf, items) {
-    const issues = [];
-    const all = items.map(x => x.name).join(', ');
-    const env = isSelf && find('#env-consistency')?.dataset;
-    const affected = reason => items.filter(x => x.reason === reason).map(x => x.name).join(', ');
-    function add(title, fix, impact = all) {
-      const row = node('li', '');
-      row.append(node('strong', title), node('div', t('怎么修 · ', 'Fix · ', '対処 · ', '해결 · ') + fix),
-        node('small', t('可能影响 · ', 'May affect · ', '影響先 · ', '영향 · ') + impact));
-      issues.push(row);
-    }
-    if ((info.score != null && info.score < 68) || affected('score')) {
-      add(t('评分偏低', 'Low score', '低スコア', '낮은 점수'),
-        t('核对下方扣分项和缺失来源后复测。', 'Review deductions and missing sources, then retest.', '減点項目と未取得の情報を確認して再測定してください。', '감점 항목과 누락된 출처를 확인하고 재검사하세요.'), affected('score') || all);
-    }
-    if (info.isDatacenter || ['hosting', 'cdn'].includes(info.usageType)) add(reasons.hosting,
-      t('核对服务是否接受托管网络。', 'Check each service’s hosting policy.', '各サービスの回線条件を確認してください。', '서비스별 호스팅 정책을 확인하세요.'));
-    if (info.ipOrigin?.status === 'broadcast') add(reasons.origin,
-      t('请运营商核对注册和定位资料。', 'Ask the provider to verify both records.', '回線事業者に登録情報の確認を依頼してください。', '통신사에 등록 정보와 위치 확인을 요청하세요.'), 'TikTok, Netflix');
-    if (info.isProxy) add(reasons.proxy, t('检查系统代理和 VPN 设置。', 'Review proxy and VPN settings.', 'プロキシと VPN 設定を確認してください。', '프록시 및 VPN 설정을 확인하세요.'));
-    if (info.hasThreat || info.dnsblListed?.length || info.reputationChecks?.some(x => x.status === 'listed')) add(reasons.threat,
-      t('核实名单，排查异常流量后申请复核。', 'Check the listing, resolve abuse and request review.', '登録元を確認し、不正通信を解消して再審査を依頼してください。', '차단 내역과 이상 트래픽을 확인하고 재검토를 요청하세요.'));
-    if (affected('region')) add(reasons.region, t('查阅服务的地区政策。', 'Review service availability in your region.', '公式の対応地域を確認してください。', '공식 지원 지역을 확인하세요.'), affected('region'));
-    if (affected('type')) add(reasons.type, t('向运营商确认网络用途。', 'Confirm the network type with your provider.', '回線種別を確認してください。', '통신사에 회선 유형을 확인하세요.'), affected('type'));
-    if (env?.tzMismatch === 'true') add(t('时区不一致', 'Time zone mismatch', 'タイムゾーン不一致', '시간대 불일치'),
-      t('核对系统自动时区及 IP 定位。', 'Check automatic time zone and IP location.', '自動タイムゾーンと IP 位置情報を確認してください。', '자동 시간대와 IP 위치를 확인하세요.'), 'Claude, ChatGPT, Gemini, Grok');
-    if (env?.langMismatch === 'true') add(t('语言地区不一致', 'Locale mismatch', '言語地域の不一致', '언어 지역 불일치'),
-      t('确认浏览器语言符合本人的偏好。', 'Verify your preferred browser language.', 'ブラウザーの優先言語を確認してください。', '브라우저 언어 설정을 확인하세요.'), 'Claude, Gemini, TikTok');
-    const details = find('[data-issues]');
-    details.hidden = !issues.length;
-    details.querySelector('ul').replaceChildren(...issues);
-    find('[data-outcome]').textContent = issues.length
-      ? t('有 ' + issues.length + ' 个隐患需要核对', issues.length + ' potential issues to review', '確認が必要な項目は ' + issues.length + ' 件です', '확인이 필요한 항목 ' + issues.length + '개')
-      : info.score == null || affected('missing') || info.reputationCoverage !== 'complete'
-        ? t('证据有限，暂不能确认风险', 'Limited evidence. Risk remains uncertain.', '情報不足のため判断を保留します', '정보 부족으로 위험 판단을 보류합니다')
-        : t('已查项目未见明显风险', 'No obvious risks in the checks performed', '確認項目に目立ったリスクはありません', '검사한 항목에서 뚜렷한 위험이 없습니다');
   }
 
   function syncPromotionLayout() {
@@ -243,8 +204,8 @@
       } else {
         const ip = masked ? window.JudgeMask.maskIp(current.ip) : current.ip;
         await navigator.clipboard.writeText(['JudgeIP', ip, current.asnCode, current.countryCode,
-          window.JudgeNetworkLabel(current), current.score == null ? '' : current.score + '/99',
-          find('[data-outcome]').textContent].filter(Boolean).join(' · '));
+          window.JudgeNetworkLabel(current), current.score == null ? '' : current.score + '/99']
+          .filter(Boolean).join(' · '));
       }
       button.textContent = t('已复制', 'Copied', 'コピー済み', '복사됨');
     } catch {
@@ -273,13 +234,10 @@
     if (detail.fresh) recent.clear();
     current = info;
     const items = info.serviceEstimates || [];
-    conclusion.hidden = info.isBogon || info.lookupStatus === 'limited';
     showEstimates(items);
     selfChecks(info, detail.isSelf);
     document.querySelectorAll('[data-recommendations]').forEach(card => { card.hidden = false; });
     syncPromotionLayout();
-    if (!conclusion.hidden) showIssues(info, detail.isSelf, items);
-    else find('[data-outcome]').textContent = '';
   }
 
   window.addEventListener('judgeip:report', event => render(event.detail), options);

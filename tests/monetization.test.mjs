@@ -107,6 +107,8 @@ test('recommendation config shows promotions after every report without risk or 
   assert.match(css, /@media \(min-width: 1200px\)/);
   assert.match(css, /\.report-layout\.has-promo-left:not\(\.has-promo-right\)[\s\S]*?grid-template-areas:\s*"left content"/);
   assert.match(css, /\.report-layout\.has-promo-left\.has-promo-right[\s\S]*?grid-template-areas:\s*"left content right"/);
+  assert.match(css, /\.report-layout\.has-promo-right,\s*\.report-layout\.has-promo-left[\s\S]*?justify-content:\s*center/);
+  assert.match(css, /@media \(min-width: 1400px\)[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, calc\(var\(--wrap-width\) - 48px\)\) minmax\(0, 1fr\)/);
   assert.match(css, /\.report-layout\.has-promo-right \.promo-rail--right[\s\S]*?position:\s*sticky/);
   assert.match(css, /\.report-layout\.has-promo-right \.promo-rail--right\s*\{\s*justify-self:\s*start/);
   for (const [badge, price, source] of [

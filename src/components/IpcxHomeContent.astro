@@ -257,13 +257,6 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
   </div>
 </div>
 
-<nav class="quick-ips" aria-label={local('热门快查', 'Quick checks', 'クイック検索', '빠른 조회')}>
-  <span>{local('热门快查', 'Quick checks', 'クイック検索', '빠른 조회')}</span>
-  {['1.1.1.1', '8.8.8.8', '9.9.9.9', '208.67.222.222'].map(ip =>
-    <a class="mono" rel="nofollow" href={localePath('/', siteLang) + '?ip=' + ip}>{ip}</a>
-  )}
-</nav>
-
 <!-- 切节点连拍实时雷达面板（默认收起，点击「连拍选节点」展开；边切代理边自动抓包评分排榜） -->
 <section class="radar-dock" id="live-radar-dock" data-radar-dock hidden aria-live="polite">
   <div class="radar-dock__head">
@@ -388,13 +381,6 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
   </div>
 
   <!-- Split Dashboard Body -->
-  <div class="insight verdict-issues" data-conclusion hidden>
-    <strong aria-live="polite" data-outcome></strong>
-    <details hidden data-issues>
-      <summary>{local('问题清单与修复建议', 'Issues and fixes', '問題と対処法', '문제 및 해결 방법')}</summary>
-      <ul></ul>
-    </details>
-  </div>
   <div class="hero-box__body">
     <!-- Left Column: Purity Score Gauge & Summary Reasons -->
     <div class="hero-score" data-field="heroScorePanel">
@@ -587,64 +573,6 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
           <a href={lp('/scoring') + '#rankings'}>{t('统计口径', 'Method')}</a>
         </p>
       </div>
-
-      <!-- CF 真盾实测 + ASN 30 天历史过盾率 -->
-      <div
-        class="hero-shield"
-        data-hero-shield
-        data-sitekey={TURNSTILE_WIDGETS.mg.sitekey}
-        data-action={TURNSTILE_WIDGETS.mg.action}
-        data-endpoint="/cloudflare/turnstile"
-        data-stats-endpoint="/api/shield-stats"
-        data-cf-page={lp('/cloudflare')}
-        hidden={info.isBogon || (!isSelf && !info.asnShield)}
-      >
-        <div class="hero-shield__head">
-          <span class="hero-shield__label">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-              <path d="M8 1.6 13.5 3.8v3.9c0 3.2-2.2 5.7-5.5 6.7-3.3-1-5.5-3.5-5.5-6.7V3.8L8 1.6Z" stroke-linejoin="round"></path>
-              <path d="m5.8 8 1.5 1.5 3-3.1" stroke-linecap="round" stroke-linejoin="round"></path>
-            </svg>
-            <span>{t('CF 真盾实测', 'Live CF Shield')}</span>
-          </span>
-          <div class="hero-shield__ctrl" data-shield-ctrl>
-            {isSelf && (
-              <button type="button" class="shield-btn" data-shield-run>
-                {t('测是否弹盾', 'Run Challenge')}
-              </button>
-            )}
-            <a class="hero-shield__detail" href={lp('/cloudflare')} title={t('打开双模式 Turnstile 完整测试页', 'Open full dual-mode Turnstile test')}>
-              {t('双模式 ›', 'Details ›')}
-            </a>
-          </div>
-        </div>
-        <div class="hero-shield__verdict" data-shield-verdict hidden></div>
-        <div class="hero-shield__mount" data-shield-mount hidden></div>
-        <div class="hero-shield__asn" data-shield-asn>
-          {info.asnShield && info.asnShield.silentRate !== null ? (
-            <div class="shield-asn">
-              <div class="shield-asn__meta">
-                <span>{t(`AS${info.asnShield.asn} 30天无感过盾率`, `AS${info.asnShield.asn} 30d silent pass`)}</span>
-                <span class="mono">
-                  <strong>{info.asnShield.silentRate.toFixed(1)}%</strong>
-                  {` (${info.asnShield.total} ${t('次实测', 'runs')}${info.asnShield.avgMs ? ` · ${info.asnShield.avgMs} ms` : ''})`}
-                </span>
-              </div>
-              <div class="shield-asn__track" aria-hidden="true">
-                <span class="shield-asn__fill" style={`width:${Math.max(4, Math.min(100, info.asnShield.silentRate))}%`}></span>
-              </div>
-            </div>
-          ) : info.asnShield && info.asnShield.total > 0 ? (
-            <span class="shield-asn__hint">
-              {t(`AS${info.asnShield.asn} 历史过盾样本积累中（${info.asnShield.total}/3 次）`, `AS${info.asnShield.asn} pass-rate samples collecting (${info.asnShield.total}/3)`)}
-            </span>
-          ) : (
-            <span class="shield-asn__hint">
-              {t('真实 Cloudflare Turnstile 托管质询，3 秒测当前节点是否弹五秒盾', 'Real Cloudflare Turnstile Managed challenge — see in 3s if this exit triggers a challenge')}
-            </span>
-          )}
-        </div>
-      </div>
     </div>
 
     <!-- Right Column: Real-Time Multi-Source Aggregator Loading Panel + Structured Metadata Rows -->
@@ -807,94 +735,7 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
           <span data-field="continent" hidden>{info.continentZh}</span>
         </span>
       </div>
-
-      <div class="hero-meta__row" data-origin-row hidden>
-        <span class="hero-meta__label">{local('IP 来源', 'IP origin', 'IP の登録地域', 'IP 출처')}</span>
-        <span class="hero-meta__val" data-field="ipOrigin"></span>
       </div>
-      <div class="hero-meta__row" data-sample-row hidden>
-        <span class="hero-meta__label">{local('同段画像', 'ASN sample', '同一 ASN', '동일 ASN')}</span>
-        <span class="hero-meta__val" data-field="asnSample"></span>
-      </div>
-      <div class="hero-meta__row" data-botshare-row hidden={!info.asnTraffic}>
-        <span class="hero-meta__label">{local('人机比例', 'Human / bot', 'トラフィック', '트래픽 비율')}</span>
-        <span class="hero-meta__val hero-meta__val--bot" data-field="botShare">
-          {info.asnTraffic && (
-            <>
-              <span class="botshare">
-                <span class="botshare__human" style={`flex: ${info.asnTraffic.human} 1 0`}>{local('人类', 'Human', '人間', '사람')} {info.asnTraffic.human}%</span>
-                <span class="botshare__bot" style={`flex: ${info.asnTraffic.bot} 1 0`}>{local('机器人', 'Bot', 'ボット', '봇')} {info.asnTraffic.bot}%</span>
-              </span>
-              <span
-                class="geo__note botshare-note"
-                title={t(`AS${info.asnTraffic.asn} 整体流量 · Cloudflare Radar 近 7 天`, `All AS${info.asnTraffic.asn} traffic · Cloudflare Radar, last 7 days`)}
-              >
-                {t(`AS${info.asnTraffic.asn} · Radar 7d`, `AS${info.asnTraffic.asn} · Radar 7d`)}
-              </span>
-            </>
-          )}
-        </span>
-      </div>
-
-      <div class="hero-meta__row">
-        <span class="hero-meta__label">{t('邮编 / PTR', 'Postcode / PTR')}</span>
-        <span class="hero-meta__val hero-meta__pair">
-          <span data-field="postalCode">
-            {hasPostal
-              ? <span class="mono">{info.postalCode}</span>
-              : <span class="geo__note">{t('无邮编', 'No postcode')}</span>}
-          </span>
-          <span class="dim" aria-hidden="true"> · </span>
-          <span class="hero-meta__pair-item">
-            <span class="dim mono hero-meta__subkey">PTR</span>{' '}
-            <span data-field="heroPtr">
-              {info.ptrStatus === 'found'
-                ? <span class="current__host mono" data-mask-kind="ptr">{info.ptrRecord}</span>
-                : <span class="geo__note">{info.ptrStatus === 'none' ? t('未设置', 'Not set') : t('查询失败', 'Lookup failed')}</span>}
-            </span>
-          </span>
-        </span>
-      </div>
-      </div>
-
-      <details class="lookup-details" data-lookup-details hidden={sourceDetails.length === 0}>
-        <summary class="lookup-details__summary">
-          <span class="lookup-details__title" data-lookup-summary-text>
-            {t(
-              `查询明细 · ${sourceOkCount}/${sourceDetails.length} 个数据源成功`,
-              `Lookup Details · ${sourceOkCount}/${sourceDetails.length} sources ok`
-            )}
-          </span>
-          <span class="lookup-details__chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="lookup-details__body">
-          <table class="lookup-details__table">
-            <thead>
-              <tr>
-                <th>{t('数据源', 'Source')}</th>
-                <th>{t('状态', 'Status')}</th>
-                <th class="is-num">{t('耗时', 'Latency')}</th>
-                <th>{t('说明', 'Detail')}</th>
-              </tr>
-            </thead>
-            <tbody data-lookup-details-body>
-              {sourceDetails.map((sd) => (
-                <tr class={`is-${sd.status}`}>
-                  <td class="mono">{sd.label}</td>
-                  <td>
-                    <span class={`ld-badge ld-badge--${sd.status}`}>
-                      {sd.status === 'ok' ? 'ok' : sd.status === 'skip' ? 'skip' : 'fail'}
-                    </span>
-                    {sd.cached && <span class="ld-cache">cache</span>}
-                  </td>
-                  <td class="mono is-num">{typeof sd.ms === 'number' ? `${sd.ms} ms` : '—'}</td>
-                  <td class="dim">{sd.detail || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
     </div>
   </div>
 
@@ -1025,6 +866,64 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
 
 <!-- Main Stacked & Bento Sections -->
 <div class="groups groups--bento">
+  <!-- CF 真盾实测 + ASN 30 天历史过盾率（独立轻量面板，避免撑高首屏 IP 检测卡） -->
+  <section
+    class="panel group--span2 hero-shield hero-shield--panel"
+    data-hero-shield
+    data-sitekey={TURNSTILE_WIDGETS.mg.sitekey}
+    data-action={TURNSTILE_WIDGETS.mg.action}
+    data-endpoint="/cloudflare/turnstile"
+    data-stats-endpoint="/api/shield-stats"
+    data-cf-page={lp('/cloudflare')}
+    hidden={info.isBogon || (!isSelf && !info.asnShield)}
+  >
+    <div class="hero-shield__head">
+      <span class="hero-shield__label">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M8 1.6 13.5 3.8v3.9c0 3.2-2.2 5.7-5.5 6.7-3.3-1-5.5-3.5-5.5-6.7V3.8L8 1.6Z" stroke-linejoin="round"></path>
+          <path d="m5.8 8 1.5 1.5 3-3.1" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span>{t('CF 真盾实测', 'Live CF Shield')}</span>
+      </span>
+      <div class="hero-shield__ctrl" data-shield-ctrl>
+        {isSelf && (
+          <button type="button" class="shield-btn" data-shield-run>
+            {t('测是否弹盾', 'Run Challenge')}
+          </button>
+        )}
+        <a class="hero-shield__detail" href={lp('/cloudflare')} title={t('打开双模式 Turnstile 完整测试页', 'Open full dual-mode Turnstile test')}>
+          {t('双模式 ›', 'Details ›')}
+        </a>
+      </div>
+    </div>
+    <div class="hero-shield__verdict" data-shield-verdict hidden></div>
+    <div class="hero-shield__mount" data-shield-mount hidden></div>
+    <div class="hero-shield__asn" data-shield-asn>
+      {info.asnShield && info.asnShield.silentRate !== null ? (
+        <div class="shield-asn">
+          <div class="shield-asn__meta">
+            <span>{t(`AS${info.asnShield.asn} 30天无感过盾率`, `AS${info.asnShield.asn} 30d silent pass`)}</span>
+            <span class="mono">
+              <strong>{info.asnShield.silentRate.toFixed(1)}%</strong>
+              {` (${info.asnShield.total} ${t('次实测', 'runs')}${info.asnShield.avgMs ? ` · ${info.asnShield.avgMs} ms` : ''})`}
+            </span>
+          </div>
+          <div class="shield-asn__track" aria-hidden="true">
+            <span class="shield-asn__fill" style={`width:${Math.max(4, Math.min(100, info.asnShield.silentRate))}%`}></span>
+          </div>
+        </div>
+      ) : info.asnShield && info.asnShield.total > 0 ? (
+        <span class="shield-asn__hint">
+          {t(`AS${info.asnShield.asn} 历史过盾样本积累中（${info.asnShield.total}/3 次）`, `AS${info.asnShield.asn} pass-rate samples collecting (${info.asnShield.total}/3)`)}
+        </span>
+      ) : (
+        <span class="shield-asn__hint">
+          {t('真实 Cloudflare Turnstile 托管质询，3 秒测当前节点是否弹五秒盾', 'Real Cloudflare Turnstile Managed challenge — see in 3s if this exit triggers a challenge')}
+        </span>
+      )}
+    </div>
+  </section>
+
   <section class="panel group--span2 insight" data-leak-summary hidden>
     <h2>{local('本机泄露自检', 'Browser leak checks', '漏えいセルフチェック', '내 기기 유출 점검')}</h2>
     <div class="insight-grid" data-leak-grid aria-live="polite"></div>
@@ -1238,6 +1137,97 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
           ? <span class="factor__note">{t('有数据源未返回，暂不出分', 'A data source did not respond, so no score is given')}</span>
           : <span class="factor__delta mono">{info.score} · {info.grade}</span>}
       </div>
+    </div>
+
+    <!-- 扩展网络字段与多源查询明细（从首屏检测卡下沉至此，保持首屏精简） -->
+    <div class="score-extra">
+      <div class="hero-meta hero-meta--extra">
+        <div class="hero-meta__row" data-origin-row hidden>
+          <span class="hero-meta__label">{local('IP 来源', 'IP origin', 'IP の登録地域', 'IP 출처')}</span>
+          <span class="hero-meta__val" data-field="ipOrigin"></span>
+        </div>
+        <div class="hero-meta__row" data-sample-row hidden>
+          <span class="hero-meta__label">{local('同段画像', 'ASN sample', '同一 ASN', '동일 ASN')}</span>
+          <span class="hero-meta__val" data-field="asnSample"></span>
+        </div>
+        <div class="hero-meta__row" data-botshare-row hidden={!info.asnTraffic}>
+          <span class="hero-meta__label">{local('人机比例', 'Human / bot', 'トラフィック', '트래픽 비율')}</span>
+          <span class="hero-meta__val hero-meta__val--bot" data-field="botShare">
+            {info.asnTraffic && (
+              <>
+                <span class="botshare">
+                  <span class="botshare__human" style={`flex: ${info.asnTraffic.human} 1 0`}>{local('人类', 'Human', '人間', '사람')} {info.asnTraffic.human}%</span>
+                  <span class="botshare__bot" style={`flex: ${info.asnTraffic.bot} 1 0`}>{local('机器人', 'Bot', 'ボット', '봇')} {info.asnTraffic.bot}%</span>
+                </span>
+                <span
+                  class="geo__note botshare-note"
+                  title={t(`AS${info.asnTraffic.asn} 整体流量 · Cloudflare Radar 近 7 天`, `All AS${info.asnTraffic.asn} traffic · Cloudflare Radar, last 7 days`)}
+                >
+                  {t(`AS${info.asnTraffic.asn} · Radar 7d`, `AS${info.asnTraffic.asn} · Radar 7d`)}
+                </span>
+              </>
+            )}
+          </span>
+        </div>
+        <div class="hero-meta__row">
+          <span class="hero-meta__label">{t('邮编 / PTR', 'Postcode / PTR')}</span>
+          <span class="hero-meta__val hero-meta__pair">
+            <span data-field="postalCode">
+              {hasPostal
+                ? <span class="mono">{info.postalCode}</span>
+                : <span class="geo__note">{t('无邮编', 'No postcode')}</span>}
+            </span>
+            <span class="dim" aria-hidden="true"> · </span>
+            <span class="hero-meta__pair-item">
+              <span class="dim mono hero-meta__subkey">PTR</span>{' '}
+              <span data-field="heroPtr">
+                {info.ptrStatus === 'found'
+                  ? <span class="current__host mono" data-mask-kind="ptr">{info.ptrRecord}</span>
+                  : <span class="geo__note">{info.ptrStatus === 'none' ? t('未设置', 'Not set') : t('查询失败', 'Lookup failed')}</span>}
+              </span>
+            </span>
+          </span>
+        </div>
+      </div>
+
+      <details class="lookup-details" data-lookup-details hidden={sourceDetails.length === 0}>
+        <summary class="lookup-details__summary">
+          <span class="lookup-details__title" data-lookup-summary-text>
+            {t(
+              `查询明细 · ${sourceOkCount}/${sourceDetails.length} 个数据源成功`,
+              `Lookup Details · ${sourceOkCount}/${sourceDetails.length} sources ok`
+            )}
+          </span>
+          <span class="lookup-details__chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="lookup-details__body">
+          <table class="lookup-details__table">
+            <thead>
+              <tr>
+                <th>{t('数据源', 'Source')}</th>
+                <th>{t('状态', 'Status')}</th>
+                <th class="is-num">{t('耗时', 'Latency')}</th>
+                <th>{t('说明', 'Detail')}</th>
+              </tr>
+            </thead>
+            <tbody data-lookup-details-body>
+              {sourceDetails.map((sd) => (
+                <tr class={`is-${sd.status}`}>
+                  <td class="mono">{sd.label}</td>
+                  <td>
+                    <span class={`ld-badge ld-badge--${sd.status}`}>
+                      {sd.status === 'ok' ? 'ok' : sd.status === 'skip' ? 'skip' : 'fail'}
+                    </span>
+                    {sd.cached && <span class="ld-cache">cache</span>}
+                  </td>
+                  <td class="mono is-num">{typeof sd.ms === 'number' ? `${sd.ms} ms` : '—'}</td>
+                  <td class="dim">{sd.detail || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   </section>
 

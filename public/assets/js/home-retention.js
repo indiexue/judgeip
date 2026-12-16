@@ -693,7 +693,9 @@
       return;
     }
     var items = [];
+    var shortTags = [];
     if (heroEnvState.tzMismatch) {
+      shortTags.push(T('时区不一致', 'Timezone'));
       items.push({
         cls: 'is-bad',
         text: T(
@@ -703,6 +705,7 @@
       });
     }
     if (heroEnvState.langMismatch) {
+      shortTags.push(T('语言不符', 'Language'));
       items.push({
         cls: 'is-warn',
         text: T(
@@ -712,6 +715,7 @@
       });
     }
     if (heroEnvState.webrtcLeak === true) {
+      shortTags.push(T('WebRTC 泄露', 'WebRTC leak'));
       items.push({
         cls: 'is-bad',
         text: T(
@@ -722,6 +726,7 @@
     }
     var automation = detectAutomationFlags();
     if (automation.length > 0) {
+      shortTags.push(T('自动化标记', 'Automation'));
       items.push({
         cls: 'is-bad',
         text: T(
@@ -737,9 +742,10 @@
     box.hidden = false;
     var titleEl = box.querySelector('[data-env-alert-title]');
     if (titleEl) {
-      titleEl.textContent = items.length >= 2
-        ? T('检测到 ' + items.length + ' 处环境穿帮', items.length + ' environment exposures detected')
-        : T('检测到环境穿帮', 'Environment exposure detected');
+      var head = items.length >= 2
+        ? T('检测到 ' + items.length + ' 处环境穿帮', items.length + ' environment exposures')
+        : T('检测到环境穿帮', 'Environment exposure');
+      titleEl.textContent = shortTags.length ? head + ' · ' + shortTags.join(' / ') : head;
     }
     var listEl = box.querySelector('[data-env-alert-list]');
     if (listEl) {

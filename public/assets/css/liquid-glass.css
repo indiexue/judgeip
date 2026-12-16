@@ -580,7 +580,7 @@
 }
 
 [data-theme="liquidglass"] .hero-box__top {
-  padding: 12px 20px;
+  padding: 11px 18px;
   gap: 8px 12px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.82) 100%);
   color: var(--text);
@@ -670,31 +670,31 @@
 }
 
 [data-theme="liquidglass"] .hero-score {
-  padding: 14px 20px;
-  gap: 10px;
+  padding: 12px 18px;
+  gap: 8px;
   border-right-color: rgba(15, 23, 42, 0.075);
 }
 
 [data-theme="liquidglass"] .hero-score__num {
-  font-size: 52px;
+  font-size: 48px;
 }
 
 [data-theme="liquidglass"] .hero-score__desc {
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 12px;
 }
 
 [data-theme="liquidglass"] .hero-reasons {
-  gap: 4px;
+  gap: 3px;
 }
 
 [data-theme="liquidglass"] .hero-kpi {
-  padding: 8px 10px;
-  border-radius: 14px;
+  padding: 6px 10px;
+  border-radius: 12px;
 }
 
 [data-theme="liquidglass"] .hero-kpi__val {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 [data-theme="liquidglass"] .hero-shield {
@@ -704,12 +704,19 @@
   border-color: rgba(15, 23, 42, 0.08);
 }
 
+[data-theme="liquidglass"] .hero-shield.hero-shield--panel {
+  padding: 12px 16px;
+  border-radius: 22px;
+  background: var(--lg-card-bg);
+  border-color: var(--lg-card-border);
+}
+
 [data-theme="liquidglass"] .hero-right {
-  padding: 10px 20px 12px;
+  padding: 8px 18px 10px;
 }
 
 [data-theme="liquidglass"] .hero-meta__row {
-  padding: 5.5px 0;
+  padding: 5px 0;
   font-size: 12.6px;
 }
 
@@ -734,9 +741,9 @@
 }
 
 [data-theme="liquidglass"] .hero-box__foot {
-  padding: 10px 20px;
+  padding: 8px 18px;
   border-radius: 0 0 21px 21px;
-  gap: 8px 10px;
+  gap: 6px 10px;
 }
 
 [data-theme="liquidglass"] .hero-box__tools {
@@ -973,7 +980,7 @@
 
 /* ── GlassAccordion (Factors, Env Fold, FAQ, Lookup Details, Fix Guides) ── */
 [data-theme="liquidglass"] .factors--flush {
-  padding: 10px 14px 14px;
+  padding: 10px 16px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1090,6 +1097,7 @@
 }
 
 [data-theme="liquidglass"] .hero-env-alert {
+  padding: 7px 18px;
   background: rgba(254, 242, 242, 0.84);
   border-top: 1px solid rgba(239, 68, 68, 0.22);
 }
@@ -1400,13 +1408,13 @@
 }
 
 [data-theme="liquidglass"] .hero-matrix {
-  padding: 10px 20px 12px;
+  padding: 8px 18px 10px;
   border-top-color: rgba(15, 23, 42, 0.07);
   background: rgba(248, 250, 252, 0.65);
 }
 
 [data-theme="liquidglass"] .hero-matrix__head {
-  margin-bottom: 7px;
+  margin-bottom: 6px;
 }
 
 [data-theme="liquidglass"] .hero-matrix.is-clean {
@@ -1418,8 +1426,8 @@
 }
 
 [data-theme="liquidglass"] .matrix-cell {
-  padding: 6.5px 9px;
-  border-radius: 12px;
+  padding: 5px 8px;
+  border-radius: 11px;
   background: rgba(255, 255, 255, 0.9);
   border-color: rgba(15, 23, 42, 0.075);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
