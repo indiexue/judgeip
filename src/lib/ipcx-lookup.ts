@@ -459,6 +459,10 @@ const MAX_COOLDOWN_MS = 5 * 60 * 1000;
 const QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
 const PERSISTENT_QUOTA_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
+export function shouldPersistQuotaCooldown(existing: { coolUntil: number } | undefined, now: number): boolean {
+  return !existing || existing.coolUntil <= now;
+}
+
 async function persistentCooling(host: string): Promise<boolean> {
   if (!globalThis.caches) return false;
   try {
@@ -508,6 +512,8 @@ function recordUpstream(host: string, res: Response | null, reason: string, now 
 /* 上游以 200 返回额度用尽等错误时由调用方标记，按额度冷却处理。url 也可以直接传 healthId */
 function pauseUpstream(url: string, reason: string, now = Date.now()): void {
   const host = healthIdOf(url);
+  const existing = upstreamHealth.get(host);
+  if (!shouldPersistQuotaCooldown(existing, now)) return;
   upstreamHealth.set(host, { failures: 0, coolUntil: now + PERSISTENT_QUOTA_COOLDOWN_MS, reason });
   void persistQuotaCooldown(host);
 }
@@ -613,7 +619,7 @@ async function fetchShodan<T>(ipv4: string): Promise<T | null> {
 }
 
 /* Cloudflare Radar：这个 ASN 发往 Cloudflare 的 HTTP 请求里人类与机器流量的占比（近 7 天）。
-   这是整个 ASN 的统计，不是单个 IP 的数据；只在配置了 CF_RADAR_TOKEN 时查询，按 ASN 缓存 12 小时 */
+   这是整个 ASN 的统计，不是单个 IP 的数据；只在配置了 CF_RADAR_TOKEN 时查询，按 ASN 缓存 24 小时 */
 export interface AsnTrafficShare { asn: number; human: number; bot: number; dateRange: string }
 const radarCache = new Map<number, { exp: number; share: AsnTrafficShare | null }>();
 
@@ -639,13 +645,15 @@ async function readRadarShare(asn: number, tokens: string): Promise<AsnTrafficSh
     if (cached && (cached.share === null || cached.share?.asn === asn)) return cached.share;
   } catch { /* KV unavailable, still use the upstream circuit breaker. */ }
   const share = await requestRadarShare(asn, tokens);
-  const ttl = share ? 12 * 3600 : 300;
+  const ttl = share ? 24 * 3600 : 300;
   if (radarCache.size >= 600) {
     const first = radarCache.keys().next().value;
     if (first !== undefined) radarCache.delete(first);
   }
   radarCache.set(asn, { exp: Date.now() + ttl * 1000, share });
-  try { await kv?.put(key, JSON.stringify({ share }), { expirationTtl: ttl }); } catch { /* best effort */ }
+  if (share) {
+    try { await kv?.put(key, JSON.stringify({ share }), { expirationTtl: ttl }); } catch { /* best effort */ }
+  }
   return share;
 }
 
