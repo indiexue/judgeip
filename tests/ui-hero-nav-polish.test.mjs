@@ -208,6 +208,13 @@ test('Item 3: SiteStatsBar is moved to footer and top navbar keeps five focused 
   assert.match(css, /scrollbar-width:\s*none/);
 });
 
+test('FindAIFor.Me footer link is a plain dofollow text link', () => {
+  const footer = layoutAstro.match(/<footer class="foot">([\s\S]*?)<\/footer>/)?.[1] || '';
+  const link = footer.match(/<a class="foot__link" href="https:\/\/findaifor\.me">FindAIFor\.Me<\/a>/)?.[0];
+  assert.ok(link, 'shared footer must link to FindAIFor.Me');
+  assert.doesNotMatch(link, /\b(?:rel|target)=/);
+});
+
 test('Hero top strip removes eyebrowTag ("当前出口") and hides heroStatusWrap in self-IP mode', () => {
   assert.ok(!homeAstro.includes('eyebrowTag'), 'SSR hero must not render eyebrowTag');
   assert.ok(!homeAstro.includes('eyebrow-tag'), 'SSR hero must not use .eyebrow-tag');
