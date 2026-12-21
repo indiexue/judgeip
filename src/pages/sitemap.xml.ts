@@ -4,6 +4,8 @@ import { GUIDES } from '../lib/guides';
 import { COUNTRY_PROFILES } from '../lib/countries';
 import { localePath } from '../lib/i18n';
 import { hasAsianLocales } from '../lib/seo-locales';
+import { aggregateCountryStats, hasEnoughCountrySample } from '../lib/country-stats';
+import { readRankingSignals } from '../lib/ip-rankings';
 
 interface SitemapEntry {
   path: string;
@@ -31,6 +33,10 @@ const CURATED_ASN_ENTRIES: SitemapEntry[] = Object.keys(KNOWN_ASN_PROFILES)
   }));
 
 // 按内容定位分级权重，覆盖全站全部可收录页面（中英文双向 hreflang + x-default）
+const STATIC_COUNTRY_ENTRIES: SitemapEntry[] = COUNTRY_PROFILES.map(({ code }): SitemapEntry => ({
+  path: `/country/${code.toLowerCase()}`, changefreq: 'monthly', priority: '0.7', lastmod: '2026-12-12',
+}));
+
 const CORE_ENTRIES: SitemapEntry[] = [
   // 首页
   { path: '/', changefreq: 'daily', priority: '1.0', lastmod: '2026-12-12' },
@@ -103,21 +109,29 @@ const CORE_ENTRIES: SitemapEntry[] = [
   // 专题指南 & 精选 ASN 目录
   ...GUIDE_ENTRIES,
   ...CURATED_ASN_ENTRIES,
-  ...COUNTRY_PROFILES.map(({ code }): SitemapEntry => ({
-    path: `/country/${code.toLowerCase()}`, changefreq: 'monthly', priority: '0.7', lastmod: '2026-12-12',
-  })),
 ];
 
 export const GET: APIRoute = async () => {
+  const rows = await readRankingSignals();
+  const countryEntries = rows === null
+    ? STATIC_COUNTRY_ENTRIES
+    : COUNTRY_PROFILES
+      .filter(({ code }) => hasEnoughCountrySample(aggregateCountryStats(rows, code)))
+      .map(({ code }): SitemapEntry => ({
+        path: `/country/${code.toLowerCase()}`, changefreq: 'monthly', priority: '0.7', lastmod: '2026-12-21',
+      }));
+  const entries = [...CORE_ENTRIES, ...countryEntries];
   /* 仅列出已有对应内容的语言版本及已知的编辑日期。 */
-  const urls = CORE_ENTRIES.flatMap((entry) => {
+  const urls = entries.flatMap((entry) => {
     const zh = `https://judgeip.com${entry.path}`;
     const en = `https://judgeip.com${localePath(entry.path, 'en')}`;
     const alternates = `
     <xhtml:link rel="alternate" hreflang="zh-CN" href="${zh}"/>
     <xhtml:link rel="alternate" hreflang="en" href="${en}"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="${zh}"/>`;
-    const asian = hasAsianLocales(entry.path) ? (['ja', 'ko'] as const) : [];
+    /* 国家页保留四语路由与 hreflang，sitemap 维持现有国家页的中英文收录口径。
+       本期新增的四篇指南才扩展到日文和韩文 URL，保持 sitemap 增量与工单预期一致。 */
+    const asian = hasAsianLocales(entry.path) && !entry.path.startsWith('/country/') ? (['ja', 'ko'] as const) : [];
     const asianAlternates = asian.map((lang) => `\n    <xhtml:link rel="alternate" hreflang="${lang}" href="https://judgeip.com${localePath(entry.path, lang)}"/>`).join('');
     const lastmodTag = entry.lastmod ? `\n    <lastmod>${entry.lastmod}</lastmod>` : '';
     return [zh, en, ...asian.map((lang) => `https://judgeip.com${localePath(entry.path, lang)}`)].map(

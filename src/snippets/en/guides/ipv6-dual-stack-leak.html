@@ -1,0 +1,14 @@
+<section class="hero">
+  <h1 class="hero__title">IPv6 Dual-Stack Leaks: Why Addresses Differ and How to Check</h1>
+  <p class="hero__lede">A dual-stack device can expose both IPv4 and IPv6 paths. This guide explains the observable difference and separates IPv6 leaks from WebRTC and DNS leaks.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>Why dual-stack paths differ</h2>
+  <p>When a device has IPv4 and IPv6, the browser chooses a connection using DNS, Happy Eyeballs and system routes. If a proxy or tunnel handles IPv4 while IPv6 remains direct, a site can see a different IPv6 egress from the TCP request. Even when web traffic uses one address, WebRTC ICE can expose another path through STUN.</p>
+  <h2>A small JudgeIP check</h2>
+  <ol><li>Use the <a href="/en">IP Check</a> to record the browser’s IPv4 and IPv6 results and compare country, ASN, network class and native-origin evidence.</li><li>Open the <a href="/en/webrtc">WebRTC test</a> and review host, srflx and relay candidates for an unexpected public IPv6.</li><li>Run the <a href="/en/dnsleak">DNS test</a> to inspect resolver paths. A different resolver region does not by itself prove a web-request leak, but it can reveal split configuration.</li></ol>
+  <h2>Fix and verify</h2>
+  <p>Check whether the tunnel handles IPv6, then review system routes and browser proxy settings. Clearing a cache or changing a User-Agent does not change the underlying address path. After a change, test ordinary web traffic, WebRTC and DNS again and record the old and new addresses with their times.</p>
+  <p>This check explains a connection path. It does not promise anonymity or a platform outcome. Use the privacy controls supplied by the tunnel and browser when real-time media is needed.</p>
+</article>

@@ -1,0 +1,14 @@
+<section class="hero">
+  <h1 class="hero__title">ASN and ISP Type Guide</h1>
+  <p class="hero__lede">Understand hosting, residential, mobile and business labels, then see how JudgeIP combines source votes into its ispClass result.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>What the four types mean</h2>
+  <p><strong>Hosting</strong> commonly covers cloud, VPS, data-centre and colocation addresses. <strong>Residential</strong> usually refers to home broadband. <strong>Mobile</strong> is assigned by a cellular carrier. <strong>Business</strong> covers enterprise circuits, offices and commercial ISP links. A real network can carry more than one label, and an ASN’s registration purpose is not proof of how every address is used today.</p>
+  <h2>How JudgeIP derives ispClass</h2>
+  <p>JudgeIP compares ipapi.is, ipquery, PeeringDB and other available sources with ASN type, company type, hosting signals and its curated ASN profiles. Two explicit ISP votes produce <code>dual</code>, one produces <code>single</code>, and a hosting or data-centre signal keeps a <code>hosting</code> result. Missing or conflicting evidence stays unknown or is marked as a conflict. Missing data is never converted into residential.</p>
+  <h2>Check an address</h2>
+  <ol><li>Use the <a href="/en">IP Check</a> to record the ASN, operator, network class and raw evidence for each source.</li><li>Open the <a href="/en/asn">ASN Directory</a> for a curated use profile, while treating it as context rather than an individual-IP verdict.</li><li>Read the <a href="/en/guides/residential-ip-check">residential verification guide</a> and check proxy, reputation and registration evidence.</li></ol>
+  <p>A type result describes network evidence. It does not predict whether a platform accepts or rejects an address. When coverage is insufficient, unknown is the accurate result.</p>
+</article>

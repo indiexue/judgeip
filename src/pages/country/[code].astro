@@ -1,63 +1,120 @@
 ---
 import IpcxLayout from '../../layouts/IpcxLayout.astro';
 import { countryProfile } from '../../lib/countries';
-import { getLang, localePath, pick } from '../../lib/i18n';
+import { countryContent } from '../../lib/country-content';
+import { countryStats, hasEnoughCountrySample, formatStatsDate, COUNTRY_SAMPLE_MIN } from '../../lib/country-stats';
+import { getSiteLang, localePath } from '../../lib/i18n';
 
-const lang = getLang(Astro.locals);
-const t = (zh: string, en: string) => pick(lang, zh, en);
-const href = (path: string) => localePath(path, lang);
+const siteLang = getSiteLang(Astro.locals);
+const href = (path: string) => localePath(path, siteLang);
 const code = Astro.params.code ?? Astro.url.pathname.match(/\/country\/([^/]+)\/?$/)?.[1] ?? '';
 const profile = countryProfile(code);
 if (!profile) return new Response('Country profile not found', { status: 404 });
 const path = '/country/' + profile.code.toLowerCase();
 if (code !== code.toLowerCase()) return Astro.redirect(href(path), 301);
 
-const name = t(profile.zh, profile.en);
-const title = t(`${name} IP 质量与 ASN 查询 · JudgeIP`, `${name} IP Quality and ASN Lookup · JudgeIP`);
-const description = t(
-  `核对登记在${name}的 ${profile.networks.length} 个精选自治系统，查看网络类别，并使用免费工具检测具体 IP 的定位和信誉。`,
-  `Browse ${profile.networks.length} curated networks registered in ${name}, then use free tools to check location and reputation for an individual IP.`,
-);
+const content = countryContent(profile.code, siteLang);
+const stats = await countryStats(profile.code);
+const enough = hasEnoughCountrySample(stats);
+const name = siteLang === 'zh' ? profile.zh : profile.en;
+const title = `${content.title} · JudgeIP`;
+const description = content.interpretation.slice(0, 155);
+const metricMin = 3;
+const typeLabels: Record<string, string> = siteLang === 'zh'
+  ? { residential: '住宅', mobile: '移动', hosting: '机房', business: '企业', education: '教育', cdn: 'CDN', unknown: '未知' }
+  : siteLang === 'ja'
+    ? { residential: '住宅', mobile: 'モバイル', hosting: 'ホスティング', business: '企業', education: '教育', cdn: 'CDN', unknown: '未知' }
+    : siteLang === 'ko'
+      ? { residential: '주거용', mobile: '모바일', hosting: '호스팅', business: '기업', education: '교육', cdn: 'CDN', unknown: '미확인' }
+      : { residential: 'Residential', mobile: 'Mobile', hosting: 'Hosting', business: 'Business', education: 'Education', cdn: 'CDN', unknown: 'Unknown' };
+const t = (zh: string, en: string, ja = en, ko = en) => siteLang === 'zh' ? zh : siteLang === 'ja' ? ja : siteLang === 'ko' ? ko : en;
+const asnNames = new Map(profile.networks.map((network) => [network.asn, network.name]));
+const date = formatStatsDate(stats?.updatedAt ?? null, siteLang);
+const faqLd = [{
+  '@type': 'FAQPage',
+  '@id': `https://judgeip.com${href(path)}#faq`,
+  mainEntity: [{
+    '@type': 'Question',
+    name: content.faq.question,
+    acceptedAnswer: { '@type': 'Answer', text: content.faq.answer },
+  }],
+}];
+const pct = (value: number, total: number) => total > 0 ? Math.round(value / total * 1000) / 10 : 0;
+const typeTotal = stats ? Object.values(stats.typeCounts).reduce((sum, count) => sum + count, 0) : 0;
+const typeBars = stats && typeTotal >= metricMin
+  ? Object.entries(stats.typeCounts).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])
+  : [];
+const originTotal = stats ? stats.nativeCount + stats.broadcastCount : 0;
+const showOrigin = originTotal >= metricMin;
+const showAverage = Boolean(stats && stats.sampleCount >= metricMin && stats.averageScore !== null);
+const showTopAsn = Boolean(stats && stats.sampleCount >= metricMin && stats.topAsns.length);
 const labels = {
-  residential: t('住宅宽带', 'Residential broadband'),
-  mobile: t('移动网络', 'Mobile'),
-  hosting: t('托管与云服务', 'Hosting and cloud'),
-  business: t('企业网络', 'Business'),
-  education: t('教育网络', 'Education'),
-  cdn: 'CDN',
-  reserved: t('保留地址', 'Reserved'),
+  sample: t('实测样本', 'Observed sample', '実測サンプル', '실측 표본'),
+  average: t('平均纯净度分', 'Average purity score', '平均純度スコア', '평균 순수도 점수'),
+  type: t('网络类型占比', 'Network type share', 'ネットワーク種別', '네트워크 유형 비율'),
+  origin: t('原生 / 广播比例', 'Native / geo-announced', 'ネイティブ / ブロードキャスト', '네이티브 / 브로드캐스트'),
+  asn: t('高频 ASN', 'Top ASNs', '上位 ASN', '상위 ASN'),
+  source: t('数据来源', 'Data source', 'データソース', '데이터 출처'),
 };
-const groups = Object.entries(labels).flatMap(([type, label]) => {
-  const networks = profile.networks.filter((network) => network.type === type);
-  return networks.length ? [{ label, networks }] : [];
-});
 ---
 
 <IpcxLayout title={title} description={description} canonicalPath={path}
-  currentLabel={name} activeNav="/asn" bodyClass="page-guide" extraCss={['/assets/css/guides.css']}>
+  currentLabel={name} activeNav="/asn" bodyClass="page-guide" noindex={!enough}
+  extraLd={enough ? faqLd : []} extraCss={['/assets/css/guides.css']}>
   <section class="hero">
-    <h1 class="hero__title">{t(`${name} IP 质量与 ASN`, `${name} IP Quality and ASNs`)}</h1>
-    <p class="hero__lede">{description}</p>
+    <h1 class="hero__title">{content.title}</h1>
+    <p class="hero__lede">{t('按本站真实检测记录聚合，不代表全国市场份额或服务资格。', 'Aggregated from real JudgeIP checks. It is not market share or a service-eligibility verdict.', 'JudgeIP の実測を集計したもので、市場シェアや利用資格を示しません。', 'JudgeIP 실측을 집계한 값이며 시장 점유율이나 이용 자격을 뜻하지 않습니다.')}</p>
   </section>
-  <article class="prose prose--page">
-    <h2>{t('如何解读这些数据', 'How to read this sample')}</h2>
-    <p>{t(
-      '名单来自 JudgeIP 的精选 ASN 档案，按登记国和网络用途分组。它不代表当地网络的市场份额、地址数量或平均纯净度。',
-      'The sample comes from JudgeIP’s curated ASN catalog and is grouped by country of registration and network use. It does not measure market share, address volume or nationwide IP purity.',
-    )}</p>
-    <p>{t(
-      '登记国与实际出口可能不同。先核对地址的定位分歧和运营商，再查看信誉、代理及覆盖情况。',
-      'Registration and observed egress can differ. Check location disagreement and the operator before reading reputation, proxy and coverage evidence.',
-    )}</p>
-    <p><a href={href('/')}>{t('检测 IP 与定位', 'Check IP and geolocation')}</a> ·
-      <a href={href('/compare')}>{t('比较多个 IP', 'Compare IPs')}</a> ·
-      <a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a></p>
-    <h2>{t('精选 ASN', 'Curated ASNs')}</h2>
-    {groups.map(({ label, networks }) => (
-      <section>
-        <h3>{label} ({networks.length})</h3>
-        <ul class="guide-tools">{networks.map(({ asn, name }) => <li><a class="guide-tool" href={href('/asn/' + asn)}>AS{asn} · {name}</a></li>)}</ul>
+
+  <article class="prose prose--page country-page">
+    <h2>{t('专属网络解读', 'Network interpretation', '専用ネットワーク解説', '국가별 네트워크 해설')}</h2>
+    <p>{content.interpretation}</p>
+
+    {stats && stats.sampleCount > 0 ? (
+      <section class="country-stats" aria-labelledby="country-stats-title">
+        <h2 id="country-stats-title">{t('本站实测聚合', 'JudgeIP observed aggregates', 'JudgeIP 実測集計', 'JudgeIP 실측 집계')}</h2>
+        <p class="country-source mono">{labels.source} · {t('滚动 30 天匿名去重检测', 'rolling 30-day deduplicated checks', '過去30日の匿名重複除去検査', '최근 30일 익명 중복 제거 검사')}{date ? ` · ${t('更新', 'updated', '更新', '업데이트')} ${date} UTC` : ''}</p>
+        <div class="country-metrics">
+          <div class="country-metric"><strong>{stats.sampleCount}</strong><span>{labels.sample}</span></div>
+          {showAverage && <div class="country-metric"><strong>{stats.averageScore}</strong><span>{labels.average}</span></div>}
+        </div>
+        {!enough && <p class="country-note">{t(`样本少于 ${COUNTRY_SAMPLE_MIN} 条，暂不展示容易误读的比例指标。`, `Fewer than ${COUNTRY_SAMPLE_MIN} samples are available, so ratio metrics stay hidden.`, `サンプルが ${COUNTRY_SAMPLE_MIN} 件未満のため、比率は表示しません。`, `${COUNTRY_SAMPLE_MIN}개 미만의 표본이라 비율 지표를 숨깁니다.`)}</p>}
+        {typeBars.length > 0 && <div class="country-viz"><h3>{labels.type}</h3>{typeBars.map(([type, count]) => <div class="country-bar-row"><span>{typeLabels[type] ?? type}</span><div class="country-bar"><i style={`width:${pct(count, typeTotal)}%`}></i></div><b>{pct(count, typeTotal)}%</b></div>)}</div>}
+        {showOrigin && <div class="country-viz"><h3>{labels.origin}</h3><div class="country-bar-row"><span>{t('原生', 'Native', 'ネイティブ', '네이티브')}</span><div class="country-bar"><i style={`width:${pct(stats.nativeCount, originTotal)}%`}></i></div><b>{pct(stats.nativeCount, originTotal)}%</b></div><div class="country-bar-row"><span>{t('广播', 'Geo-announced', 'ブロードキャスト', '브로드캐스트')}</span><div class="country-bar"><i class="country-bar__alt" style={`width:${pct(stats.broadcastCount, originTotal)}%`}></i></div><b>{pct(stats.broadcastCount, originTotal)}%</b></div></div>}
+        {showTopAsn && <div class="country-viz"><h3>{labels.asn}</h3><ul class="country-asn-list">{stats.topAsns.map(({ asn, count }) => <li><a href={href('/asn/' + asn)}>AS{asn}</a><span>{asnNames.get(asn) ?? t('实时登记名称', 'Registry name', '登録名', '등록 이름')}</span><b>{count}</b></li>)}</ul></div>}
       </section>
-    ))}
+    ) : (
+      <section class="country-stats country-stats--empty"><h2>{t('本站实测聚合', 'JudgeIP observed aggregates', 'JudgeIP 実測集計', 'JudgeIP 실측 집계')}</h2><p>{t('当前没有足够的真实检测记录，页面暂不进入索引。', 'There are not enough real checks yet. This page stays out of the index.', '実測データが不足しているため、現在はインデックス対象外です。', '실측 데이터가 부족해 현재 검색 색인에서 제외됩니다.')}</p></section>
+    )}
+
+    <h2>{t('如何使用这页', 'How to use this page', 'このページの使い方', '이 페이지 사용법')}</h2>
+    <p>{t('聚合数据用于发现网络结构线索。检测具体地址时，请回到首页查看完整证据，并把 ASN、登记地、定位、代理与信誉分开理解。', 'Use the aggregate to understand network patterns. For an address, return to the IP check and read ASN, registration, geolocation, proxy and reputation evidence separately.', '集計は傾向を読むためのものです。個別アドレスはトップの検査で ASN、登録、位置、プロキシ、評判を別々に確認してください。', '집계는 패턴을 이해하기 위한 것입니다. 개별 주소는 홈 검사에서 ASN, 등록, 위치, 프록시와 평판 근거를 따로 확인하세요。')}</p>
+    <p><a href={href('/')}>{t('检测具体 IP', 'Check an IP', 'IP を検査', 'IP 검사')}</a> · <a href={href('/compare')}>{t('比较多个 IP', 'Compare IPs', '複数 IP を比較', '여러 IP 비교')}</a> · <a href={href('/scoring')}>{t('查看评分规则', 'Read scoring rules', 'スコア規則', '점수 규칙')}</a></p>
+    <h2>{t('精选 ASN 目录', 'Curated ASN directory', '精选 ASN ディレクトリ', '선별 ASN 디렉터리')}</h2>
+    <p>{t('下列 ASN 是本站维护的网络画像，按登记国与用途整理，不能替代实时 IP 检测。', 'These ASN profiles are curated by JudgeIP and grouped by registration country and use. They do not replace a live IP check.', '下記 ASN は登録国と用途で整理した JudgeIP の精选プロフィールです。リアルタイム検査の代わりにはなりません。', '아래 ASN은 등록 국가와 용도로 정리한 JudgeIP 선별 프로필이며 실시간 IP 검사를 대신하지 않습니다.')}</p>
+    {Object.entries({ residential: '住宅', mobile: '移动', hosting: '托管', business: '企业', education: '教育', cdn: 'CDN' }).map(([type, label]) => { const networks = profile.networks.filter((network) => network.type === type); return networks.length ? <section><h3>{typeLabels[type] ?? label} ({networks.length})</h3><ul class="guide-tools">{networks.map(({ asn, name: networkName }) => <li><a class="guide-tool" href={href('/asn/' + asn)}>AS{asn} · {networkName}</a></li>)}</ul></section> : null; })}
+    <section class="country-faq"><h2>{t('常见问题', 'Frequently asked question', 'よくある質問', '자주 묻는 질문')}</h2><h3>{content.faq.question}</h3><p>{content.faq.answer}</p></section>
   </article>
 </IpcxLayout>
+
+<style>
+  .country-page { max-width: 860px; }
+  .country-stats { margin: 2rem 0; padding: 1.25rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+  .country-source, .country-note { color: var(--text-dim); font-size: .82rem; }
+  .country-metrics { display: flex; gap: .75rem; flex-wrap: wrap; margin: 1rem 0 1.5rem; }
+  .country-metric { min-width: 140px; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 6px; }
+  .country-metric strong { display: block; font-size: 1.8rem; }
+  .country-metric span { color: var(--text-dim); font-size: .82rem; }
+  .country-viz { margin-top: 1.4rem; }
+  .country-viz h3 { margin-bottom: .65rem; }
+  .country-bar-row { display: grid; grid-template-columns: minmax(78px, 120px) 1fr 54px; gap: .6rem; align-items: center; margin: .45rem 0; font-size: .88rem; }
+  .country-bar { height: 9px; overflow: hidden; border-radius: 4px; background: var(--surface-2); }
+  .country-bar i { display: block; height: 100%; background: var(--accent, #3273dc); }
+  .country-bar i.country-bar__alt { background: #d97706; }
+  .country-bar-row b { font-family: var(--font-mono); font-size: .78rem; text-align: right; }
+  .country-asn-list { list-style: none; padding: 0; margin: 0; }
+  .country-asn-list li { display: grid; grid-template-columns: 90px 1fr 40px; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid var(--border); }
+  .country-asn-list span { color: var(--text-dim); }
+  .country-asn-list b { text-align: right; font-family: var(--font-mono); }
+  @media (max-width: 600px) { .country-bar-row { grid-template-columns: 78px 1fr 46px; gap: .35rem; } .country-asn-list li { grid-template-columns: 76px 1fr 32px; } }
+</style>

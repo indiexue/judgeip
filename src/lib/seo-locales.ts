@@ -4,9 +4,11 @@ export const LOCALIZED_GUIDES = [
   'judgeip-vs-ipinfo', 'judgeip-vs-ipqualityscore', 'proxy-vpn-detection',
   'tor-exit-node-check', 'ip-blacklist-check', 'claude-ban-ip',
   'webrtc-leak-check', 'dns-leak-check', 'native-vs-broadcast-ip',
+  'chatgpt-gemini-env-check', 'streaming-unlock-check', 'asn-isp-type-guide', 'ipv6-dual-stack-leak',
 ];
 
 export function hasAsianLocales(path: string) {
   return /^\/ip\/[0-9a-fA-F:.]+$/.test(path) || CORE_LOCALIZED_PATHS.includes(path) ||
-    (path.startsWith('/guides/') && LOCALIZED_GUIDES.includes(path.slice('/guides/'.length)));
+    (path.startsWith('/guides/') && LOCALIZED_GUIDES.includes(path.slice('/guides/'.length))) ||
+    /^\/country\/[a-z]{2}$/.test(path);
 }

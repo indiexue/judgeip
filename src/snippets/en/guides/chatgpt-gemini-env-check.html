@@ -1,0 +1,15 @@
+<section class="hero">
+  <h1 class="hero__title">ChatGPT and Gemini Environment Self-Check</h1>
+  <p class="hero__lede">Review the current egress, region, time zone and language as observable signals. This is a diagnostic checklist, not a ban-prevention promise or a way to bypass regional or account restrictions.</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>Confirm the actual egress</h2>
+  <p>Open the <a href="/en">JudgeIP IP Check</a> and note the public IPv4 or IPv6, country, ASN, network class and reputation coverage used by the browser request. Home broadband, mobile, enterprise and hosting networks can share a country label, so a flag or city is not enough. Check browser and terminal routes separately when split routing is enabled.</p>
+  <h2>Compare the environment signals</h2>
+  <ol><li>Compare multi-source geolocation with the RIR or RDAP registration country. A mismatch can come from geo-announcement, anycast or database error.</li><li>Use the <a href="/en/check">Environment Checkup</a> to review browser time zone, language, WebRTC and DNS paths. Travel, language preferences and corporate networks can explain ordinary differences.</li><li>Run the <a href="/en/webrtc">WebRTC test</a> and <a href="/en/dnsleak">DNS test</a> to compare candidates, resolvers and expected egress.</li></ol>
+  <h2>Treat shared IP as context</h2>
+  <p>A shared exit can serve many users and its reputation changes over time. Hosting, residential and mobile labels do not establish service eligibility, and a score cannot guarantee that ChatGPT or Gemini will accept a request. Do not falsify time zone, language or identity, and do not treat this guide as a bypass method. OpenAI and Google policies and account notices govern availability and account actions.</p>
+  <h2>Related guides</h2>
+  <ul><li><a href="/en/guides/ip-timezone-language-mismatch">IP, time zone and language mismatches</a></li><li><a href="/en/guides/residential-vs-hosting">Residential and hosting IPs</a></li><li><a href="/en/guides/native-vs-broadcast-ip">Native and geo-announced IPs</a></li></ul>
+</article>

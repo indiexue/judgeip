@@ -1,0 +1,14 @@
+<section class="hero">
+  <h1 class="hero__title">IPv6 双栈泄露：真实地址暴露原理与自查</h1>
+  <p class="hero__lede">双栈连接可能让网页同时看到 IPv4 和 IPv6。本文解释可观察的地址差异，并区分 IPv6、WebRTC 与 DNS 泄露。</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>双栈为什么会暴露另一条路径</h2>
+  <p>设备同时拥有 IPv4 和 IPv6 时，浏览器会按 DNS、Happy Eyeballs 和系统路由选择连接。代理或隧道只接管 IPv4，而 IPv6 仍能直连时，网站可以从 IPv6 TCP 请求看到不同出口。即使网页请求走同一地址，WebRTC ICE 候选也可能通过 STUN 暴露另一条路径。</p>
+  <h2>用本站做最小自查</h2>
+  <ol><li>在<a href="/">IP 检测</a>分别记录浏览器当前的 IPv4 和 IPv6 结果，比较国家、ASN、网络类型与原生判断。</li><li>在<a href="/webrtc">WebRTC 检测</a>检查 host、srflx 和 relay 候选，确认是否有预期外的公网 IPv6。</li><li>用<a href="/dnsleak">DNS 检测</a>查看解析器路径。DNS 解析器地区不同不等于网页请求泄露，但可以提示分流配置差异。</li></ol>
+  <h2>修复与验证</h2>
+  <p>检查隧道是否支持并接管 IPv6，确认系统路由和浏览器代理设置，再重新打开检测页。不要只关闭浏览器缓存或修改 User-Agent，因为它们不会改变底层地址路径。修复后同时复测普通网页、WebRTC 和 DNS，记录改变前后的地址与时间。</p>
+  <p>检测用于理解连接路径，不承诺匿名或任何平台结果。需要实时音视频时，优先使用隧道与浏览器提供的隐私控制。</p>
+</article>

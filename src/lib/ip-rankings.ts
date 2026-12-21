@@ -15,6 +15,18 @@ interface RankedLookup {
   scoringVersion: string;
   isBogon: boolean;
   lookupStatus: string;
+  countryCode?: string;
+  usageType?: string;
+  isNative?: boolean | null;
+}
+
+export interface RankingSignalRow {
+  asn: number | null;
+  score: number;
+  countryCode: string | null;
+  usageType: string | null;
+  isNative: number | null;
+  updatedAt: number;
 }
 
 interface RankingCounts {
@@ -29,6 +41,53 @@ export const EMPTY_RANKINGS: IpRankings = { siteRanking: null, percentileRanking
 export const RANKING_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 // 样本太少时排名没有参考意义：样本仍在记录，但全站有效样本超过该数量前不返回任何排名。
 export const RANKING_MIN_SAMPLE_TOTAL = 100;
+
+function normalizedSignal(info: RankedLookup) {
+  const countryCode = typeof info.countryCode === 'string' && /^[A-Za-z]{2}$/.test(info.countryCode)
+    ? info.countryCode.toUpperCase()
+    : null;
+  const usageType = typeof info.usageType === 'string' && /^[a-z]+$/.test(info.usageType)
+    ? info.usageType
+    : null;
+  const isNative = info.isNative === true ? 1 : info.isNative === false ? 0 : null;
+  return { countryCode, usageType, isNative };
+}
+
+async function writeRankingSignal(database: D1Database, hash: string, info: RankedLookup, now: number) {
+  try {
+    const { countryCode, usageType, isNative } = normalizedSignal(info);
+    await database.prepare('DELETE FROM ranked_ip_signals WHERE updated_at <= ?').bind(now - RANKING_WINDOW_MS).run();
+    await database.prepare(`INSERT INTO ranked_ip_signals (ip_hash, country_code, usage_type, is_native, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (ip_hash) DO UPDATE SET country_code = excluded.country_code,
+        usage_type = excluded.usage_type, is_native = excluded.is_native, updated_at = excluded.updated_at
+      WHERE excluded.updated_at >= ranked_ip_signals.updated_at`)
+      .bind(hash, countryCode, usageType, isNative, now)
+      .run();
+  } catch {
+    // Older databases may not have migration 0007 yet. Ranking must remain available.
+  }
+}
+
+/** Read the rolling sample dimensions used by country pages. null means D1 is unavailable. */
+export async function readRankingSignals(database?: D1Database | null, now = Date.now()): Promise<RankingSignalRow[] | null> {
+  try {
+    if (database === undefined) {
+      const { env } = await import('cloudflare:workers');
+      database = env.RANKINGS_DB;
+    }
+    if (!database) return null;
+    const result = await database.prepare(`SELECT r.asn, r.score,
+        s.country_code AS countryCode, s.usage_type AS usageType,
+        s.is_native AS isNative, r.updated_at AS updatedAt
+      FROM ranked_ips r
+      LEFT JOIN ranked_ip_signals s ON s.ip_hash = r.ip_hash
+      WHERE r.updated_at > ? AND r.score BETWEEN 0 AND 100`).bind(now - RANKING_WINDOW_MS).all<RankingSignalRow>();
+    return result.results;
+  } catch {
+    return null;
+  }
+}
 
 export function lookupWithSample(info: RankedLookup, record: boolean) {
   return lookupRankings(info, record, undefined, Date.now(), RANKING_MIN_SAMPLE_TOTAL, true);
@@ -75,6 +134,7 @@ export async function lookupRankings(
       GROUP BY scope`).bind(info.score, info.score, asn, info.scoringVersion, hash, info.score, info.scoringVersion, asn));
     // D1 batch 是一个事务；计数由触发器维护，查询只读最多两组 101 个分数桶，不扫描全库。
     const results = await database.batch<RankingCounts>(statements);
+    if (record) await writeRankingSignal(database, hash, info, now);
     const counts = results[results.length - 1].results;
     const site = counts.find((row) => row.scope === 0);
     const network = counts.find((row) => row.scope === asn);

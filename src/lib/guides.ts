@@ -540,6 +540,68 @@ export const GUIDES: GuideMeta[] = [
     ],
     relatedSlugs: ['geoip-database-divergence-measurement', 'residential-vs-hosting', 'native-vs-broadcast-ip'],
   },
+  {
+    slug: 'chatgpt-gemini-env-check', category: 'ai',
+    titleZh: 'ChatGPT / Gemini 环境自查：IP、地区、时区与语言', titleEn: 'ChatGPT and Gemini Environment Self-Check',
+    shortLabelZh: 'ChatGPT / Gemini 环境自查', shortLabelEn: 'ChatGPT / Gemini self-check',
+    descZh: '核对 ChatGPT 与 Gemini 当前出口、IP 类型、地区、时区和语言一致性，理解共享 IP 的风险边界。', descEn: 'Check the current egress, IP type, region, time zone and language for ChatGPT and Gemini, with clear limits for shared-IP signals.',
+    summaryZh: '逐项核对出口 IP、地区、时区和语言。自查用于理解公开信号，不承诺防封或绕过限制。', summaryEn: 'Compare egress, region, time zone and language. This explains public signals and does not promise ban prevention or bypass restrictions.',
+    keywordsZh: 'ChatGPT 环境自查,Gemini IP 检测,时区语言一致性,共享 IP 风险', keywordsEn: 'ChatGPT environment check,Gemini IP check,time zone language consistency,shared IP risk',
+    readMin: 5, datePublished: '2026-12-21', dateModified: '2026-12-21',
+    tools: [
+      { path: '/', labelZh: 'IP 深度检测', labelEn: 'IP Deep Check', descZh: '查看出口、ASN、类型与信誉证据', descEn: 'Review egress, ASN, type and reputation evidence' },
+      { path: '/check', labelZh: '环境体检', labelEn: 'Environment Checkup', descZh: '比较时区、语言、WebRTC 与 DNS', descEn: 'Compare time zone, language, WebRTC and DNS' },
+    ], relatedSlugs: ['ip-timezone-language-mismatch', 'residential-vs-hosting', 'native-vs-broadcast-ip'],
+    faq: [
+      { questionZh: '共享 IP 会让 ChatGPT 或 Gemini 一定拒绝吗？', answerZh: '不会。共享或机房标签只是可能被服务观察到的网络背景，不能单独解释账号处置或预测结果。', questionEn: 'Does a shared IP guarantee rejection by ChatGPT or Gemini?', answerEn: 'No. A shared or hosting label is network context a service may observe. It cannot explain an account action or predict an outcome by itself.' },
+      { questionZh: 'JudgeIP 能判断账号是否会被封吗？', answerZh: '不能。本站只检查可见网络与浏览器信号，地区资格和账号决定以 OpenAI、Google 的政策与通知为准。', questionEn: 'Can JudgeIP predict an account ban?', answerEn: 'No. It checks observable network and browser signals. OpenAI and Google policies and account notices govern eligibility and actions.' },
+    ],
+  },
+  {
+    slug: 'streaming-unlock-check', category: 'ip',
+    titleZh: '流媒体解锁与 IP 的关系：地区判定和检测方法', titleEn: 'Streaming Region Checks and IP Signals',
+    shortLabelZh: '流媒体地区与 IP', shortLabelEn: 'Streaming regions and IPs',
+    descZh: '解释流媒体地区判定、机房 IP 被拦的网络背景，并用本站证据判断当前出口。', descEn: 'Understand streaming region signals and why hosting IPs may be challenged, then inspect the current egress with JudgeIP.',
+    summaryZh: '地区判定结合出口、ASN、定位与账号规则。本文只讲检测和解释，不提供解锁教程或节点推荐。', summaryEn: 'Region decisions combine egress, ASN, geolocation and account rules. This guide explains checks, without unlocking tutorials or node recommendations.',
+    keywordsZh: '流媒体解锁 IP,流媒体地区检测,机房 IP 拦截,IP 地区判定', keywordsEn: 'streaming region IP,streaming location check,hosting IP blocks,IP region signals',
+    readMin: 5, datePublished: '2026-12-21', dateModified: '2026-12-21',
+    tools: [{ path: '/', labelZh: 'IP 地区与类型检测', labelEn: 'IP Region and Type Check', descZh: '核对 ASN、定位、网络类型与信誉', descEn: 'Review ASN, location, network class and reputation' }, { path: '/platforms', labelZh: '平台场景参考', labelEn: 'Platform Context', descZh: '了解公开网络信号的解释边界', descEn: 'Read limits of public network signals' }],
+    relatedSlugs: ['geoip-database-divergence-measurement', 'native-vs-broadcast-ip', 'ipv6-dual-stack-leak'],
+    faq: [
+      { questionZh: '机房 IP 为什么容易被流媒体拦截？', answerZh: '机房地址可能被大量自动化任务或共享用户使用，服务会把网络类型作为风险背景之一，但机房标签不是恶意证明。', questionEn: 'Why are hosting IPs often challenged by streaming services?', answerEn: 'Hosting addresses can be used by automation or many shared users. A service may use network class as context, but hosting is not proof of abuse.' },
+      { questionZh: 'JudgeIP 能保证流媒体解锁吗？', answerZh: '不能。本站展示公开网络证据，不承诺绕过版权地区限制，目录和资格以流媒体官方规则为准。', questionEn: 'Can JudgeIP guarantee streaming access?', answerEn: 'No. It exposes public network evidence and does not promise to bypass licensing regions. The provider’s rules determine catalogue and eligibility.' },
+    ],
+  },
+  {
+    slug: 'asn-isp-type-guide', category: 'ip',
+    titleZh: 'ASN 与 ISP 类型判定：hosting、residential、mobile、business', titleEn: 'ASN and ISP Type Guide',
+    shortLabelZh: 'ASN 与 ISP 类型', shortLabelEn: 'ASN and ISP types',
+    descZh: '理解 hosting、residential、mobile、business 的差异，以及本站 ispClass 如何综合来源判定。', descEn: 'Learn the difference between hosting, residential, mobile and business, and how JudgeIP derives ispClass from source evidence.',
+    summaryZh: 'ASN 类型是多源证据的交叉结果。来源缺失时保留未知，不把未知误判成住宅。', summaryEn: 'ASN type is a cross-source result. Missing evidence stays unknown instead of being treated as residential.',
+    keywordsZh: 'ASN 类型,ISP 类型判定,hosting residential,mobile business,ispClass', keywordsEn: 'ASN type,ISP classification,hosting residential,mobile business,ispClass',
+    readMin: 5, datePublished: '2026-12-21', dateModified: '2026-12-21',
+    tools: [{ path: '/asn', labelZh: 'ASN 自治系统目录', labelEn: 'ASN Directory', descZh: '查看本站维护的网络用途画像', descEn: 'Browse curated network-use profiles' }, { path: '/', labelZh: '检测具体 IP', labelEn: 'Check an IP', descZh: '查看逐源类型证据', descEn: 'Review per-source type evidence' }],
+    relatedSlugs: ['residential-ip-check', 'residential-vs-hosting', 'datacenter-vs-residential'],
+    faq: [
+      { questionZh: 'ispClass 的 dual 是什么意思？', answerZh: '表示两个独立来源都明确把地址归为 ISP。它描述来源共识，不等于某个平台的住宅资格。', questionEn: 'What does ispClass dual mean?', answerEn: 'Two independent sources explicitly classified the address as an ISP. It describes source agreement, not residential eligibility for a platform.' },
+      { questionZh: '没有 hosting 标记就一定是住宅吗？', answerZh: '不一定。来源可能缺失或覆盖不足，本站会保留未知，并建议核对 ASN、登记人和代理证据。', questionEn: 'Does no hosting flag prove an IP is residential?', answerEn: 'No. Coverage can be missing. JudgeIP keeps the result unknown and recommends checking ASN, registrant and proxy evidence.' },
+    ],
+  },
+  {
+    slug: 'ipv6-dual-stack-leak', category: 'leak',
+    titleZh: 'IPv6 双栈泄露：真实地址暴露原理与自查', titleEn: 'IPv6 Dual-Stack Leaks: Why Addresses Differ and How to Check',
+    shortLabelZh: 'IPv6 双栈泄露', shortLabelEn: 'IPv6 dual-stack leaks',
+    descZh: '解释代理只接管 IPv4 时 IPv6 如何直连，并区分 IPv6、WebRTC 与 DNS 泄露。', descEn: 'Learn how IPv6 can bypass an IPv4-only tunnel and how that differs from WebRTC and DNS leaks.',
+    summaryZh: '双栈设备可能暴露两条出口路径。分别检测 IPv4、IPv6、WebRTC 候选和 DNS 解析器。', summaryEn: 'A dual-stack device can expose two egress paths. Check IPv4, IPv6, WebRTC candidates and DNS resolvers separately.',
+    keywordsZh: 'IPv6 双栈泄露,IPv6 代理检测,WebRTC DNS 区别,IPv6 地址暴露', keywordsEn: 'IPv6 dual stack leak,IPv6 proxy check,WebRTC DNS difference,IPv6 exposure',
+    readMin: 5, datePublished: '2026-12-21', dateModified: '2026-12-21',
+    tools: [{ path: '/', labelZh: 'IPv4 / IPv6 检测', labelEn: 'IPv4 / IPv6 Check', descZh: '分别查看地址族和网络证据', descEn: 'Review each address family and evidence' }, { path: '/webrtc', labelZh: 'WebRTC 泄露检测', labelEn: 'WebRTC Leak Test', descZh: '查看 ICE 候选地址', descEn: 'Inspect ICE candidates' }, { path: '/dnsleak', labelZh: 'DNS 泄露检测', labelEn: 'DNS Leak Test', descZh: '查看递归解析器路径', descEn: 'Inspect resolver paths' }],
+    relatedSlugs: ['webrtc-dns-leak-guide', 'webrtc-leak-check', 'dns-leak-check'],
+    faq: [
+      { questionZh: 'IPv6 地址和 WebRTC 泄露是一回事吗？', answerZh: '不是。IPv6 双栈泄露是网页连接路径未被接管，WebRTC 泄露是 ICE 候选暴露地址，DNS 泄露观察的是递归解析器。', questionEn: 'Is an IPv6 leak the same as a WebRTC leak?', answerEn: 'No. An IPv6 leak is an unhandled web connection path, WebRTC exposes ICE candidates, and DNS leak tests observe recursive resolvers.' },
+      { questionZh: 'DNS 解析器地区不同就代表 IPv6 泄露吗？', answerZh: '不代表。Anycast、企业 DNS 或加密 DNS 都可能造成地区差异，需要分别查看网页出口与解析器证据。', questionEn: 'Does a different DNS region prove an IPv6 leak?', answerEn: 'No. Anycast, enterprise DNS or encrypted DNS can cause a regional difference. Inspect web egress and resolver evidence separately.' },
+    ],
+  },
 ];
 
 export const GUIDE_BY_SLUG: Record<string, GuideMeta> = Object.fromEntries(

@@ -1,0 +1,15 @@
+<section class="hero">
+  <h1 class="hero__title">ChatGPT / Gemini 环境自查：IP、地区、时区与语言</h1>
+  <p class="hero__lede">从当前出口和设备设置出发，检查环境信号是否彼此一致。自查用于理解网络，不承诺防封，也不提供绕过地区或账号限制的方法。</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>先确认实际出口</h2>
+  <p>打开<a href="/">JudgeIP IP 检测</a>，记录浏览器请求使用的公网 IPv4 或 IPv6、国家、ASN、网络类型和信誉覆盖。家庭宽带、移动网络、企业出口和机房可能共享同一国家标签，不能只看国旗或城市。若浏览器和终端走不同分流，分别检测，避免把另一个客户端的出口当成当前环境。</p>
+  <h2>逐项核对地区信号</h2>
+  <ol><li>比较 IP 多源定位与 RIR/RDAP 登记国家。分歧可能来自广播路由、Anycast 或数据库误差，应记录证据而不是猜测。</li><li>在<a href="/check">环境体检</a>查看浏览器时区、语言、WebRTC 与 DNS 路径。旅行、多语言偏好和企业网络都可能造成合理差异。</li><li>用<a href="/webrtc">WebRTC 检测</a>和<a href="/dnsleak">DNS 检测</a>确认候选地址、解析器和预期出口是否一致。</li></ol>
+  <h2>共享 IP 只能作为风险背景</h2>
+  <p>共享出口可能由许多用户共同使用，历史信誉随时间变化。机房、住宅或移动标签都不是服务资格结论，分数也不能保证 ChatGPT 或 Gemini 接受请求。不要伪造时区、语言或身份，也不要把自查当作绕过封禁教程。地区可用性、账号处置与申诉流程应以 OpenAI 和 Google 的当前政策与通知为准。</p>
+  <h2>继续阅读</h2>
+  <ul><li><a href="/guides/ip-timezone-language-mismatch">IP、时区与语言不一致</a></li><li><a href="/guides/residential-vs-hosting">住宅 IP 与机房 IP</a></li><li><a href="/guides/native-vs-broadcast-ip">原生 IP 与广播 IP</a></li></ul>
+</article>

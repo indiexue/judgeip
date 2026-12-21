@@ -1,0 +1,14 @@
+<section class="hero">
+  <h1 class="hero__title">ASN 与 ISP 类型判定：hosting、residential、mobile、business</h1>
+  <p class="hero__lede">理解网络类型字段、多个来源的投票和本站 ispClass 判定逻辑，再判断一条 IP 证据能说明什么。</p>
+</section>
+
+<article class="prose prose--page">
+  <h2>四类网络分别代表什么</h2>
+  <p><strong>hosting</strong> 通常是云主机、VPS、机房或托管地址；<strong>residential</strong> 多指家庭宽带；<strong>mobile</strong> 由蜂窝运营商分配；<strong>business</strong> 是企业专线、办公网络或商业 ISP。实际网络可能同时具有多个标签，ASN 注册用途也不等于每个地址的实时使用方式。</p>
+  <h2>JudgeIP 的 ispClass 逻辑</h2>
+  <p>本站先读取 ipapi.is、ipquery、PeeringDB 和其他可用来源，再把 ASN 类型、公司类型、机房信号与已维护的 ASN 画像交叉比较。两个独立来源都明确为 ISP 时标为 dual，一个来源明确为 ISP 时标为 single；出现 hosting 或机房信号时会保留 hosting 结论。来源缺失或相互冲突时显示未知或冲突，不把缺失当成住宅。</p>
+  <h2>实际检测步骤</h2>
+  <ol><li>在<a href="/">IP 检测</a>记录 ASN、运营商、网络类型和每个来源的原始证据。</li><li>打开<a href="/asn">ASN 目录</a>查看本站维护的用途画像，但把画像当作背景而不是单 IP 结论。</li><li>对照<a href="/guides/residential-ip-check">住宅 IP 核验指南</a>，再检查代理、信誉和登记国家。</li></ol>
+  <p>类型判定描述网络证据，不代表某个平台必然接受或拒绝地址。没有足够来源时保留未知是更准确的结果。</p>
+</article>
