@@ -3,7 +3,7 @@ import { getLang, getSiteLang, languageNames, languageTags, localePath, splitLoc
 import { hasAsianLocales } from '../lib/seo-locales';
 import { asianPage } from '../lib/seo-translations';
 import { TOOL_FAQS } from '../lib/tool-faq';
-import { buildFaqLd } from '../lib/home-faq';
+import { buildFaqLd, faqForLang } from '../lib/home-faq';
 import { withAssetVer } from '../lib/asset-version';
 import SiteStatsBar from '../components/SiteStatsBar.astro';
 
@@ -87,7 +87,7 @@ const basePath = splitLocale(canonicalPath).path;
 const localizedPage = asianPage(basePath, siteLang);
 const title = localizedPage ? localizedPage.title + ' · JudgeIP' : pageTitle;
 const description = localizedPage?.description ?? pageDescription;
-const toolFaq = localizedPage ? undefined : TOOL_FAQS[basePath];
+const toolFaqs = TOOL_FAQS[basePath] ?? [];
 const zhUrl = `https://judgeip.com${basePath}`;
 const enUrl = `https://judgeip.com${localePath(basePath, 'en')}`;
 const canonicalUrl = `https://judgeip.com${localePath(basePath, siteLang)}`;
@@ -252,7 +252,7 @@ if (extraLd.length > 0 && !hideFromIndex) {
     ldGraph.push(node);
   }
 }
-if (toolFaq && !hideFromIndex) ldGraph.push(buildFaqLd([toolFaq], lang, canonicalUrl));
+if (toolFaqs.length > 0 && !hideFromIndex) ldGraph.push(buildFaqLd(toolFaqs, siteLang, canonicalUrl));
 
 const structuredData = {
   '@context': 'https://schema.org',
@@ -511,14 +511,29 @@ const structuredData = {
     <div class={wideWrap ? 'wrap wrap--wide' : 'wrap'}>
       <main id="main" tabindex="-1">
         {localizedPage && basePath !== '/guides' && (
-          <section class="prose prose--page localized-intro"><h2>{localizedPage.title}</h2><p>{localizedPage.description}</p></section>
+          <section class="prose prose--page localized-intro">
+            <h2>{localizedPage.title}</h2>
+            <p>{localizedPage.description}</p>
+            {localizedPage.body && <p>{localizedPage.body}</p>}
+          </section>
         )}
         {localizedPage && basePath !== '/guides' ? <div lang="en"><slot /></div> : <slot />}
-    {toolFaq && (
-      <section class="prose prose--page">
-        <h2>{t('常见问题', 'Frequently asked questions')}</h2>
-        <h3>{t(toolFaq.questionZh, toolFaq.questionEn)}</h3>
-        <p>{t(toolFaq.answerZh, toolFaq.answerEn)}</p>
+    {toolFaqs.length > 0 && (
+      <section class="prose prose--page" aria-labelledby="tool-faq-title">
+        <h2 id="tool-faq-title">
+          {siteLang === 'ja' ? 'よくある質問' : siteLang === 'ko' ? '자주 묻는 질문' : t('常见问题', 'Frequently asked questions')}
+        </h2>
+        <dl class="faq">
+          {toolFaqs.map((item) => {
+            const faq = faqForLang(item, siteLang);
+            return (
+              <>
+                <dt>{faq.question}</dt>
+                <dd>{faq.answer}</dd>
+              </>
+            );
+          })}
+        </dl>
       </section>
     )}
         {asianLocales.length > 0 && (

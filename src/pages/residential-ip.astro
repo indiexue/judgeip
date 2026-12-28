@@ -1,20 +1,22 @@
 ---
 import ScenarioPage from '../components/ScenarioPage.astro';
-import { getLang, localePath } from '../lib/i18n';
+import { getLang, getSiteLang, localePath } from '../lib/i18n';
+import { hasAsianLocales } from '../lib/seo-locales';
 import { MANY_PORTS_THRESHOLD } from '../lib/score-rules';
 
 const lang = getLang(Astro.locals);
+const siteLang = getSiteLang(Astro.locals);
 const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
-const href = (path: string) => localePath(path, lang);
+const href = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang : lang);
 ---
 
 <ScenarioPage
   id="residential-ip"
-  title={t('住宅 IP 检测 - 查 IP 是住宅 IP 还是机房 IP - JudgeIP', 'Residential IP Check - Is an IP Residential or Data Center - JudgeIP')}
+  title={t('住宅IP检测 - 查 IP 是住宅 IP 还是机房 IP - JudgeIP', 'Residential IP Check - Is an IP Residential or Data Center - JudgeIP')}
   description={t(
-    '检测当前 IP 或任意 IP 是住宅 IP 还是机房 IP：看网络类型、代理标记、黑名单和开放端口。每一项的权重和得分都列在页面上。',
-    'Check whether your IP or any IP is residential or data center: network type, proxy flags, blocklists and open ports. Every weight and point is listed on the page.',
+    '住宅IP检测对比网络类型、代理标记、黑名单与开放端口四项证据，列出各项权重、得分和判定门槛，说明住宅、移动、机房与未知结果怎么读、常见误判和修复复查方向，并提示避免把机房或代理误当住宅；评分依据公开来源与本站经验规则，不代表平台资格或放行，也不保证账号安全。',
+    'Residential IP check scores network type, proxy flags, blocklists and open ports, with weights and thresholds, plus readings, false alarms and recheck steps.',
   )}
   keywords={t(
     '住宅IP检测,家宽IP检测,机房IP识别,静态住宅IP检测,双ISP住宅IP,JudgeIP',
@@ -49,6 +51,22 @@ const href = (path: string) => localePath(path, lang);
     )}
   </p>
 
+  <h2>{t('怎么读结果与常见误判', 'Reading the result and common misreads')}</h2>
+  <ul>
+    <li>{t('高分不等于平台一定放行。这里只按当前公开数据汇总四项证据，平台还会看账号历史、设备、行为和自有规则。', 'A high score does not mean every platform will accept the address. This page summarizes four public signals; platforms also consider account history, devices, behavior and their own rules.')}</li>
+    <li>{t('“ISP”或“双 ISP”标签不能单独证明住宅。运营商可能同时经营宽带和托管业务，必须结合 ASN、登记信息和代理标记看。', 'An “ISP” or “dual ISP” label alone does not prove residential use. A carrier can sell both broadband and hosting, so read it with the ASN, registration and proxy flags.')}</li>
+    <li>{t('住宅不等于原生，也不等于未被代理。住宅地址仍可能注册在别的国家，或被公开代理名单收录。', 'Residential does not mean native or unproxied. A residential address can be registered in another country or already be listed as a proxy.')}</li>
+    <li>{t('没有总分不代表干净。缺端口、黑名单或其他数据时页面不拼凑总分，IPv6 尤其常见；看到“未知”应先补数据再判断。', 'No total does not mean clean. The page does not invent a total when port, blocklist or other data is missing, which is common for IPv6; treat “unknown” as missing data before judging.')}</li>
+  </ul>
+
+  <h2>{t('修复与复查方向', 'What to fix and recheck')}</h2>
+  <p>
+    {t(
+      '先确认浏览器和代理程序实际使用的出口，不要只看节点名称；再核对 ASN 是否属于家庭宽带或移动运营商，查看代理标记、黑名单和开放端口是否有扣分。如果使用代理，检查 DNS、WebRTC 与 IPv6 是否走同一条线路，避免网页出口是住宅而 DNS 或 UDP 仍从本地发出。更换线路、按来源要求处理黑名单或修复设备后，用首页 IP 检测与综合体检复测，不要只反复刷新本页。',
+      'Confirm the egress actually used by the browser and proxy client rather than trusting a node label. Then check whether the ASN belongs to home broadband or a mobile carrier, and whether proxy flags, blocklists or open ports deduct points. Behind a proxy, ensure DNS, WebRTC and IPv6 follow the same route so the web exit is not residential while DNS or UDP still leaves locally. After changing lines, handling a listing through its source or fixing a device, retest with the home IP check and the environment checkup instead of refreshing this page alone.',
+    )}
+  </p>
+
   <h2>{t('局限', 'Limits')}</h2>
   <ul>
     <li>{t('网络类型按 ASN 和运营商名称归类。运营商既卖宽带又卖机房托管时，同一个 ASN 下两种地址都有，这里分不开。', 'Network type is classified from the ASN and operator name. When a carrier sells both broadband and colocation, one ASN holds both kinds of address and they cannot be told apart here.')}</li>
@@ -57,6 +75,6 @@ const href = (path: string) => localePath(path, lang);
     <li>{t('住宅不等于原生。住宅地址也可能注册在别的国家，见原生 IP 检测。', 'Residential does not mean native. A residential address can be registered in another country; see the native IP check.')}</li>
   </ul>
   <p>
-    <a href={href('/native-ip')}>{t('原生 IP 检测', 'Native IP check')}</a> · <a href={href('/tiktok-ip')}>{t('TikTok IP 检测', 'TikTok IP check')}</a> · <a href={href('/platforms')}>{t('平台检测', 'Platform check')}</a> · <a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a>
+    <a href={href('/')}>{t('IP 纯净度检测', 'IP purity check')}</a> · <a href={href('/check')}>{t('6 项环境体检', 'Six-point environment checkup')}</a> · <a href={href('/native-ip')}>{t('原生 IP 检测', 'Native IP check')}</a> · <a href={href('/tiktok-ip')}>{t('TikTok IP 检测', 'TikTok IP check')}</a> · <a href={href('/guides/datacenter-vs-residential')}>{t('机房与住宅 IP 的区别', 'Datacenter vs residential IPs')}</a> · <a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a>
   </p>
 </ScenarioPage>

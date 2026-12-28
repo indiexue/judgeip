@@ -1,20 +1,22 @@
 ---
 import ScenarioPage from '../components/ScenarioPage.astro';
-import { getLang, localePath } from '../lib/i18n';
+import { getLang, getSiteLang, localePath } from '../lib/i18n';
+import { hasAsianLocales } from '../lib/seo-locales';
 
 const lang = getLang(Astro.locals);
+const siteLang = getSiteLang(Astro.locals);
 const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
-const href = (path: string) => localePath(path, lang);
+const href = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang : lang);
 ---
 
 <ScenarioPage
   id="tiktok-ip"
   device
-  title={t('TikTok IP 检测 - 查 IP 适不适合用 TikTok - JudgeIP', 'TikTok IP Check - Is an IP Suitable for TikTok - JudgeIP')}
+  title={t('TikTok IP检测 - 查 IP 适不适合用 TikTok - JudgeIP', 'TikTok IP Check - Is an IP Suitable for TikTok - JudgeIP')}
   description={t(
-    '检测当前 IP 或任意 IP 适不适合用 TikTok：看是否住宅或移动网络、是否原生、代理标记和黑名单，再对一下浏览器时区和语言。每一项的权重和得分都列在页面上。',
-    'Check whether your IP or any IP is suitable for TikTok: residential or mobile network, native or not, proxy flags and blocklists, plus a comparison with the browser time zone and language. Every weight and point is listed on the page.',
+    'TikTok IP检测按住宅或移动网络、原生归属、代理标记与黑名单四项证据打分，并对照浏览器时区和语言与 IP 所在地；页面列出各项权重、得分与局限，帮助理解结果读法和常见误判；结果仅供网络自查，不代表 TikTok 官方规则，也不承诺平台放行、账号安全或防封号。',
+    'TikTok IP check scores network type, native origin, proxy flags and blocklists, compares browser time zone and language, and explains limits and false alarms.',
   )}
   keywords={t(
     'TikTok IP检测,TikTok原生住宅IP,TikTok节点纯净度,TikTok限流IP排查,TikTok时区检测,JudgeIP',
@@ -56,6 +58,22 @@ const href = (path: string) => localePath(path, lang);
     )}
   </p>
 
+  <h2>{t('怎么读结果与常见误判', 'Reading the result and common misreads')}</h2>
+  <ul>
+    <li>{t('单项达标不代表 TikTok 会正常分发。页面只汇总四项公开网络证据和浏览器设置，TikTok 的推荐、限流与账号状态还受账号历史、内容、设备、SIM 和内部规则影响。', 'Passing individual items does not mean TikTok will distribute normally. This page summarizes four public network signals and browser settings; recommendation, reach limits and account status also depend on account history, content, device, SIM and internal rules.')}</li>
+    <li>{t('时区或语言不一致不是单独的封禁证据。它只是设备设置与 IP 所在地的对照，跨国出差、旅行或公司设备都可能不一致；反过来，把时区改到 IP 所在地也不等于账号安全。', 'A time zone or language mismatch is not proof of a ban risk by itself. It compares device settings with the IP location, and travel or managed devices can differ legitimately; changing the time zone to match the IP does not make an account safe.')}</li>
+    <li>{t('住宅、原生、无代理是不同维度。住宅代理可能已被代理名单标记，住宅地址也可能注册在别的国家；不要把某一个标签当成全部通过。', 'Residential, native and unproxied are separate dimensions. A residential proxy can be flagged on proxy lists, and a residential address can be registered in another country; do not treat one label as passing everything.')}</li>
+    <li>{t('分数低也不等于一定被限流；缺数据时不出总分，IPv6 的黑名单缺项尤其常见。', 'A low score does not prove reach will be limited, and missing data produces no total; missing IPv6 blocklist evidence is common.')}</li>
+  </ul>
+
+  <h2>{t('复查与修复方向', 'How to recheck and fix')}</h2>
+  <p>
+    {t(
+      '先确认手机或电脑实际使用的出口，而不是只看代理节点标题。若住宅或移动网络项不得分，检查线路 ASN、登记所有者和网络类型证据；若原生项不得分，核对 RIR 注册国与定位国；若代理或黑名单项扣分，查看具体名单和端口记录并按来源要求处理。时区、语言和出口最好与真实使用地和设备一致，不要为了分数叠加伪装。调整线路或设备后，回到本页重测，并到首页与综合体检交叉确认出口、DNS 和 WebRTC。',
+      'Confirm the egress actually used by the phone or computer rather than trusting a proxy node label. If the residential or mobile item fails, review the ASN, registrant and network-type evidence. If the native item fails, compare RIR registration and geolocation countries. If proxy or blocklist items deduct points, inspect the named sources and port record and follow each operator’s process. Keep time zone, language and egress consistent with the real location and device instead of stacking spoofed settings for a score. After changing the line or device, retest here and cross-check egress, DNS and WebRTC on the home check and environment checkup.',
+    )}
+  </p>
+
   <h2>{t('局限', 'Limits')}</h2>
   <ul>
     <li>{t('这里只看 IP 和浏览器设置。账号历史、设备指纹、SIM 卡归属、内容本身都不在范围内。', 'Only the IP and browser settings are checked. Account history, device fingerprint, SIM country and the content itself are out of scope.')}</li>
@@ -64,6 +82,6 @@ const href = (path: string) => localePath(path, lang);
     <li>{t('得分高不保证账号正常，得分低也不等于一定被限流。', 'A high total does not guarantee a healthy account, and a low one does not mean reach will be limited.')}</li>
   </ul>
   <p>
-    <a href={href('/native-ip')}>{t('原生 IP 检测', 'Native IP check')}</a> · <a href={href('/residential-ip')}>{t('住宅 IP 检测', 'Residential IP check')}</a> · <a href={href('/platforms')}>{t('平台检测', 'Platform check')}</a> · <a href={href('/fingerprint')}>{t('浏览器指纹', 'Browser fingerprint')}</a>
+    <a href={href('/')}>{t('IP 纯净度检测', 'IP purity check')}</a> · <a href={href('/check')}>{t('6 项环境体检', 'Six-point environment checkup')}</a> · <a href={href('/guides/residential-ip-check')}>{t('住宅 IP 核验指南', 'Residential IP verification guide')}</a> · <a href={href('/guides/native-vs-broadcast-ip')}>{t('原生与广播 IP 指南', 'Native vs broadcast IP guide')}</a> · <a href={href('/guides/ip-purity')}>{t('IP 纯净度与扣分指南', 'IP purity and deductions guide')}</a> · <a href={href('/platforms')}>{t('平台检测', 'Platform check')}</a> · <a href={href('/fingerprint')}>{t('浏览器指纹', 'Browser fingerprint')}</a>
   </p>
 </ScenarioPage>

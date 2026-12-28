@@ -100,6 +100,14 @@
     If the result shows <strong>ECS</strong>, the resolver told the authoritative server your subnet (EDNS Client Subnet, RFC 7871). This lets CDNs route you to a nearby node, at the cost that every authoritative server learns roughly which subnet you are on, even when DNS itself does not cross a border.
   </p>
 
+  <h2>Common misreads and boundaries</h2>
+  <ul>
+    <li><strong>Not seeing the 8.8.8.8 you configured does not mean the test failed.</strong> 8.8.8.8 is the query entry point; the authoritative server sees the egress address of the Google recursive machine that actually sent the query. This page identifies providers by operator and ASN rather than requiring an exact IP match.</li>
+    <li><strong>A resolver in another region is not automatically a cross-border leak.</strong> Anycast, enterprise DNS, DoH/DoT or geolocation error can all create regional differences. Read the resolver operator together with your egress and DNS rules.</li>
+    <li><strong>Capturing no resolver does not mean DNS is safe.</strong> Network restrictions, an extension blocking the requests or a temporary failure can leave this run empty; retest on another network or with blocking disabled.</li>
+    <li><strong>Encrypted DNS still has an observer.</strong> DoH/DoT reduces plaintext observation on the path, but the provider you choose still knows which domains you resolve. It changes the observer and path, not every piece of metadata.</li>
+  </ul>
+
   <h2>How to prevent DNS leaks</h2>
   <ul>
     <li><strong>Let the VPN client handle DNS.</strong> This is the most complete fix.
@@ -116,18 +124,13 @@
   <p>
     After making changes, come back and test again. Each run uses new random subdomains, so nothing from the last run is cached. To check whether a specific domain is poisoned or blocked across mainland China and international resolvers, try the <a href="/en/dns-check">DNS poisoning &amp; domain block check</a>.
   </p>
-
-  <h2>FAQ</h2>
-  <dl class="faq">
-    <dt>I'm on a VPN. Why does DNS still go to my ISP?</dt>
-    <dd>Because resolution happens before the connection. The system has to turn the domain into an IP before it knows where to send packets, and which DNS it uses is set by the network adapter configuration. Browser-extension proxies that only handle HTTP(S), and some VPN clients that change routes but not DNS, leave that configuration alone. So websites see the proxy exit, while your ISP gets every domain you visit.</dd>
-    <dt>The address shown doesn't match the 8.8.8.8 I set. Is the test wrong?</dt>
-    <dd>No. This is the most commonly misread part of the test. 8.8.8.8 is where you send queries; the authoritative server sees the address of the machine in Google's recursive cluster that actually sent the query, usually in 74.125.x or 172.253.x. Both belong to the same company and ASN, but they are never the same address. That is why this page identifies providers by ASN rather than IP.</dd>
-    <dt>Why does one test show several resolvers?</dt>
-    <dd>A public DNS service runs many recursive machines, and which one sends a query is random; many systems also have a primary and a secondary DNS configured. This page sends several distinct random subdomains to show that range, and every one of those machines saw the domains you visit.</dd>
-    <dt>With encrypted DNS (DoH / DoT) on, do I still need to test?</dt>
-    <dd>Yes, and the result may not be what you expect. Encryption stops others on the path from seeing queries; it does not change who does the lookup in the end. DoH replaces plain-text queries with HTTPS requests to one provider, and that provider still knows what you visit. That is what this page tests: who finally asks the authoritative server on your behalf.</dd>
-    <dt>Does this site store DNS test results?</dt>
-    <dd>No. The random subdomains are resolved by ip-api.com's public EDNS service, which sees your resolver addresses, ECS subnet and IP, and handles them under its own policy. The page then sends the resolver addresses and your exit IP to this site to look up their owners. This site does not record the test; owner lookups are cached briefly per IP and not linked to the test.</dd>
-  </dl>
+  <p>
+    Work through the path in order: whether the tunnel handles system DNS, whether browser Secure DNS matches that policy, whether router DHCP still hands out a local resolver, and whether IPv6 escapes an IPv4-only tunnel. After changing anything, return here and compare with the <a href="/en">IP check</a>, the <a href="/en/check">six-point environment checkup</a> and the <a href="/en/webrtc">WebRTC leak test</a>.
+  </p>
+  <p>
+    For a fuller decision tree and per-system configuration examples, see the <a href="/en/guides/dns-leak-check">DNS leak check guide</a>. This page observes only the recursive path taken by the random subdomains in this run; it cannot prove that every lookup is encrypted or guarantee privacy or platform access.
+  </p>
+  <p class="prose__note">
+    This page does not store test results: the random subdomains are resolved by ip-api.com's public EDNS service, and the page only sends resolver addresses and your current exit IP to this site for owner lookups. Owner lookups are cached briefly per IP and not linked to an individual run.
+  </p>
 </article>

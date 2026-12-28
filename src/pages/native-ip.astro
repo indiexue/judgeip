@@ -1,19 +1,21 @@
 ---
 import ScenarioPage from '../components/ScenarioPage.astro';
-import { getLang, localePath } from '../lib/i18n';
+import { getLang, getSiteLang, localePath } from '../lib/i18n';
+import { hasAsianLocales } from '../lib/seo-locales';
 
 const lang = getLang(Astro.locals);
+const siteLang = getSiteLang(Astro.locals);
 const en = lang === 'en';
 const t = (zh: string, enText: string) => (en ? enText : zh);
-const href = (path: string) => localePath(path, lang);
+const href = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang : lang);
 ---
 
 <ScenarioPage
   id="native-ip"
-  title={t('原生 IP 检测 - 查 IP 是原生 IP 还是广播 IP - JudgeIP', 'Native IP Check - Is an IP Native or Geo-Announced - JudgeIP')}
+  title={t('原生IP检测 - 查 IP 是原生 IP 还是广播 IP - JudgeIP', 'Native IP Check - Is an IP Native or Broadcast - JudgeIP')}
   description={t(
-    '检测当前 IP 或任意 IP 是原生 IP 还是广播 IP：对比 RIR 注册国家和定位国家，排除 CDN / 任播地址，再看代理标记。每一项的权重和得分都列在页面上。',
-    'Check whether your IP or any IP is native or geo-announced: compare the RIR registry country with the geolocation country, rule out CDN / anycast addresses, then look at proxy flags. Every weight and point is listed on the page.',
+    '原生IP检测对照 RIR 注册国家与多源定位国家，并核对 CDN／任播与代理标记，列出三项权重、得分和判定依据，说明原生与广播差异、结果读法、常见误判及修复复查方向，并说明如何复查验证；结果仅基于公开登记与定位数据，不代表平台资格或流媒体放行。',
+    'Native IP check compares RIR registration with multi-source geolocation, CDN/anycast and proxy flags, with weights, readings, common false alarms and limits.',
   )}
   keywords={t(
     '原生IP检测,广播IP检测,RIR注册国家,原生IP查询,流媒体原生IP,JudgeIP',
@@ -52,6 +54,22 @@ const href = (path: string) => localePath(path, lang);
     )}
   </p>
 
+  <h2>{t('怎么读结果与常见误判', 'Reading the result and common misreads')}</h2>
+  <ul>
+    <li>{t('原生不等于住宅。机房地址也可以是注册国与定位国一致的原生地址，两种属性要分开看。', 'Native does not mean residential. A data center address can also match its registry and location countries; read the two properties separately.')}</li>
+    <li>{t('GeoIP 与 RIR 不一致是值得复查的差异，不是单独的“广播”证明。不同定位库、城市级误差、近期转手和 Anycast 都可能造成偏差。', 'A GeoIP and RIR mismatch is a discrepancy to investigate, not proof of a broadcast address by itself. Different location databases, city-level error, recent transfers and anycast can all create differences.')}</li>
+    <li>{t('RIR 登记国描述的是地址资源登记，不等于服务器此刻的物理位置；同国不同城市或跨境托管，要结合实际路由与 WHOIS / RDAP 判断。', 'The RIR registered country describes address-resource registration, not the server’s physical location at this moment. For same-country city moves or cross-border hosting, check live routing and WHOIS/RDAP.')}</li>
+    <li>{t('检测符合只说明本次公开数据在三项权重上未发现明显不一致，不代表流媒体片库、账号资格或平台风控一定放行。', 'Meeting the check only means the public data in this run found no major mismatch across the three weights; it does not guarantee streaming catalogues, account eligibility or platform risk decisions.')}</li>
+  </ul>
+
+  <h2>{t('复查与修复方向', 'How to recheck and fix')}</h2>
+  <p>
+    {t(
+      '先用实际拨号或代理线路查询当前出口，再把同一地址分别放进 WHOIS / RDAP 和本站 IP 检测，核对 RIR 注册国、多源定位国、ASN 与 CDN / 任播标记。若注册国与定位国不一致，先确认是否用了跨境机房、云商任播或 CDN 出口；若怀疑定位库滞后，可过段时间复测并对比多个来源。需要更换线路时，选择与目标国家一致、且不是 CDN / 任播或公开代理的地址，再回到本页和首页检测确认。',
+      'Look up the actual egress from your dial-up or proxy path, then check the same address in WHOIS/RDAP and the JudgeIP IP check. Compare the RIR country, multi-source geolocation country, ASN and CDN/anycast flags. If the registry and location countries differ, first check whether a cross-border hosting provider, cloud anycast or CDN exit is in use. If geolocation looks stale, retest later and compare sources. When changing lines, prefer an address in the target country that is not a CDN/anycast or public proxy, then confirm here and on the home check.',
+    )}
+  </p>
+
   <h2>{t('局限', 'Limits')}</h2>
   <ul>
     <li>{t('whois 只登记到国家。一段地址在同一个国家里换了城市，这里看不出来。', 'Whois records stop at the country. A block moved between cities in the same country does not show up here.')}</li>
@@ -60,6 +78,6 @@ const href = (path: string) => localePath(path, lang);
     <li>{t('原生不等于住宅。机房的地址也可以是原生的，是不是住宅见住宅 IP 检测。', 'Native does not mean residential. A data center address can be native; for residential status use the residential IP check.')}</li>
   </ul>
   <p>
-    <a href={href('/residential-ip')}>{t('住宅 IP 检测', 'Residential IP check')}</a> · <a href={href('/tiktok-ip')}>{t('TikTok IP 检测', 'TikTok IP check')}</a> · <a href={href('/scoring')}>{t('评分规则', 'Scoring rules')}</a> · <a href={href('/data')}>{t('数据说明', 'Data sources')}</a>
+    <a href={href('/')}>{t('IP 纯净度检测', 'IP purity check')}</a> · <a href={href('/check')}>{t('6 项环境体检', 'Six-point environment checkup')}</a> · <a href={href('/guides/native-vs-broadcast-ip')}>{t('原生与广播 IP 区别指南', 'Native vs broadcast IP guide')}</a> · <a href={href('/residential-ip')}>{t('住宅 IP 检测', 'Residential IP check')}</a> · <a href={href('/tiktok-ip')}>{t('TikTok IP 检测', 'TikTok IP check')}</a> · <a href={href('/whois')}>{t('WHOIS / RDAP 查询', 'WHOIS / RDAP lookup')}</a> · <a href={href('/data')}>{t('数据说明', 'Data sources')}</a>
   </p>
 </ScenarioPage>

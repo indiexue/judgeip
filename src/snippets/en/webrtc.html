@@ -193,6 +193,14 @@
     <li><strong>Local address starting with 192.168 / 10.x found</strong>: your browser doesn't use mDNS masking, so your LAN subnet is exposed.</li>
   </ul>
 
+  <h2>Common misreads and boundaries</h2>
+  <ul>
+    <li><strong>Every STUN server timing out, or no public candidate, does not prove there is no leak.</strong> UDP may be blocked, servers unreachable or browser policy may restrict gathering; retest on another network, browser or STUN endpoint.</li>
+    <li><strong>A candidate that differs from the HTTP exit is not automatically a leak.</strong> Multiple egress paths, split routing, dual-stack IPv4/IPv6 and TURN relays can all produce different addresses; read candidate type, public address status and address family first.</li>
+    <li><strong>Only seeing a .local host name is usually expected.</strong> It is browser mDNS masking for a LAN address. Watch instead for unmasked 192.168/10.x addresses and public candidates outside your expected egress.</li>
+    <li><strong>One run describes one path.</strong> Switching Wi-Fi, VPN node or browser changes the path. This page reports only ICE and HTTP exits observable in the current run; it does not prove that every app or platform is safe.</li>
+  </ul>
+
   <h2>How to prevent WebRTC leaks</h2>
   <p>
     The most direct fix is an extension that restricts WebRTC address gathering in the browser.
@@ -217,16 +225,11 @@
     Note: <strong>disabling WebRTC breaks services such as Google Meet, the Tencent Meeting web app and the Discord web app</strong>.
     If you use them regularly, prefer a policy-limiting option like Network Limiter over turning WebRTC off.
   </p>
-
-  <h2>FAQ</h2>
-  <dl class="faq">
-    <dt>I use a VPN. How can my real IP still show up?</dt>
-    <dd>Most browser-extension proxies and SOCKS / HTTP proxies only take over HTTP(S) traffic over TCP. WebRTC's ICE gathering uses UDP, sent straight from the physical adapter, bypassing the proxy settings. This isn't a VPN bug but a result of how the layers work, unless the VPN runs in TUN mode and takes over the whole network stack.</dd>
-    <dt>Every server timed out. Does that mean I'm safe?</dt>
-    <dd>Not necessarily. A timeout only means those STUN servers can't be reached right now (network restrictions, server failure, UDP blocked). On another network or with another server, the result may be completely different. Even when candidates match a same-family HTTP exit, that only means no additional exit was observed in this test; it does not guarantee that all traffic is safe.</dd>
-    <dt>What does a local address shown as a .local string mean?</dt>
-    <dd>This is mDNS masking: the browser replaced the real local address with a random host name. It is expected and means your browser version has this protection.</dd>
-    <dt>Does this site store WebRTC test results?</dt>
-    <dd>No. The whole test runs in your browser, and candidate addresses are never sent back to this site's server. The addresses on the page exist only in this tab and disappear when you close it.</dd>
-  </dl>
+  <p>
+    A practical order is to make the tunnel carry UDP and IPv6 first, then review the browser's address-gathering policy, and only last consider disabling WebRTC altogether. If you do not use browser audio or video calls, a policy limiter has fewer side effects. After changing anything, reload this page and compare with the
+    <a href="/en">IP check</a>, the <a href="/en/check">six-point environment checkup</a> and the <a href="/en/dnsleak">DNS leak test</a>.
+  </p>
+  <p>
+    For the full explanation and troubleshooting steps, read the <a href="/en/guides/webrtc-leak-check">WebRTC leak check guide</a>. A test covers only the candidates visible to this browser and network; it cannot decide terms compliance, account status or privacy for every service.
+  </p>
 </article>

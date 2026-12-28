@@ -1,4 +1,7 @@
-export const CORE_LOCALIZED_PATHS = ['/', '/claude', '/compare', '/platforms', '/api-docs', '/guides'];
+export const CORE_LOCALIZED_PATHS = [
+  '/', '/claude', '/compare', '/platforms', '/api-docs', '/guides',
+  '/webrtc', '/dnsleak', '/residential-ip', '/native-ip', '/tiktok-ip',
+];
 export const LOCALIZED_GUIDES = [
   'ip-purity', 'residential-ip-check', 'datacenter-vs-residential', 'claude-environment-check',
   'judgeip-vs-ipinfo', 'judgeip-vs-ipqualityscore', 'proxy-vpn-detection',

@@ -19,11 +19,15 @@ const html = localized ? toolHtml
 ---
 
 <IpcxLayout
-  title={pick(lang, 'Claude 环境体检 · JudgeIP', 'Claude environment check · JudgeIP')}
-  description={pick(lang, '自查时区、语言、字体等浏览器信号和当前 IP 的网络信誉，生成本地综合报告。', 'Review browser signals such as time zone, language and fonts alongside your current IP reputation in a locally generated report.')}
+  title={pick(lang, 'Claude环境检测 - 浏览器信号与出口 IP 自查 · JudgeIP', 'Claude environment check: browser signals and exit IP self-audit · JudgeIP')}
+  description={pick(
+    lang,
+    'Claude环境检测对浏览器时区、语言、字体等 10 项环境信号与当前出口 IP 网络风险分别计分，解释每项权重、结果怎么读、常见误判与修复优先级；仅作环境自查和教育参考，不读取或登录账号，账号资格以 Anthropic 官方政策和通知为准。',
+    'Claude environment check reviews 10 browser signals plus current IP network risk, explaining scores, readings, common false alarms and fix priorities.',
+  )}
   keywords={pick(
     lang,
-    'Claude环境体检,Claude IP纯净度,Claude浏览器环境检测,JudgeIP',
+    'Claude环境检测,Claude环境体检,Claude IP纯净度,Claude浏览器环境检测,JudgeIP',
     'Claude environment check,Claude IP reputation,Claude browser environment test,JudgeIP',
   )}
   canonicalPath="/claude"

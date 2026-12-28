@@ -227,9 +227,32 @@
 </div>
 
 <article class="prose">
+  <h2>What this check measures</h2>
+  <p>
+    The Claude environment check reads ten signals the current browser can observe: system time zone, browser languages, installed Chinese fonts, vendor fonts, WebRTC IP exposure, domestic browser or WebView markers, domestic device brands, Intl locale, timezone offset and Emoji rendering style. Each weight is shown in the signal table above. The environment score is the weighted sum of those signals; a higher value means more of the measured traits appeared in this run.
+  </p>
+  <p>
+    The network score is calculated separately as 100 minus the JudgeIP IP purity score, using a public lookup of the current egress IP. This page does not sign in to or read your Anthropic account and does not ask Claude about eligibility. It is for self-audit and education; account status and regional eligibility follow Anthropic’s official policies and notices.
+  </p>
+
   <h2>Reading the results</h2>
   <p>The two risk scores carry equal weight. After rounding, 0–30 is low risk, 31–60 is medium risk and 61–100 is high risk. A score of 80 or higher on either measure sets a minimum assessment of medium risk. If the network score is unavailable, you can still review the environment score.</p>
   <p>Each browser signal keeps its original weight. The “+N” shows its contribution to the environment score. The checklist shows contributing signals in weight order. Anthropic’s rules and notices determine service eligibility and account status.</p>
+
+  <h2>Common misreads</h2>
+  <ul>
+    <li><strong>A low environment score does not mean an account is safe.</strong> Ten signals describe browser and system traits only; they cannot prove compliance, regional eligibility or freedom from later risk checks. Platforms also consider account history, devices and behavior.</li>
+    <li><strong>Changing one item does not decide the result.</strong> Time zone, language, fonts, WebView and other signals carry different weights, and spoofing one value can create a new mismatch with the OS or another signal.</li>
+    <li><strong>The network score is an inverted IP purity score, not an official Claude risk score.</strong> It can be unavailable when public data is missing, and missing data does not mean clean. A high or low network score alone does not establish access or an account decision.</li>
+  </ul>
+
+  <h2>Fix and recheck</h2>
+  <p>
+    Work through the checklist from the highest weight down and fix real mismatches: align system time zone, system language and browser languages with where you actually are and how you use the device rather than spoofing values solely for a score. Review whether an in-app WebView, another browser or unusual font setup is involved. If the network score deducts points, open the home IP check to review network type, proxy flags, blocklists and native origin, and use the DNS and WebRTC tests to confirm there is no bypass. Run the check again and review the environment score, network score and individual rows together.
+  </p>
+  <p>
+    For a fuller explanation, read the <a href="/en/guides/claude-environment-check">Claude environment check guide</a>. Cross-check with the <a href="/en">IP purity check</a>, the <a href="/en/check">six-point environment checkup</a>, the <a href="/en/webrtc">WebRTC leak test</a> and <a href="/en/platforms">platform checks</a>. This page does not guarantee account availability, compliance or platform decisions; Anthropic’s official terms, regional policy and notices control.
+  </p>
 
   <h2>Privacy</h2>
   <p>Browser fingerprints and report scores stay on your device, and the share card is generated locally. A separate lookup checks your current IP. The count request only updates regional statistics, aggregated by UTC date and request region. WebRTC still contacts a STUN server to check addresses, and the detected addresses stay on this page.</p>

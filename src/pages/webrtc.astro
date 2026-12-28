@@ -11,8 +11,12 @@ const html = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
 ---
 
 <IpcxLayout
-  title={pick(lang, 'WebRTC 泄露检测 — 检查 VPN／代理是否泄露真实 IP · JudgeIP', 'WebRTC leak test: does your VPN or proxy leak your real IP · JudgeIP')}
-  description={pick(lang, '逐台探测国内外 STUN 服务器，检查浏览器 WebRTC 是否绕过代理泄露真实 IP 地址。', 'Probe STUN servers in and outside China one by one to check whether WebRTC bypasses your proxy and leaks your real IP.')}
+  title={pick(lang, 'WebRTC泄露检测 - 检查 VPN／代理是否泄露真实 IP · JudgeIP', 'WebRTC leak test: does your VPN or proxy leak your real IP · JudgeIP')}
+  description={pick(
+    lang,
+    'WebRTC泄露检测逐台探测国内外 8 台 STUN 服务器，核对浏览器 ICE 公网与内网候选是否与同族 HTTP 出口一致，说明结果怎么读、常见误判和 UDP 隧道修复方向；检测在本地运行，仅反映本次可观察信号，不能证明所有流量安全，也不保证隐私或平台放行。',
+    'WebRTC leak test probes eight STUN servers, compares ICE candidates with same-family HTTP exits, and explains readings, false alarms and UDP tunnel fixes.',
+  )}
   canonicalPath="/webrtc"
   bodyClass="page-webrtc"
   currentLabel={pick(lang, 'WebRTC 泄露检测', 'WebRTC leak test')}

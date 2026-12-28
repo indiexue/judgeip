@@ -1,4 +1,4 @@
-import type { Lang } from './i18n';
+import type { SiteLang } from './i18n';
 import { SCORE_BASE, SCORE_MAX, SCORE_MIN } from './score-rules';
 
 export interface FaqItem {
@@ -6,6 +6,10 @@ export interface FaqItem {
   questionEn: string;
   answerZh: string;
   answerEn: string;
+  questionJa?: string;
+  answerJa?: string;
+  questionKo?: string;
+  answerKo?: string;
 }
 
 export const HOME_FAQS: FaqItem[] = [
@@ -49,18 +53,31 @@ export const HOME_FAQS: FaqItem[] = [
   },
 ];
 
-export function buildFaqLd(items: FaqItem[], lang: Lang, pageUrl: string): Record<string, unknown> {
-  const en = lang === 'en';
+export function faqForLang(item: FaqItem, lang: SiteLang): { question: string; answer: string } {
+  if (lang === 'zh') return { question: item.questionZh, answer: item.answerZh };
+  if (lang === 'ja' && item.questionJa && item.answerJa) {
+    return { question: item.questionJa, answer: item.answerJa };
+  }
+  if (lang === 'ko' && item.questionKo && item.answerKo) {
+    return { question: item.questionKo, answer: item.answerKo };
+  }
+  return { question: item.questionEn, answer: item.answerEn };
+}
+
+export function buildFaqLd(items: FaqItem[], lang: SiteLang, pageUrl: string): Record<string, unknown> {
   return {
     '@type': 'FAQPage',
     '@id': `${pageUrl}#faq`,
-    mainEntity: items.map((item) => ({
-      '@type': 'Question',
-      name: en ? item.questionEn : item.questionZh,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: en ? item.answerEn : item.answerZh,
-      },
-    })),
+    mainEntity: items.map((item) => {
+      const { question, answer } = faqForLang(item, lang);
+      return {
+        '@type': 'Question',
+        name: question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: answer,
+        },
+      };
+    }),
   };
 }

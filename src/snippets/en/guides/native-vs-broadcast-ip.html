@@ -18,6 +18,7 @@
 
   <h2>How JudgeIP flags a location mismatch</h2>
   <p>JudgeIP compares public RIR/RDAP registration, multi-source geolocation and registrant-address evidence, then displays the supporting fields in its report. Addresses that meet JudgeIP’s rules are labeled Native. A difference between registration and multi-source location is flagged as a mismatch. This is JudgeIP’s classification based on available data, not an official RIR term, and other apps or platforms may reach different conclusions.</p>
+  <p>To score an address directly on registry country, multi-source location, CDN/anycast and proxy flags, use the <a href="/en/native-ip">Native IP check</a>. If you also need residential or mobile network, proxy lists and browser time-zone context, continue with the <a href="/en/tiktok-ip">TikTok IP check</a>.</p>
 
   <h2>Why the difference can matter</h2>
   <p>Services that rely on IP country or network ownership may use their own GeoIP data, routing information or risk rules. When location databases disagree, services can show different countries or handle an address differently. For streaming, payments, accounts or regional eligibility, follow the relevant service’s current policies and notices.</p>

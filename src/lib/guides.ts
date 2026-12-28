@@ -425,6 +425,8 @@ export const GUIDES: GuideMeta[] = [
     dateModified: '2026-12-15',
     tools: [
       { path: '/', labelZh: 'IP 深度体检', labelEn: 'IP Deep Lookup', descZh: '自动比对 RIR 注册地与多源 GeoIP 落地点，标记广播 IP', descEn: 'Compares RIR country vs GeoIP consensus to flag broadcast ranges' },
+      { path: '/native-ip', labelZh: '原生 IP 检测', labelEn: 'Native IP check', descZh: '按注册国、定位国、CDN／任播与代理标记打分', descEn: 'Scores registry country, location, CDN/anycast and proxy flags' },
+      { path: '/tiktok-ip', labelZh: 'TikTok IP 检测', labelEn: 'TikTok IP check', descZh: '综合住宅／移动、原生、代理、黑名单与浏览器时区', descEn: 'Combines residential/mobile, native, proxy, blocklist and browser time zone' },
       { path: '/asn', labelZh: 'ASN 自治系统目录', labelEn: 'ASN Directory', descZh: '核查所属 ASN 的注册国家与 BGP 宣告前缀', descEn: 'Inspects ASN registered country and BGP prefix footprint' },
       { path: '/whois', labelZh: 'WHOIS / RDAP 查询', labelEn: 'WHOIS / RDAP Lookup', descZh: '直接读取官方 RIR 网段注册记录', descEn: 'Reads authoritative RIR netblock registration records' },
     ],

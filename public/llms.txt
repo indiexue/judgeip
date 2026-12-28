@@ -12,6 +12,15 @@
 - [Guides](https://judgeip.com/guides) · [English](https://judgeip.com/en/guides)
 - [Scoring rules](https://judgeip.com/scoring) · [Data sources](https://judgeip.com/data) · [API documentation](https://judgeip.com/api-docs)
 
+## Long-tail diagnostics
+
+- [WebRTC leak test](https://judgeip.com/webrtc) · [EN](https://judgeip.com/en/webrtc) · [日本語](https://judgeip.com/ja/webrtc) · [한국어](https://judgeip.com/ko/webrtc)
+- [DNS leak test](https://judgeip.com/dnsleak) · [EN](https://judgeip.com/en/dnsleak) · [日本語](https://judgeip.com/ja/dnsleak) · [한국어](https://judgeip.com/ko/dnsleak)
+- [Residential IP check](https://judgeip.com/residential-ip) · [EN](https://judgeip.com/en/residential-ip) · [日本語](https://judgeip.com/ja/residential-ip) · [한국어](https://judgeip.com/ko/residential-ip)
+- [Native IP check](https://judgeip.com/native-ip) · [EN](https://judgeip.com/en/native-ip) · [日本語](https://judgeip.com/ja/native-ip) · [한국어](https://judgeip.com/ko/native-ip)
+- [TikTok IP check](https://judgeip.com/tiktok-ip) · [EN](https://judgeip.com/en/tiktok-ip) · [日本語](https://judgeip.com/ja/tiktok-ip) · [한국어](https://judgeip.com/ko/tiktok-ip)
+- [Claude environment check](https://judgeip.com/claude) · [EN](https://judgeip.com/en/claude) · [日本語](https://judgeip.com/ja/claude) · [한국어](https://judgeip.com/ko/claude)
+
 ## API and MCP
 
 - JSON IP lookup: `GET https://judgeip.com/api/ipinfo?ip=8.8.8.8&lang=en`

@@ -11,8 +11,12 @@ const html = pick(lang, zhHtml, enHtml).replaceAll("__VISITOR_IP__", visitorIp);
 ---
 
 <IpcxLayout
-  title={pick(lang, 'DNS 泄露检测 — 查出是谁在替你解析域名 · JudgeIP', 'DNS leak test: see who resolves domains for you · JudgeIP')}
-  description={pick(lang, '找出真正替你解析域名的递归 DNS 服务器，检查 DNS 请求是否绕过代理泄露。', 'Find the recursive DNS servers that actually resolve names for you, and check whether DNS requests bypass your proxy.')}
+  title={pick(lang, 'DNS泄露检测 - 查出是谁在替你解析域名 · JudgeIP', 'DNS leak test: see who resolves domains for you · JudgeIP')}
+  description={pick(
+    lang,
+    'DNS泄露检测通过 8 个一次性随机子域解析，核对实际使用的递归 DNS 服务器、运营商与估计地区，说明结果怎么读、常见误判和隧道接管 / DoH / IPv6 修复方向；仅在本次请求中观察解析路径，不能证明所有域名都已加密，也不保证隐私或平台放行。',
+    'DNS leak test resolves eight random subdomains to show your recursive resolvers and regions, and explains readings, common false alarms and tunnel DNS fixes.',
+  )}
   canonicalPath="/dnsleak"
   bodyClass="page-dnsleak"
   currentLabel={pick(lang, 'DNS 泄露检测', 'DNS leak test')}

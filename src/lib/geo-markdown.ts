@@ -97,13 +97,13 @@ export function renderLlmsFullTxt(): string {
 - [Platform IP Check](${ORIGIN}/platforms) ([EN](${ORIGIN}/en/platforms)): JudgeIP's evidence-based guidance for services such as PayPal, Stripe, TikTok and Amazon.
 - [Environment Checkup (6-Point Audit)](${ORIGIN}/check) ([EN](${ORIGIN}/en/check)): IP type, WebRTC, DNS region, timezone/language, automation flags and AI reachability.
 - [Compare Up to 6 IPs](${ORIGIN}/compare) ([EN](${ORIGIN}/en/compare)): Side-by-side purity score and factor diff.
-- [Native IP Check](${ORIGIN}/native-ip) ([EN](${ORIGIN}/en/native-ip)): RIR registry country vs geolocation country scoring.
-- [Residential IP Check](${ORIGIN}/residential-ip) ([EN](${ORIGIN}/en/residential-ip)): ISP/residential vs hosting/VPS verification.
-- [TikTok IP Check](${ORIGIN}/tiktok-ip) ([EN](${ORIGIN}/en/tiktok-ip)): Residential native weight plus browser timezone and language comparison.
+- [Native IP Check](${ORIGIN}/native-ip) ([EN](${ORIGIN}/en/native-ip), [日本語](${ORIGIN}/ja/native-ip), [한국어](${ORIGIN}/ko/native-ip)): RIR registry country vs geolocation country scoring.
+- [Residential IP Check](${ORIGIN}/residential-ip) ([EN](${ORIGIN}/en/residential-ip), [日本語](${ORIGIN}/ja/residential-ip), [한국어](${ORIGIN}/ko/residential-ip)): ISP/residential vs hosting/VPS verification.
+- [TikTok IP Check](${ORIGIN}/tiktok-ip) ([EN](${ORIGIN}/en/tiktok-ip), [日本語](${ORIGIN}/ja/tiktok-ip), [한국어](${ORIGIN}/ko/tiktok-ip)): Residential native weight plus browser timezone and language comparison.
 
 ## AI Access & Risk Diagnostics
 
-- [Claude Environment Check](${ORIGIN}/claude) ([EN](${ORIGIN}/en/claude)): Educational self-audit with 10 browser signals and a separate IP network score.
+- [Claude Environment Check](${ORIGIN}/claude) ([EN](${ORIGIN}/en/claude), [日本語](${ORIGIN}/ja/claude), [한국어](${ORIGIN}/ko/claude)): Educational self-audit with 10 browser signals and a separate IP network score.
 - [GPT · Codex Check](${ORIGIN}/gpt) ([EN](${ORIGIN}/en/gpt)): Separate exit checks for chatgpt.com, auth.openai.com and api.openai.com.
 - [Gemini · AI Studio Check](${ORIGIN}/gemini) ([EN](${ORIGIN}/en/gemini)): Tests Gemini Web, AI Studio, Gemini API, NotebookLM and Google Labs exits.
 - [AI Access Check](${ORIGIN}/ai) ([EN](${ORIGIN}/en/ai)): Multi-provider exit check for OpenAI, Anthropic, Google, xAI and Cursor.
@@ -113,8 +113,8 @@ export function renderLlmsFullTxt(): string {
 
 - [Split Routing Test (34 Sites)](${ORIGIN}/split) ([EN](${ORIGIN}/en/split)): Actual egress IP seen by 34 China and international websites.
 - [Connectivity Latency (44 Sites)](${ORIGIN}/connectivity) ([EN](${ORIGIN}/en/connectivity)): China direct vs global and AI site reachability and RTT.
-- [WebRTC Leak Test](${ORIGIN}/webrtc) ([EN](${ORIGIN}/en/webrtc)): STUN ICE candidate public and local IP exposure.
-- [DNS Leak Test](${ORIGIN}/dnsleak) ([EN](${ORIGIN}/en/dnsleak)): Authoritative recursive DNS resolver ownership and region.
+- [WebRTC Leak Test](${ORIGIN}/webrtc) ([EN](${ORIGIN}/en/webrtc), [日本語](${ORIGIN}/ja/webrtc), [한국어](${ORIGIN}/ko/webrtc)): STUN ICE candidate public and local IP exposure.
+- [DNS Leak Test](${ORIGIN}/dnsleak) ([EN](${ORIGIN}/en/dnsleak), [日本語](${ORIGIN}/ja/dnsleak), [한국어](${ORIGIN}/ko/dnsleak)): Authoritative recursive DNS resolver ownership and region.
 - [DNS Poisoning Check](${ORIGIN}/dns-check) ([EN](${ORIGIN}/en/dns-check)): DoH baseline vs multi-region DNS resolution.
 - [Browser Fingerprint](${ORIGIN}/fingerprint) ([EN](${ORIGIN}/en/fingerprint)): Canvas, WebGL, timezone, fonts and consistency signals.
 - [HTTP Headers & TLS](${ORIGIN}/headers) ([EN](${ORIGIN}/en/headers)): Raw request headers, Client Hints and proxy header inspection.
@@ -157,6 +157,15 @@ export function renderLlmsTxt(): string {
 - [IP Check](${ORIGIN}/) · [English](${ORIGIN}/en)
 - [Guides](${ORIGIN}/guides) · [English](${ORIGIN}/en/guides)
 - [Scoring rules](${ORIGIN}/scoring) · [Data sources](${ORIGIN}/data) · [API documentation](${ORIGIN}/api-docs)
+
+## Long-tail diagnostics
+
+- [WebRTC leak test](${ORIGIN}/webrtc) · [EN](${ORIGIN}/en/webrtc) · [日本語](${ORIGIN}/ja/webrtc) · [한국어](${ORIGIN}/ko/webrtc)
+- [DNS leak test](${ORIGIN}/dnsleak) · [EN](${ORIGIN}/en/dnsleak) · [日本語](${ORIGIN}/ja/dnsleak) · [한국어](${ORIGIN}/ko/dnsleak)
+- [Residential IP check](${ORIGIN}/residential-ip) · [EN](${ORIGIN}/en/residential-ip) · [日本語](${ORIGIN}/ja/residential-ip) · [한국어](${ORIGIN}/ko/residential-ip)
+- [Native IP check](${ORIGIN}/native-ip) · [EN](${ORIGIN}/en/native-ip) · [日本語](${ORIGIN}/ja/native-ip) · [한국어](${ORIGIN}/ko/native-ip)
+- [TikTok IP check](${ORIGIN}/tiktok-ip) · [EN](${ORIGIN}/en/tiktok-ip) · [日本語](${ORIGIN}/ja/tiktok-ip) · [한국어](${ORIGIN}/ko/tiktok-ip)
+- [Claude environment check](${ORIGIN}/claude) · [EN](${ORIGIN}/en/claude) · [日本語](${ORIGIN}/ja/claude) · [한국어](${ORIGIN}/ko/claude)
 
 ## API and MCP
 
