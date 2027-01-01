@@ -1,6 +1,6 @@
 # JudgeIP
 
-> JudgeIP provides evidence-backed IP lookup, geolocation, ASN, proxy, DNS/WebRTC leak and network diagnostics in Chinese and English.
+> JudgeIP provides evidence-backed IP purity checks, geolocation, ASN, residential/native status, proxy/VPN, blocklist and DNS/WebRTC leak diagnostics in Chinese, English, Japanese and Korean. Keyless JSON API and remote MCP server (`check_ip`, `compare_ips`, `scoring_rules`) are available for AI agents.
 
 ## Full reference
 

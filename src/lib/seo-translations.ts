@@ -47,7 +47,12 @@ const guides: Record<string, readonly [readonly [string, string], readonly [stri
 type PageCopy = readonly [string, string, string, string, string?, string?];
 
 const pages: Record<string, PageCopy> = {
-  '/': ["無料IP検索とIP純度チェック","무료 IP 조회 및 IP 순수도 검사","IPv4・IPv6 の位置情報、ASN、住宅IP、VPN、ブロックリストを確認します。","IPv4·IPv6 위치 정보, ASN, 주거용 IP, VPN, 차단 목록을 확인합니다."],
+  '/': [
+    'JudgeIP · 無料IP純度チェック・API＆MCP ServerでAI Agent対応',
+    'JudgeIP · 무료 IP 순수도 검사 · AI Agent용 API·MCP 서버',
+    '無料のIP純度チェックと現在のIP確認。多ソース位置情報、ISP/ASN、住宅・ネイティブ属性、プロキシ/VPN、ブロックリスト、開放ポートを確認し各減点に元データを表示。キー不要のAPIとリモートMCP（check_ip・compare_ips・scoring_rules）をAI Agent向けに提供。',
+    '무료 IP 순수도 검사·내 IP 조회. 위치정보, ISP/ASN, 주거용·네이티브 여부, 프록시/VPN, 차단 목록, 개방 포트와 감점 근거를 표시합니다. 키 없는 API와 원격 MCP(check_ip, compare_ips, scoring_rules)를 AI Agent에 제공합니다.',
+  ],
   '/claude': [
     "Claude 環境チェック",
     "Claude 환경 검사",

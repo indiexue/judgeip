@@ -85,7 +85,13 @@ const href = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang
 /* canonicalPath 由各页按中文路径给出；英文页的 canonical 自动挂到 /en 下，两种语言互相用 hreflang 指向 */
 const basePath = splitLocale(canonicalPath).path;
 const localizedPage = asianPage(basePath, siteLang);
-const title = localizedPage ? localizedPage.title + ' · JudgeIP' : pageTitle;
+const title = localizedPage
+  ? localizedPage.title.startsWith('JudgeIP')
+    ? localizedPage.title
+    : basePath === '/'
+      ? `JudgeIP · ${localizedPage.title}`
+      : `${localizedPage.title} · JudgeIP`
+  : pageTitle;
 const description = localizedPage?.description ?? pageDescription;
 const toolFaqs = TOOL_FAQS[basePath] ?? [];
 const zhUrl = `https://judgeip.com${basePath}`;

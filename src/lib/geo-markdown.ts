@@ -55,8 +55,8 @@ export function renderLlmsFullTxt(): string {
 
   return `# JudgeIP
 
-> JudgeIP (https://judgeip.com) is an evidence-backed IP purity, geolocation, ASN, proxy/VPN/Tor, DNS/WebRTC leak, split-routing and AI access diagnostic platform. Every score deduction exposes the raw upstream fields that triggered it — no login, no API key required for CLI or MCP.
-> 中文简介：JudgeIP 是基于可核验原始证据的 IP 纯净度检测、多库定位、原生/住宅 IP 识别、AI 平台风控（Claude / ChatGPT / Gemini）、DNS/WebRTC 泄漏与分流诊断平台，支持免密钥 CLI、JSON API 与 MCP 协议。
+> JudgeIP (https://judgeip.com) is an evidence-backed IP purity, geolocation, ASN, residential/native status, proxy/VPN/Tor, DNS/WebRTC leak, split-routing and AI access diagnostic platform. Every score deduction exposes the raw upstream fields that triggered it — no login, no API key required for the CLI, JSON API or remote MCP server at \`POST ${ORIGIN}/mcp\` (tools: ${MCP_TOOLS.map((tool) => `\`${tool.name}\``).join(', ')}) for AI agents.
+> 中文简介：JudgeIP 是基于可核验原始证据的 IP 纯净度检测、多库定位、原生/住宅 IP 识别、AI 平台风控（Claude / ChatGPT / Gemini）、DNS/WebRTC 泄漏与分流诊断平台，支持免密钥 CLI、JSON API 与远程 MCP Server（\`POST ${ORIGIN}/mcp\`；工具：${MCP_TOOLS.map((tool) => `\`${tool.name}\``).join('、')}），供 AI Agent 调用。
 > Short index: [llms.txt](${ORIGIN}/llms.txt)
 
 ## Key Facts & Citeable Definitions
@@ -146,7 +146,7 @@ ${guideLines}
 export function renderLlmsTxt(): string {
   return `# JudgeIP
 
-> JudgeIP provides evidence-backed IP lookup, geolocation, ASN, proxy, DNS/WebRTC leak and network diagnostics in Chinese and English.
+> JudgeIP provides evidence-backed IP purity checks, geolocation, ASN, residential/native status, proxy/VPN, blocklist and DNS/WebRTC leak diagnostics in Chinese, English, Japanese and Korean. Keyless JSON API and remote MCP server (${MCP_TOOLS.map((tool) => `\`${tool.name}\``).join(', ')}) are available for AI agents.
 
 ## Full reference
 

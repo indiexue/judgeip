@@ -193,6 +193,13 @@ test('llms.txt & markdown GEO generators: concise index and full bilingual guide
   assert.ok(fullLlms.includes('https://judgeip.com/api-docs.md'));
   assert.ok(fullLlms.includes('https://judgeip.com/guides.md'));
   assert.ok(llms.includes('https://judgeip.com/mcp'));
+  for (const text of [llms, fullLlms]) {
+    assert.match(text, /remote MCP server/i);
+    assert.match(text, /AI agents|AI Agent/);
+    for (const tool of ['check_ip', 'compare_ips', 'scoring_rules']) {
+      assert.ok(text.includes(tool), `LLM discovery text missing MCP tool ${tool}`);
+    }
+  }
   for (const g of GUIDES) {
     assert.ok(fullLlms.includes(`/guides/${g.slug}.md`), `llms-full.txt missing guide markdown link for ${g.slug}`);
     /* 英文 llms 的指南行必须并列英文 Markdown 入口，不能让读英文描述的消费者只跳到中文正文 */
@@ -228,6 +235,92 @@ test('llms.txt & markdown GEO generators: concise index and full bilingual guide
   assert.ok(guideMd.includes(`https://judgeip.com/en/guides/${sampleGuide.slug}`));
   assert.equal(HAN.test(guideMd), false, 'English guide markdown contains Han');
   assert.equal(/<\/?[a-z][^>]*>/i.test(htmlSnippetToMarkdown(sampleHtml)), false, 'converted markdown still contains raw HTML tags');
+});
+
+test('homepage metadata advertises MCP and AI agents within length budgets in all four locales', async () => {
+  const homePage = fs.readFileSync(path.join(ROOT, 'src/pages/index.astro'), 'utf8');
+  const layout = fs.readFileSync(path.join(ROOT, 'src/layouts/IpcxLayout.astro'), 'utf8');
+  const pickCopy = (name) => {
+    const match = homePage.match(new RegExp(String.raw`const ${name} = pick\(\s*lang,\s*'([^']*)',\s*'([^']*)',\s*\);`));
+    assert.ok(match, `missing ${name} zh/en copy in homepage`);
+    return { zh: match[1], en: match[2] };
+  };
+  const title = pickCopy('title');
+  const description = pickCopy('description');
+
+  const { asianPage } = await import('../src/lib/seo-translations.ts');
+  const ja = asianPage('/', 'ja');
+  const ko = asianPage('/', 'ko');
+  assert.ok(ja && ko, 'missing ja/ko homepage translation');
+
+  const titles = { zh: title.zh, en: title.en, ja: ja.title, ko: ko.title };
+  const descriptions = { zh: description.zh, en: description.en, ja: ja.description, ko: ko.description };
+  for (const locale of ['zh', 'en', 'ja', 'ko']) {
+    assert.ok(titles[locale].startsWith('JudgeIP'), `${locale} home title must keep JudgeIP first`);
+    assert.ok(titles[locale].length <= 60, `${locale} home title too long: ${titles[locale].length}`);
+    assert.match(titles[locale], /API/);
+    assert.match(titles[locale], /MCP/);
+    assert.match(titles[locale], /AI Agent/i);
+    assert.ok(
+      descriptions[locale].length >= 120 && descriptions[locale].length <= 160,
+      `${locale} home description length out of budget: ${descriptions[locale].length}`,
+    );
+    assert.match(descriptions[locale], /API/);
+    assert.match(descriptions[locale], /MCP/);
+    assert.match(descriptions[locale], /AI Agent/i);
+    for (const tool of ['check_ip', 'compare_ips', 'scoring_rules']) {
+      assert.ok(descriptions[locale].includes(tool), `${locale} home description missing MCP tool ${tool}`);
+    }
+  }
+
+  for (const tag of [
+    '<meta property="og:title" content={title} />',
+    '<meta property="og:description" content={description} />',
+    '<meta name="twitter:title" content={title} />',
+    '<meta name="twitter:description" content={description} />',
+  ]) {
+    assert.ok(layout.includes(tag), `layout must sync social metadata: ${tag}`);
+  }
+});
+
+test('homepage internal-link hub covers six tools and core guides inside report content with localized paths', async () => {
+  const home = fs.readFileSync(path.join(ROOT, 'src/components/IpcxHomeContent.astro'), 'utf8');
+  const reportLayoutIdx = home.indexOf('<div class="report-layout"');
+  const contentIdx = home.indexOf('<div class="report-layout__content">');
+  const hubIdx = home.indexOf('id="home-tools-guides"');
+  const promoIdx = home.indexOf('<aside class="promo-rail promo-rail--left"');
+  assert.ok(
+    reportLayoutIdx >= 0 && reportLayoutIdx < contentIdx && contentIdx < hubIdx && hubIdx < promoIdx,
+    'home link hub must stay inside report-layout__content alongside the promotion rails',
+  );
+  assert.ok(home.includes('const lp = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang : lang);'));
+  assert.ok(home.includes('lang={languageTags[siteLang]}'));
+  assert.ok(home.includes('href={lp(link.path)}'));
+
+  const paths = [
+    '/webrtc', '/dnsleak', '/residential-ip', '/native-ip', '/tiktok-ip', '/claude',
+    '/guides/ip-purity', '/guides/residential-ip-check', '/guides/datacenter-vs-residential', '/guides/claude-environment-check',
+  ];
+  for (const url of paths) {
+    assert.ok(home.includes(`path: '${url}'`), `homepage hub missing internal link ${url}`);
+  }
+
+  const { hasAsianLocales } = await import('../src/lib/seo-locales.ts');
+  const { localePath } = await import('../src/lib/i18n.ts');
+  for (const url of paths) {
+    assert.equal(hasAsianLocales(url), true, `${url} should support ja/ko localized links`);
+    assert.equal(localePath(url, 'zh'), url);
+    assert.equal(localePath(url, 'en'), `/en${url}`);
+    assert.equal(localePath(url, 'ja'), `/ja${url}`);
+    assert.equal(localePath(url, 'ko'), `/ko${url}`);
+  }
+});
+
+test('tools index metadata exposes API and MCP access', () => {
+  const tools = fs.readFileSync(path.join(ROOT, 'src/pages/tools.astro'), 'utf8');
+  assert.match(tools, /全部工具、API 与 MCP/);
+  assert.match(tools, /All Tools, API & MCP/);
+  assert.match(tools, /MCP Server/);
 });
 
 test('htmlSnippetToMarkdown preserves entity-encoded placeholders like <port> instead of stripping them as tags', () => {

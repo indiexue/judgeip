@@ -160,6 +160,20 @@
   color: var(--text);
 }
 
+.home-directory__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px 16px 16px;
+}
+
+.home-directory__label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-mute);
+}
+
 ul.guide-tools {
   list-style: none;
   padding: 0;
@@ -254,5 +268,9 @@ ul.guide-tools {
   .guide-grid,
   .guide-tools {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-directory__body {
+    padding-inline: 14px;
   }
 }

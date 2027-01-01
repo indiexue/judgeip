@@ -1,10 +1,11 @@
 ---
 import { STREAM_SOURCES, type HomeIpLookupResult } from '../lib/ipcx-lookup';
-import { getLang, getSiteLang, localePath } from '../lib/i18n';
+import { getLang, getSiteLang, languageTags, localePath, type SiteLang } from '../lib/i18n';
 import { formatDelta } from '../lib/score-rules';
 import { limitedNotice } from '../lib/lookup-en';
 import { HOME_FAQS } from '../lib/home-faq';
 import { HOME_SCENARIOS, MULTI_SOURCE_COMPARE } from '../lib/home-scenarios';
+import { hasAsianLocales } from '../lib/seo-locales';
 import { recommendations } from '../config/recommendations';
 import { TURNSTILE_WIDGETS } from '../lib/turnstile';
 
@@ -12,7 +13,80 @@ const lang = getLang(Astro.locals);
 const t = (zh: string, en: string) => (lang === 'en' ? en : zh);
 const siteLang = getSiteLang(Astro.locals);
 const local = (zh: string, en: string, ja: string, ko: string) => ({ zh, en, ja, ko })[siteLang];
-const lp = (path: string) => localePath(path, lang);
+const lp = (path: string) => localePath(path, hasAsianLocales(path) ? siteLang : lang);
+
+type LocalizedCopy = Record<SiteLang, string>;
+interface HomeDirectoryLink {
+  path: string;
+  title: LocalizedCopy;
+  detail: LocalizedCopy;
+}
+
+const homeToolLinks: HomeDirectoryLink[] = [
+  {
+    path: '/webrtc',
+    title: { zh: 'WebRTC 泄漏检测', en: 'WebRTC leak test', ja: 'WebRTC 漏えい検査', ko: 'WebRTC 누출 검사' },
+    detail: { zh: '比对 STUN 候选地址与 HTTP 出口', en: 'Compare STUN candidates with your HTTP exit', ja: 'STUN 候補と HTTP 出口を比較', ko: 'STUN 후보와 HTTP 출구 비교' },
+  },
+  {
+    path: '/dnsleak',
+    title: { zh: 'DNS 泄漏检测', en: 'DNS leak test', ja: 'DNS 漏えい検査', ko: 'DNS 누출 검사' },
+    detail: { zh: '查看递归解析器归属与地区', en: 'Inspect recursive resolver ownership and region', ja: '再帰リゾルバーの運営者と地域を確認', ko: '재귀 리졸버 운영자와 지역 확인' },
+  },
+  {
+    path: '/residential-ip',
+    title: { zh: '住宅 IP 检测', en: 'Residential IP check', ja: '住宅IP検査', ko: '주거용 IP 검사' },
+    detail: { zh: '区分住宅宽带、移动、机房与 VPN', en: 'Separate residential, mobile, hosting and VPN networks', ja: '住宅・モバイル・ホスティング・VPN を分類', ko: '주거용·모바일·호스팅·VPN 회선 구분' },
+  },
+  {
+    path: '/native-ip',
+    title: { zh: '原生 IP 检测', en: 'Native IP check', ja: 'ネイティブIP検査', ko: '네이티브 IP 검사' },
+    detail: { zh: '核对 RIR 注册国与多库定位是否一致', en: 'Compare RIR registration with multi-source geolocation', ja: 'RIR 登録国と複数位置情報を照合', ko: 'RIR 등록 국가와 다중 위치정보 대조' },
+  },
+  {
+    path: '/tiktok-ip',
+    title: { zh: 'TikTok IP 检测', en: 'TikTok IP check', ja: 'TikTok IP検査', ko: 'TikTok IP 검사' },
+    detail: { zh: '核对住宅/移动属性、代理标记与时区语言', en: 'Check residential/mobile type, proxy flags, timezone and language', ja: '住宅・モバイル性、プロキシ表示、タイムゾーンと言語を確認', ko: '주거용·모바일 여부, 프록시 표시, 시간대·언어 확인' },
+  },
+  {
+    path: '/claude',
+    title: { zh: 'Claude 环境自查', en: 'Claude environment check', ja: 'Claude 環境チェック', ko: 'Claude 환경 검사' },
+    detail: { zh: '检查浏览器信号与出口 IP 网络风险', en: 'Review browser signals and exit IP network risk', ja: 'ブラウザー信号と出口 IP のリスクを確認', ko: '브라우저 신호와 출구 IP 위험 확인' },
+  },
+];
+
+const homeGuideLinks: HomeDirectoryLink[] = [
+  {
+    path: '/guides/ip-purity',
+    title: { zh: 'IP 纯净度检测指南', en: 'IP purity checker guide', ja: 'IP純度チェックガイド', ko: 'IP 순수도 검사 가이드' },
+    detail: { zh: '读懂 5–99 评分、扣分项与原始证据', en: 'Read the 5–99 score, deductions and source evidence', ja: '5–99 スコア、減点、元データの読み方', ko: '5–99 점수, 감점과 원본 근거 해석' },
+  },
+  {
+    path: '/guides/residential-ip-check',
+    title: { zh: '住宅 IP 验货指南', en: 'Residential IP verification guide', ja: '住宅IPの検証ガイド', ko: '주거용 IP 검증 가이드' },
+    detail: { zh: '判断住宅宽带、移动网络与机房代理', en: 'Tell residential and mobile networks from hosting and proxies', ja: '住宅・モバイル回線とホスティング・プロキシを見分ける', ko: '주거용·모바일 회선과 호스팅·프록시 구분' },
+  },
+  {
+    path: '/guides/datacenter-vs-residential',
+    title: { zh: '机房 IP vs 住宅 IP', en: 'Datacenter vs residential IP', ja: 'データセンターIPと住宅IP', ko: '데이터센터 IP와 주거용 IP' },
+    detail: { zh: '理解网络类型、ASN 与风控信号的差别', en: 'Understand network type, ASN and risk-signal differences', ja: '回線種別、ASN、リスク信号の違いを理解', ko: '회선 유형, ASN과 위험 신호 차이 이해' },
+  },
+  {
+    path: '/guides/claude-environment-check',
+    title: { zh: 'Claude 环境自查指南', en: 'Claude environment self-check guide', ja: 'Claude 環境チェックガイド', ko: 'Claude 환경 점검 가이드' },
+    detail: { zh: '逐项核对时区、语言、WebRTC 与出口一致性', en: 'Review timezone, language, WebRTC and exit consistency', ja: 'タイムゾーン、言語、WebRTC と出口の整合性を確認', ko: '시간대, 언어, WebRTC와 출구 일관성 확인' },
+  },
+  {
+    path: '/guides/proxy-vpn-detection',
+    title: { zh: '代理与 VPN 识别指南', en: 'Proxy and VPN detection guide', ja: 'プロキシ・VPN 判別ガイド', ko: '프록시·VPN 판별 가이드' },
+    detail: { zh: '区分代理、VPN、Tor 与普通网络出口', en: 'Tell proxies, VPNs and Tor exits apart from regular networks', ja: 'プロキシ、VPN、Tor と通常回線の違いを確認', ko: '프록시, VPN, Tor와 일반 회선 출구 구분' },
+  },
+  {
+    path: '/guides/ip-blacklist-check',
+    title: { zh: 'IP 黑名单核对指南', en: 'IP blocklist check guide', ja: 'IP ブロックリスト確認ガイド', ko: 'IP 차단 목록 확인 가이드' },
+    detail: { zh: '读懂 DNSBL、威胁记录与误报复核方法', en: 'Read DNSBL and threat records and review false positives', ja: 'DNSBL と脅威記録、誤検知の確認方法', ko: 'DNSBL·위협 기록과 오탐 확인 방법' },
+  },
+];
 
 interface Props {
   info: HomeIpLookupResult;
@@ -1534,6 +1608,43 @@ const heroVerdict = info.isBogon ? 'muted' : purityMatrix.verdict;
       </div>
     </section>
   )}
+
+  <!-- Homepage internal-link hub: six focused tools and core troubleshooting guides, inside the report content column -->
+  <section class="panel group--span2 home-directory" id="home-tools-guides" aria-labelledby="home-tools-guides-title" lang={languageTags[siteLang]}>
+    <div class="panel__head">
+      <h2 class="panel__title" id="home-tools-guides-title">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M6.8 9.2 9.2 6.8M5.2 7.4 4 8.6a2.2 2.2 0 0 0 3.1 3.1l1.2-1.2M10.8 8.6 12 7.4a2.2 2.2 0 0 0-3.1-3.1L7.7 5.5" stroke-linecap="round"></path>
+        </svg>
+        {local('工具与核心指南', 'Core tools and guides', '主要ツールとガイド', '핵심 도구와 가이드')}
+      </h2>
+      <a class="panel__link" href={lp('/guides')}>{local('全部指南 ›', 'All guides ›', 'すべてのガイド ›', '전체 가이드 ›')}</a>
+    </div>
+    <div class="home-directory__body">
+      <div>
+        <h3 class="home-directory__label">{local('六项专项检测', 'Six focused diagnostics', '6 つの専門診断', '6가지 전문 진단')}</h3>
+        <div class="guide-tools">
+          {homeToolLinks.map((link) => (
+            <a class="guide-tool" href={lp(link.path)}>
+              <strong>{link.title[siteLang]}</strong>
+              <span>{link.detail[siteLang]}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+      <div>
+        <h3 class="home-directory__label">{local('核心指南与排障', 'Core and troubleshooting guides', '主要ガイドとトラブルシューティング', '핵심 및 문제 해결 가이드')}</h3>
+        <div class="guide-tools">
+          {homeGuideLinks.map((link) => (
+            <a class="guide-tool" href={lp(link.path)}>
+              <strong>{link.title[siteLang]}</strong>
+              <span>{link.detail[siteLang]}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- Homepage FAQ (collapsed accordion preserves full SEO & structured-data parity while keeping homepage minimal) -->
   {isSelf && (

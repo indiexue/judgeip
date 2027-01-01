@@ -4,7 +4,7 @@ import IpcxHomeContent from '../components/IpcxHomeContent.astro';
 import { extractVisitorIp, parseIp } from '../lib/ip-utils';
 import { lookupIpBasic } from '../lib/ipcx-lookup';
 import { localizeLookup } from '../lib/lookup-en';
-import { getLang, getSiteLang, localePath, pick } from '../lib/i18n';
+import { getLang, getSiteLang, pick } from '../lib/i18n';
 import { HOME_FAQS, buildFaqLd } from '../lib/home-faq';
 
 const lang = getLang(Astro.locals);
@@ -46,13 +46,13 @@ const awaitingV4 = isSelf && (info.version === 6 || info.isBogon);
 // 标题和分享文案固定，不带访客或抓取方的 IP
 const title = pick(
   lang,
-  'JudgeIP · 本机 IP 查询与纯净度检测：原生/住宅 IP、多库定位、ASN 与风险证据',
-  'Free IP Reputation Check and IP Lookup · JudgeIP',
+  'JudgeIP · 免费 IP 纯净度检测 · API / MCP Server 供 AI Agent 调用',
+  'JudgeIP · IP Purity Checker · API / MCP Server for AI Agents',
 );
 const description = pick(
   lang,
-  '免费实时查看本机或任意 IP 的归属地、多库定位、ISP/ASN、住宅与原生属性、代理/VPN 标记、黑名单与开放端口，每项评分扣分附原始数据来源。',
-  'Look up any IP for free. Compare GeoIP, ISP and ASN, residential status, VPN flags and blocklists, with source evidence for each deduction.',
+  '免费 IP 纯净度检测与本机 IP 查询：核对多库定位、ISP/ASN、住宅/原生属性、代理/VPN、黑名单与开放端口，每项扣分附原始证据；另提供免密钥 JSON API 与远程 MCP Server（check_ip、compare_ips、scoring_rules），供 AI Agent 调用。',
+  'Free IP purity check: GeoIP, ASN, residential/VPN flags, blocklists, evidence. Keyless API and remote MCP (check_ip, compare_ips, scoring_rules) for AI agents.',
 );
 const keywords = pick(
   lang,
@@ -97,13 +97,4 @@ const homeExtraLd = isSelf && siteLang === lang ? [buildFaqLd(HOME_FAQS, lang, h
   extraJs={isSelf ? ['/assets/js/probe.js', '/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/result-insights.js', '/assets/js/home-live.js', '/assets/js/homenet.js'] : ['/assets/js/ip-search.js', '/assets/js/home-retention.js', '/assets/js/result-insights.js', '/assets/js/home-live.js']}
 >
   <IpcxHomeContent info={info} isSelf={isSelf} queryValue={rawQuery && !errorMsg ? info.ip : rawQuery} errorMsg={errorMsg} bootLoading={!info.isBogon || isSelf} resolvingIp={awaitingV4} />
-  <section class="guide-box">
-    <h2 class="guide-box__title">{pick(lang, 'IP 检测指南', 'IP lookup guides')}</h2>
-    <ul class="guide-tools">
-      <li><a class="guide-tool" href={localePath('/guides', siteLang)}>{pick(lang, '浏览全部指南', 'Browse guides')}</a></li>
-      <li><a class="guide-tool" href={localePath('/guides/ip-purity', siteLang)}>{pick(lang, '了解 IP 纯净度与扣分', 'Understand IP purity and deductions')}</a></li>
-      <li><a class="guide-tool" href={localePath('/guides/proxy-vpn-detection', siteLang)}>{pick(lang, '如何判断代理和 VPN', 'How to identify proxies and VPNs')}</a></li>
-      <li><a class="guide-tool" href={localePath('/guides/ip-blacklist-check', siteLang)}>{pick(lang, '如何核对 IP 黑名单', 'How to check IP blocklists')}</a></li>
-    </ul>
-  </section>
 </IpcxLayout>
